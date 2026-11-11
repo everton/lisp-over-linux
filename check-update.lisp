@@ -174,7 +174,15 @@
                      (format t "~&copying test-disk.img to ~a (+512 MB)~%" *copy*)
                      (sh "cp" "--sparse=always" (namestring (merge-pathnames "test-disk.img" *root*)) *copy*)
                      (sh "truncate" "-s" "+512M" *copy*)
-                     (row "resize2fs" (subseq (sh "/sbin/resize2fs" *copy*) 0 20))
+                     ;; resize2fs refuses ("Please run 'e2fsck -f' first") a disk
+                     ;; mounted since its last check — test-disk.img is, after any
+                     ;; writable boot — and a disk left at its old size runs out of
+                     ;; room while staging + installing, which then hangs boot 2.
+                     (sh "/sbin/e2fsck" "-f" "-y" *copy*)
+                     (let ((out (sh "/sbin/resize2fs" *copy*)))
+                       (row "resize2fs" (if (search "is now" out) "grown" out))
+                       (unless (search "is now" out)
+                         (error "resize2fs did not grow the copy: ~a" out)))
                      (setf *disk-copy* *copy*)
                      (plant)
                      (check "the build is planted, owned by 1000"
