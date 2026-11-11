@@ -7,7 +7,8 @@ Sibling docs: [[file:code-browser.org][code-browser.org]] (the =present= protoco
 [[file:morphic.org::#text-view-damages-rows][morphic.org, A text view damages rows, not the pane]] (per-row damage in a text view, which folding must keep true).
 
 *Status: built.* =.org= files are coloured, folded, navigated by heading, edited by
-subtree, have their links followed, and show as a drillable outline. A mention of a
+subtree, show their links as descriptions that a click follows ([[#descriptive-links][Descriptive links]]),
+and show as a drillable outline. A mention of a
 definition (=draw-string=) leads to the live one, and a Lisp source block runs with
 =C-c C-c= ([[#live-code-document][Live code in a document]]). It's a stated subset of Org, re-implemented in
 Lisp, with every fold, motion, structure edit and result placement checked against
@@ -203,7 +204,8 @@ slowest over 32 =.org= files is 4 ms (=poc/org-test.lisp= prints it).
 
 =file-view= gives =.org= files =:syntax :org=. The colouring =org-runs=
 ([[file:../poc/org-mode.lisp][poc/org-mode.lisp]]) colours headlines by level (three palette colours, the stars
-dimmed), keywords, tags, links (description in the link colour, brackets dimmed),
+dimmed), keywords, tags, links (the description in the link colour, the rest hidden —
+[[#descriptive-links][Descriptive links]]; in a table's cells too),
 =~code~= and ==verbatim==, keyword lines and comments in the gutter colour, blocks
 — and Lisp inside =#+begin_src lisp= by =lex-line=. The palette is the semantic one
 ([[file:code-browser.org][code-browser.org]]); nothing is highlighted in the accent.
@@ -260,6 +262,9 @@ mounted =/home=; [[file:storage.org][storage.org]]). A link that doesn't resolve
 status line. Implementation: =org-follow-link=.
 
 *** Links outside Org files
+:PROPERTIES:
+:CUSTOM_ID: links-outside-org-files
+:END:
 
 Code cites a doc section with a *plain link* — no brackets, the way Org itself reads
 =file:...= in running text:
@@ -280,7 +285,50 @@ Code cites a doc section with a *plain link* — no brackets, the way Org itself
 - *Plain links end* at a blank or a closing bracket or quote; trailing punctuation
   belongs to the sentence (=line-file-links= in [[file:../poc/org.lisp][=poc/org.lisp=]]).
 
-* 5. Folding — the one change to the text view
+** 4.4 Descriptive links — the brackets and the target not drawn
+:PROPERTIES:
+:CUSTOM_ID: descriptive-links
+:END:
+
+Org draws =[[target][description]]= as just /description/, and =[[target]]= as
+/target/, and a click on it follows it — Emacs's =org-link-descriptive= (on by
+default) and mouse-1 (=org-mouse-1-follows-link=). We do the same:
+
+- *Hidden columns.* The text view can hide columns of a line, as folding hides lines
+  ([[file:../poc/textview.lisp][poc/textview.lisp]], "Hidden columns"). The buffer is untouched: edits, search,
+  save and =point= all work on the real text; only drawing and the pointer go through
+  a column map (=display-col=; back with =gap-col= for a caret, =char-col= for the
+  character under the pointer). What to hide comes from the syntax:
+  =lol.textview:*concealers*= maps =:org= to =org-conceal=, which returns each link
+  with its =[[target][= and =]]= ranges.
+- *Where.* Wherever a link is coloured as one (=org-link-objects=): a headline's
+  title, an item, a paragraph, a table's cells. Never in a block, a keyword line or
+  a comment. A bare =https://…= URL has nothing to hide.
+- *The caret's link is shown whole*, the way the org-appear package does it: move
+  onto a link (the caret on its first =[= or anywhere inside) and it opens as raw
+  text for editing; move off and it closes. Emacs instead leaves the hidden text
+  hidden and lets the caret edit it unseen, which is how links get broken there.
+  Only the link the caret is in opens; the line's other links stay concealed. A pane
+  without the focus (a preview) conceals every link.
+- *A click follows.* A left press on a link's visible text doesn't move the caret
+  (that would open the link and move the text under the pointer); the release
+  follows it with =org-follow-link=, as =C-c C-o= does ([[#links][Links]]). A press that
+  drags past the slop is a selection after all, starting at the press. Ctrl-click
+  is still jump-to-definition. In a Lisp or C pane a =file:= link in a comment isn't
+  concealed and a click only places the caret; =C-c C-o= follows it ([[#links-outside-org-files][Links outside Org files]]).
+- *A click just after a description* lands /outside/ the link (the gap after =]]=,
+  not before it), so it doesn't open.
+- *Tables stay aligned.* Org aligns a table by its visible width (checked: Org
+  9.7.11's =org-table-align= pads a cell holding a link described /ab/ as a cell two
+  columns wide), so
+  our docs' tables were aligned for concealed links, and line up when drawn
+  concealed.
+- *Damage.* The hidden ranges are part of each row's key (=tv-row-keys=), so moving
+  the caret onto or off a link repairs that row and nothing else.
+- *Off.* The view's =conceal= slot set to NIL draws every character (Org's
+  =org-toggle-link-display=). No key is bound to it.
+
+* 5. Folding — hidden lines in the text view
 :PROPERTIES:
 :CUSTOM_ID: folding-change-text-view
 :END:
@@ -532,10 +580,10 @@ buffer, and [[file:../poc/org-test.lisp][=poc/org-test.lisp=]] reproduces each a
 | file | what | lines |
 |------+------+-------|
 | [[file:../poc/org.lisp][poc/org.lisp]] | =lol.org=, pure: the reader ([[#reader-lol-org][The reader — =lol.org=]]), objects and links, folding as bits, the structure edits, source blocks and where their results go, =code-at= | 914 |
-| [[file:../poc/org-mode.lisp][poc/org-mode.lisp]] | the shell's side: the =:org= colourer, =subj-org=, links, mentions, =C-c C-c=, folding in a pane, =org-key= | 830 |
-| [[file:../poc/textview.lisp][poc/textview.lisp]] | hidden lines ([[#folding-change-text-view][Folding — the one change to the text view]]): the bits, the rows, motion and drawing through them; =*syntaxes*= | ~170 of it |
+| [[file:../poc/org-mode.lisp][poc/org-mode.lisp]] | the shell's side: the =:org= colourer and concealer, =subj-org=, links (a click follows), mentions, =C-c C-c=, folding in a pane, =org-key= | 882 |
+| [[file:../poc/textview.lisp][poc/textview.lisp]] | hidden lines ([[#folding-change-text-view][Folding — hidden lines in the text view]]): the bits, the rows, motion and drawing through them; =*syntaxes*=; hidden columns ([[#descriptive-links][Descriptive links]]): =*concealers*=, the column map, =tv-char-at= | ~270 of it |
 | [[file:../initramfs/fb-browser.lisp][initramfs/fb-browser.lisp]] | =ESC CR= / =ESC TAB=, =unbind-console-alt-arrows=, the cheatsheet's "Org files" group | ~50 of it |
-| [[file:../poc/shell.lisp][poc/shell.lisp]], [[file:../poc/morphic.lisp][poc/morphic.lisp]], [[file:../initramfs/file-views.lisp][file-views.lisp]], [[file:../initramfs/desk.lisp][desk.lisp]], [[file:../poc/x11.lisp][x11.lisp]] | the hooks: =org-key= first in =edit-pane-command=, =*mention-at-point*= for =M-.= / =M-,=, =*pane-opened-hooks*=, row computations through =line-row=, =text-syntax=, the desk's =(:org …)=, X's =ISO_Left_Tab= | ~40 |
+| [[file:../poc/shell.lisp][poc/shell.lisp]], [[file:../poc/morphic.lisp][poc/morphic.lisp]], [[file:../initramfs/file-views.lisp][file-views.lisp]], [[file:../initramfs/desk.lisp][desk.lisp]], [[file:../poc/x11.lisp][x11.lisp]] | the hooks: =org-key= first in =edit-pane-command=, =*mention-at-point*= for =M-.= / =M-,=, =*link-at-pointer*= / =link-press= for a click on a link, =*pane-opened-hooks*=, row computations through =line-row=, =text-syntax=, the desk's =(:org …)=, X's =ISO_Left_Tab= | ~40 |
 
 * 9. Out of scope, and what it would cost
 :PROPERTIES:
@@ -545,7 +593,7 @@ buffer, and [[file:../poc/org-test.lisp][=poc/org-test.lisp=]] reproduces each a
 - *Tables*: aligning on TAB and =C-c C-c=, column motion, formulas. Alignment alone
   is about 300 lines (width of each cell, rewrite the rows — the narrow part of
   =org-table.el=); formulas are a calculator.
-- *Soft wrap* ([[#sizing-subset][Sizing the subset]]): the display map of [[#folding-change-text-view][Folding — the one change to the text view]] is the hard half; wrapping a line into
+- *Soft wrap* ([[#sizing-subset][Sizing the subset]]): the display map of [[#folding-change-text-view][Folding — hidden lines in the text view]] is the hard half; wrapping a line into
   several rows is the other.
 - *More of Babel* than =C-c C-c= on a Lisp block ([[#running-src-block][Running a source block]]): other
   languages (a shell block could run in the container, [[file:containers.org][containers.org]]), =:var=,
@@ -562,6 +610,13 @@ buffer, and [[file:../poc/org-test.lisp][=poc/org-test.lisp=]] reproduces each a
 - *A section preview numbers its lines from 1*, not from where the section starts
   (the gutter has no offset); the preview's title says the real line.
 - *Nested objects* (a link inside bold) aren't seen ([[#objects-within-line][Objects within a line]]).
+- *Columns are buffer columns* for =C-n= / =C-p= and rectangles: on a line with a
+  concealed link, the caret keeps its buffer column, not its column on screen
+  ([[#descriptive-links][Descriptive links]]).
+- *A click always follows a link*, however long it was held. Emacs follows only a
+  click released within 450 ms (=org-mouse-1-follows-link=) and sets the caret on a
+  longer one. Here a press that moves is a selection, and =C-c C-o= follows from the
+  keyboard.
 
 * 10. Tests
 :PROPERTIES:
@@ -571,7 +626,7 @@ buffer, and [[file:../poc/org-test.lisp][=poc/org-test.lisp=]] reproduces each a
 | test | checks | what |
 |------+--------+------|
 | [[file:../poc/org-test.lisp][poc/org-test.lisp]] | 124 | the reader, objects, links, and Emacs's answers for every fold cycle, =#+STARTUP=, move / promote / demote / =M-RET= / TODO, and where a block's results go; =code-at=; every project =.org= read |
-| [[file:../poc/org-mode-test.lisp][poc/org-mode-test.lisp]] | 84 | the real shell: the keys in a pane (Emacs's answers again, heading motion included), folds through edits, undo and =M-<down>=, =C-s= into a fold, the smart guard, links (same file, another file, a missing one, the live definition), the outline subject, the Spotter's headings, =#+STARTUP=; =M-.= / =M-,= on a mention and a heading's "code it mentions"; =C-c C-c= asking, writing, replacing, undone in one step, =:results output= / =silent=, =:package=, an error, another language; the repaired screen equals a fresh paint |
+| [[file:../poc/org-mode-test.lisp][poc/org-mode-test.lisp]] | 104 | the real shell: the keys in a pane (Emacs's answers again, heading motion included), folds through edits, undo and =M-<down>=, =C-s= into a fold, the smart guard, links (same file, another file, a missing one, the live definition), descriptive links (what is hidden and where, the caret's link shown whole, a click following, a drag selecting, a click after a description outside it), the outline subject, the Spotter's headings, =#+STARTUP=; =M-.= / =M-,= on a mention and a heading's "code it mentions"; =C-c C-c= asking, writing, replacing, undone in one step, =:results output= / =silent=, =:package=, an error, another language; the repaired screen equals a fresh paint |
 | [[file:../poc/journal-test.lisp][poc/journal-test.lisp]] | +4 | an outline tab and a heading tab through the desk; a vanished file refused |
 | [[file:../check-org.lisp][check-org.lisp]] | 25 | in the guest, by QMP keys: S-TAB, TAB, =C-c C-n= / =C-u=, =M-RET=, =M-<up>= / =<down>=, =M-S-<right>= once, Alt-Left / Right promote and demote with the VT unchanged, =C-c C-o=, the outline drilled; Alt-. on a mention, =C-c C-c= + =y= writing the results |
 
