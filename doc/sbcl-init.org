@@ -9,7 +9,7 @@ userspace process. A small C shim does the privileged setup, then =execve=s a
 standalone SBCL image that stays PID 1 for the life of the machine.
 
 - *Status.* Works in QEMU + OVMF and on real hardware (a Dell XPS 13 9300).
-  Kernel tag *#32*; userland rebuilt by [[file:../build.sh][build.sh]].
+  Kernel tag *#33*; userland rebuilt by [[file:../build.sh][build.sh]].
 - *Shape.* A *separate initrd*: the kernel and =initramfs.cpio= are two files.
 - *Boot sequence.* preinit mounts =/proc /sys /dev /tmp /dev/pts /dev/shm= and the
   host's disk (only =/home= shared, [[file:storage.org][storage.org]]), drops to the user and execs
@@ -31,7 +31,7 @@ its shared libraries inside an initramfs, the thing static linking avoided.
 
 * Findings from the ./sbcl tree
 
-SBCL is a *built source tree*, version 2.6.8, reached through the gitignored
+SBCL is a *built source tree*, version 2.6.10, reached through the gitignored
 =./sbcl= symlink ([[file:../deps.sh][deps.sh]]):
 
 | Piece    | Path                          | Notes                                 |
@@ -61,14 +61,14 @@ copy. No =libzstd=, so the core is uncompressed.
 * The approach
 
 1. *Standalone image.* =save-lisp-and-die :executable t= bakes the core INTO one
-   executable, =/sbin/lisp= (66 MB at #32; it grows with the Lisp world because it
+   executable, =/sbin/lisp= (66 MB at #33; it grows with the Lisp world because it
    *is* the heap — see "What a frozen heap means").
 2. *Ship glibc.* Copy the loader, libc and libm into the initramfs at the exact
    paths the binary expects.
 3. *C preinit.* A musl-static =/init= mounts =/proc= and the rest, then =execve=s
    =/sbin/lisp=. The process is replaced in place, so it stays PID 1.
 4. *Separate initrd.* The kernel embeds nothing (=CONFIG_INITRAMFS_SOURCE=""=);
-   the cpio (74 MB at #32) is a second file EFISTUB loads via =initrd== on the
+   the cpio (74 MB at #33) is a second file EFISTUB loads via =initrd== on the
    built-in cmdline. The Lisp world changes without a kernel rebuild.
 
 * Dependency checklist (what must be inside the initramfs)
@@ -138,7 +138,7 @@ the truth. In order:
 | Module                                       | Role                                                                                                                                                                                                                                                       |
 |----------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [[file:../initramfs/registry.lisp][=registry.lisp=]]          | =load-recording= + the definition registry (=source-of=, =senders=). Loaded first, plainly (not in =LISP_SOURCES=); its last form records its *own* source (=record-source=), since =load-recording= can't load the file that defines it               |
-| [[file:../initramfs/logcount-fix.lisp][=logcount-fix.lisp=]]      | *first* in =LISP_SOURCES=: patches SBCL 2.6.8's =LOGCOUNT= routine for CPUs without POPCNT (QEMU's default qemu64), then self-tests with POPCNT off — without it, compiling arithmetic at runtime faults the guest ([[file:inspector-history.org::#runtime-arithmetic-did-compile][inspector-history.org, Runtime arithmetic did not compile in the guest (fixed)]]) |
+| [[file:../initramfs/logcount-fix.lisp][=logcount-fix.lisp=]]      | *first* in =LISP_SOURCES=: patches SBCL's =LOGCOUNT= routine (broken since 2.6.8, still in 2.6.10) for CPUs without POPCNT (QEMU's default qemu64), then self-tests with POPCNT off — without it, compiling arithmetic at runtime faults the guest ([[file:inspector-history.org::#runtime-arithmetic-did-compile][inspector-history.org, Runtime arithmetic did not compile in the guest (fixed)]]) |
 | [[file:../initramfs/lol-home.lisp][=lol-home.lisp=]]          | =~/.lol=: the /one/ place that names where things are kept (=lol-path=, =NIL= with no real home), and =migrate-lol-home=, which renames files from older XDG places into =~/.lol= ([[file:session-persistence.org::#where-things-live-when][session-persistence.org, Where things live, and when there is no disk]])                    |
 | [[file:../poc/deflate.lisp][=poc/deflate.lisp=]]       | =lol.deflate=: the DEFLATE / zlib / gzip *writer* (=inflate.lisp= is the reader) — gzips the previous boot's logs; =host-client/png.lisp= loads it too                                                                                                    |
 | [[file:../initramfs/session-log.lisp][=session-log.lisp=]]       | =~/.lol/log=: the session log, the pulse and STALL watcher, unhandled errors ending only their thread, LDB off, fd 2 into =stderr.log=, per-boot archiving — early, so every later module can log ([[file:diagnostics.org][diagnostics.org]])                      |
@@ -488,7 +488,7 @@ out: [[file:storage.org][storage.org]]. The skeleton:
 #+end_src
 
 Built with musl: =musl-gcc -static -O2 -s -o preinit preinit.c= (66,960 bytes at
-#32). musl ships no kernel headers, so the five capability numbers and the
+#33). musl ships no kernel headers, so the five capability numbers and the
 =capset= structs are copied in from the kernel's =include/uapi/linux/capability.h=.
 
 * lol-ct — the second C program (containers)
@@ -829,7 +829,7 @@ too). What rlwrap would have cost, so it isn't re-derived:
 
 * Toolchain currency (both external trees)
 
-The image is built against SBCL =2.6.8= on Linux =7.2.5=, each taken from whatever
+The image is built against SBCL =2.6.10= on Linux =7.3.4= (tag #33), each taken from whatever
 the gitignored =./sbcl= / =./linux= symlinks point at ([[file:../deps.sh][deps.sh]]), so either can
 move independently. A bump is routine: re-point the symlink, rebuild, boot-test.
 

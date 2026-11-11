@@ -146,7 +146,7 @@ snapshot of the kernel =.config= under =kernel/=.
 the project root:
 
 #+begin_src
-  ./linux  ->  a Linux kernel source tree   (e.g. linux-7.2.5)
+  ./linux  ->  a Linux kernel source tree   (e.g. linux-7.3.4)
   ./sbcl   ->  an SBCL source tree (already built)
 #+end_src
 
@@ -170,15 +170,15 @@ You need the two symlinks above (pointing at real trees) and the host toolchain.
 
 If you already have a kernel source tree:
 #+begin_src sh
-  ./deps.sh link linux /path/to/linux-7.2.5
+  ./deps.sh link linux /path/to/linux-7.3.4
 #+end_src
 
 From nothing (downloads into =./sources/=, symlinks, applies our pinned config):
 #+begin_src sh
-  ./deps.sh kernel 7.2.5       # version defaults to the one we pin in kernel/
+  ./deps.sh kernel 7.3.4       # version defaults to the one we pin in kernel/
 #+end_src
 
-The pinned config is =kernel/config-7.2.5= ([[file:doc/kernel-config.org][kernel-config.org]] explains every
+The pinned config is =kernel/config-7.3.4= ([[file:doc/kernel-config.org][kernel-config.org]] explains every
 option). =deps.sh kernel= copies it to =linux/.config= and runs =make
 olddefconfig=.
 
@@ -330,7 +330,7 @@ Third-party components you obtain or build separately keep their own licences:
 affects your own MIT code:
 
 - *The kernel (GPLv2).* The image contains the compiled =bzImage=. Make the
-  *corresponding kernel source* available (unmodified upstream linux-7.2.5 from
+  *corresponding kernel source* available (unmodified upstream linux-7.3.4 from
   kernel.org) together with the exact =.config=, which =kernel/= already keeps.
 - *glibc (LGPL-2.1+).* The image carries the glibc loader and libc/libm as
   unmodified binaries. Say which version you shipped, pass its licence text along

@@ -1,4 +1,4 @@
-;;;; logcount-fix.lisp — repair SBCL 2.6.8's LOGCOUNT on CPUs without POPCNT.
+;;;; logcount-fix.lisp — repair SBCL's LOGCOUNT (2.6.8 to 2.6.10) on CPUs without POPCNT.
 ;;;;
 ;;;; THE SYMPTOM. In QEMU, compiling almost anything with untyped arithmetic —
 ;;;; (lambda (x) (* x 2)) — killed the image with "Unhandled memory fault at
@@ -22,7 +22,7 @@
 ;;;;       call LOGCOUNT             ; ... a hand-written assembly routine ...
 ;;;;                                 ; ... answer expected back in RDX
 ;;;;
-;;;; THE BUG (upstream, in SBCL 2.6.8 itself — not in this project). The
+;;;; THE BUG (upstream, in SBCL 2.6.8 itself, still in 2.6.10 — not ours). The
 ;;;; assembly routine declares its argument as "Lisp argument register 0".
 ;;;; In SBCL 2.6.6 those registers were RDX RDI RSI (SB-VM::*REGISTER-ARG-
 ;;;; OFFSETS* is (2 7 6) there), so register 0 was RDX and both sides agreed.
@@ -91,7 +91,7 @@
     #x48 #xC1 #xEF #x38                           ; shr rdi, 56
     #x59 #x58                                     ; pop rcx / pop rax
     #xC3)                                         ; ret
-  "SBCL 2.6.8's LOGCOUNT assembly routine, byte for byte, as it ships. The
+  "SBCL's LOGCOUNT assembly routine, byte for byte, as 2.6.8 to 2.6.10 ship it. The
    patch only proceeds when the image holds exactly this.")
 
 (defparameter +logcount-routine-modrm-offsets+
@@ -128,7 +128,7 @@
   (let ((now (logcount-routine-bytes)))
     (cond ((equalp now (logcount-routine-patched)) :already-patched)
           ((not (equalp now +logcount-routine-original+))
-           (warn "logcount-fix: the LOGCOUNT routine is not the SBCL 2.6.8 one I ~
+           (warn "logcount-fix: the LOGCOUNT routine is not the SBCL 2.6.8-2.6.10 one I ~
                   know; left untouched. Check whether this SBCL still has the bug ~
                   (file:../doc/inspector-history.org::#runtime-arithmetic-did-compile).")
            :unrecognised)

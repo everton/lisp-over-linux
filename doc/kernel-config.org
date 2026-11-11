@@ -9,11 +9,11 @@ This file is the *single source of truth* for which kernel features the image
 turns on, and *why each one is there*. Read it top to bottom when you (re)build
 the kernel from scratch.
 
-- *Kernel.* =linux-7.2.5=, config at [[file:../linux/.config][=./linux/.config=]] (the gitignored symlink);
-  the tracked copy is [[file:../kernel/config-7.2.5][=kernel/config-7.2.5=]].
-- *Current tag: #32* — the webcam ([[#webcam-v4l2-usb-video][The webcam — V4L2 + USB Video Class, NEW in tag #32]]). The tags before it, one line each, are in
+- *Kernel.* =linux-7.3.4=, config at [[file:../linux/.config][=./linux/.config=]] (the gitignored symlink);
+  the tracked copy is [[file:../kernel/config-7.3.4][=kernel/config-7.3.4=]].
+- *Current tag: #33* — a rebase onto Linux 7.3.4, no option chosen differently (the change log). The last tag to add a feature was #32, the webcam ([[#webcam-v4l2-usb-video][The webcam — V4L2 + USB Video Class, NEW in tag #32]]). The tags before it, one line each, are in
   the change log at the end.
-- *Size.* 1,203 =CONFIG_= lines are set at #32; most are auto-selected defaults.
+- *Size.* 1,219 =CONFIG_= lines are set at #33; most are auto-selected defaults.
   The tables list only the ones chosen on purpose.
 - *Reference hardware.* Where a row names a device, it's the one the image is
   tested on: a Dell XPS 13 9300 (Ice Lake i7-1065G7, NVMe, Intel AX201 Wi-Fi,
@@ -73,12 +73,12 @@ grep -cE '^CONFIG_CRASH_DUMP=y' .config      # expect 0
 grep -cE '^CONFIG_USB_VIDEO_CLASS=y' .config  # expect 1
 grep -cE '^CONFIG_MEDIA_ANALOG_TV_SUPPORT=y' .config  # expect 0
 
-# how many options are set (1,203 at #32):
+# how many options are set (1,219 at #33):
 grep -c '^CONFIG_' .config
 #+end_src
 
 After any change, refresh the tracked snapshot from the project root:
-=cp linux/.config kernel/config-7.2.5=.
+=cp linux/.config kernel/config-7.3.4=.
 
 * 1. Boot — how the kernel becomes the EFI application
 
@@ -525,6 +525,7 @@ QEMU+OVMF unless noted.
 | #30 | SMP: =SMP=, =NR_CPUS=16=, =SCHED_SMT=, =SCHED_MC=; with them Intel P-state frequency scaling ([[#processors-smp-new-tag][Processors — SMP, NEW in tag #30]]). 4,412,416 bytes. Tested by =check-smp.lisp= and the guest suite at =-smp 4=, and on the XPS 13.                         |
 | #31 | kexec: =KEXEC_FILE= (+ =KEXEC_CORE=, =EFI_RUNTIME_MAP=), =CRASH_DUMP= off ([[#restarting-kexec-new-tag][Restarting — kexec, NEW in tag #31]]). 4,428,800 bytes. Tested by =poc/update-test.lisp= and =check-update.lisp=.                                                                   |
 | #32 | Webcam: =MEDIA_SUPPORT= + filter, =MEDIA_CAMERA_SUPPORT=, =MEDIA_USB_SUPPORT=, =VIDEO_DEV=, =USB_VIDEO_CLASS= ([[#webcam-v4l2-usb-video][The webcam — V4L2 + USB Video Class, NEW in tag #32]]). 1,203 =CONFIG_= lines, 4,555,776 bytes. Booted on the XPS 13 (camera in a video call); not in QEMU.     |
+| #33 | Rebased 7.2.5 → 7.3.4 (7.2 went EOL at 7.2.15). =olddefconfig= dropped 2 symbols and added 18, none of them chosen here: 7.3 folded =PROC_SYSCTL= into =SYSCTL= ("Sysctl support (/proc/sys)", still =y=, so preinit's =kernel.panic= write stands) and dropped the arch-internal =HAVE_GENERIC_VDSO=; the rest are arch/vendor/crypto-library defaults. The audit grep above gives the same 104 lines. 1,219 =CONFIG_= lines, 4,588,544 bytes. Tested by the guest suite in QEMU (=check-update.lisp= kexecs into it); not yet booted on the XPS 13. |
 
 *Pitfalls seen across tags:*
 

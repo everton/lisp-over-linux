@@ -85,7 +85,7 @@ Lisp as PID 1**. The user is here to *understand* the system, so prefer
 | `initramfs/registry.lisp` | The definition registry: `load-recording` captures every module's source INTO the image, so the running system can show its own code (`source-of`, `show-source`, `senders`). Phase 0 of the code browser — see `doc/code-browser.org`. |
 | `initramfs/sbcl-source.lisp` | **SBCL's own source, read from the disk** (tag #25): maps a builtin's recorded `SYS:SRC;…` location to the `./sbcl` tree (its path baked at build, `*sbcl-source-root*`; on the laptop it is under the mounted `/home`), seeks to the recorded offset and cuts the top-level form out with a textual scanner (never `READ`s SBCL's source). `show-reference` appends it, so `M-.` on `mapcar` shows `list.lisp`. 893 of 935 external CL symbols resolve; host test `poc/sbcl-source-test.lisp`. |
 | `initramfs/model.lisp` | The code browser's MODEL layer (Phase 1): CLOS introspection via `sb-mop` — class DAG (`show-class`), GF/method graph (`show-gf`, `applicable-methods`), `categorize`, object inspector (`show-inspect`). Also the **inspector powers** (`doc/inspector-history.org`): a closure's captures as places (`closure-captures` — settable only when SBCL boxed them), `all-instances` (heap walk), `retention-path` (`sb-ext:search-roots`), `eval-in-context` (Smalltalk's `self` pane), `apply-function`, and a standing frame's locals as places (`frame-local-places`, `set-frame-var`, `restart-frame`; host test `poc/frame-locals-test.lisp`). Headless/REPL-driven. |
-| `initramfs/logcount-fix.lisp` | **A patch to SBCL itself**, first in `LISP_SOURCES`: rewrites SBCL 2.6.8's `LOGCOUNT` assembly routine in place (RDI→RDX in 13 ModRM bytes) so its no-POPCNT path agrees with its only caller, then proves it at build time with POPCNT switched off. Without it the guest cannot compile arithmetic (see the compile fact below). |
+| `initramfs/logcount-fix.lisp` | **A patch to SBCL itself**, first in `LISP_SOURCES`: rewrites SBCL's `LOGCOUNT` assembly routine in place (broken since 2.6.8, still in 2.6.10) (RDI→RDX in 13 ModRM bytes) so its no-POPCNT path agrees with its only caller, then proves it at build time with POPCNT switched off. Without it the guest cannot compile arithmetic (see the compile fact below). |
 | `initramfs/present.lisp` | The drill-down `present`/`commands-for` protocol + affordance model (code browser `file:doc/code-browser.org::#drill-down-protocol-present`). `(present subject)`→a view of drillable items; `(commands-for subject)`→declarative commands (menu/halo/palette/key). Includes the **function view** (a closure's captures as fields, source/senders/disassembly doors) and the instances / retention / disassembly subjects, and `subj-object` — "this value as an object", what the halo's Inspect opens so a pane or a browser handle shows its fields rather than its view. Headless; `(show-view subject)` demos it. The Workspace primer fits one screen: an example per verb, a runnable closure to inspect (`make-counter`), and last its `COMPILE`-d twin, live since the guest compile bug was fixed (see the compile fact below). |
 | `initramfs/tour.lisp` | The **in-image guided tour**, `subj-tour`: `*tour-stops*` lists the image's own definitions in reading order (boot, build, present, pixels, input, live editing, model, machine); each row drills to the live source and the nav split previews it. Names are strings resolved at show time (most targets load later). Spotter "tour" via `*spotter-sources*`; loaded right after `present.lisp`. Twin of `doc/guide/` — keep the two walks in step (`doc/tour.org`). |
 | `poc/morph.lisp` | `lol.morph`: Morphic's backend-blind core (`doc/morphic.org`) — `morph` / `world` / `hand` (CLOS), `surface` (a morph whose subtree draws into a backing store of its own, in its coordinates; bounds stay world coordinates, so a moved surface is a copy — `surface-refresh`, `morph-local-bounds`, `morph-surface`), the event struct (with its screen point `wx`/`wy`; `localize-event` hands each morph its surface's coordinates), rectangles, `invalidate` (inside a surface it damages the backing store too) / `merge-damage` / `world-repair` (damage repair: clipped, back to front from the topmost opaque cover; `note-painted` rects first, composited above the morph that painted them; `world-before-repair` lets the world lay out first), `world-paint` (the whole tree once; `:fresh` draws surfaces anew — what tests compare with), `world-dispatch` (keys to the focus, the pointer to the morph under it per `morph-hit-p`, a press's drag to its capture, a carried morph to the hand), `set-morph-bounds`, stepping (`world-step`, `world-step-timeout`: -1 when nothing steps), and the hand's **press in progress** (`hand-press`, `hand-clicks` / `hand-count-click`) and **drag and drop** (`hand-carry-payload`, `hand-payload`, `accept-drop`, `world-drop`, `world-dropped`: the morph under the hand, then its owners, are asked to take what it carries). |
@@ -142,7 +142,7 @@ created by `deps.sh` (never hardcode a path):
 - `./linux` → a Linux kernel tree (`.config`, `arch/x86/boot/bzImage`, `usr/gen_init_cpio`).
 - `./sbcl` → a built SBCL tree (`src/runtime/sbcl`, `output/sbcl.core`).
 
-On this machine they currently point at `./sources/linux-7.2.5` and `./sources/sbcl-2.6.8`
+On this machine they currently point at `./sources/linux-7.3.4` and `./sources/sbcl-2.6.10`
 (both source trees live under the project's gitignored `sources/` dir).
 
 ## Keep the docs in sync with reality — REQUIRED
@@ -155,8 +155,8 @@ system, update the matching doc **in the same turn**:
   and add a line to its "Change log". Re-run the audit `grep`s documented in
   that file's "How to regenerate / audit" section and reconcile differences.
   **Also refresh the tracked snapshot** in the same turn (run from the project
-  root): `cp linux/.config kernel/config-7.2.5` (the live `.config` lives outside
-  the repo behind the `./linux` symlink; `kernel/config-7.2.5` is our copy).
+  root): `cp linux/.config kernel/config-7.3.4` (the live `.config` lives outside
+  the repo behind the `./linux` symlink; `kernel/config-<version>` is our copy).
 - **Changed the boot chain / USB / EFISTUB** → update `doc/micro-distro.org`.
 - **Changed `preinit.c`, the Lisp modules, the initramfs list, or `build.sh`** →
   update `doc/sbcl-init.org` (and its STATUS line).
@@ -261,7 +261,7 @@ Prefer a few well-placed sections over one-liners scattered about.
   citation, which `./check-links.sh` lists. Write docs neutrally, for any reader:
   the subject, not the story of how it was built (dated narrative and
   machine-specific detail out; ruled-out findings kept, as "Pitfalls").
-- Kernel build tags are `#NN` (currently **#32**). Always say which tag a claim
+- Kernel build tags are `#NN` (currently **#33**). Always say which tag a claim
   refers to.
 - The external trees are **gitignored symlinks** (`./linux`, `./sbcl`); reference
   them via those names, never an absolute/`$HOME` path. `build.sh` derives its own
@@ -363,7 +363,7 @@ protocol in a tiled, keyboard-first shell. Progress:
   untyped arithmetic (`(lambda (x) (* x 2))`, any `+ - * < 1+`) died with `Unhandled
   memory fault at #x1A`, a typed `aref` on `(unsigned-byte 32)` signalled `NIL is not of
   type SB-VM::SPECIALIZED-ARRAY-ELEMENT-TYPE-PROPERTIES`, and so `C-c C-c` could not
-  accept most real definitions. **Cause: SBCL 2.6.8 itself, on a CPU without POPCNT.**
+  accept most real definitions. **Cause: SBCL 2.6.8 itself (still in 2.6.10), on a CPU without POPCNT.**
   QEMU's default CPU (qemu64) has no POPCNT; the laptop does, so real hardware never
   had the bug. Compiled `LOGCOUNT` falls back to an assembly routine; 2.6.8 reordered
   the Lisp argument registers to RDI RSI RDX and the routine moved to RDI, but its one

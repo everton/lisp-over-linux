@@ -65,7 +65,7 @@ REGISTRY_SRC="$INITRAMFS_DIR/registry.lisp"
 # baked — it is host-only; the guest presents via lol.fb (framebuffer).
 POC_DIR="$MICRO/poc"
 LISP_SOURCES=(
-  "$INITRAMFS_DIR/logcount-fix.lisp" # FIRST: repairs SBCL 2.6.8's no-POPCNT LOGCOUNT (qemu64 has
+  "$INITRAMFS_DIR/logcount-fix.lisp" # FIRST: repairs SBCL's no-POPCNT LOGCOUNT (2.6.8+; qemu64 has
                                      #   no POPCNT; without this, compiling arithmetic crashes the guest)
   "$INITRAMFS_DIR/lol-home.lisp"     # ~/.lol: the ONE place naming where things are kept (lol-path),
                                      #   and the boot-time move from the old XDG layout — before every user
