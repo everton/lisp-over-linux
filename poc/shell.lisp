@@ -3447,10 +3447,25 @@
                      (<= (abs (- x (car origin))) +drag-slop+)
                      (<= (abs (- y (cdr origin))) +drag-slop+))
                 nil)
-               (t (setf (getf (rest press) :origin) nil)
+               (t (when (getf (rest press) :link)   ; a press on a link, dragged: select
+                    (lol.textview:tv-click tv (car origin) (cdr origin))
+                    (setf (getf (rest press) :link) nil))
+                  (setf (getf (rest press) :origin) nil)
                   (lol.textview:tv-drag tv x y)
                   t))))
       (t nil))))
+
+(defvar *link-at-pointer* nil
+  "A function (PANE TV X Y) -> a function that follows the link drawn under X,Y, or
+   NIL. poc/org-mode.lisp sets it: in an Org pane a click on a link follows it, as
+   mouse-1 does in Emacs (file:../doc/org.org::#descriptive-links).")
+
+(defun link-press (tv x y follow)
+  "A left press on a link in TV at X,Y: the caret stays where it was (placing it in
+   the link would show the link whole, moving the text under the pointer); the release
+   calls FOLLOW (BROWSER-DRAG-END). Dragged past the slop, it is a selection after all,
+   from the press (BROWSER-DRAG)."
+  (setf (hand-press) (list :text :tv tv :origin (cons x y) :link follow)))
 
 (defun arm-drag (tv x y)
   "A press just placed TV's caret at X,Y: a drag from here selects in TV."
@@ -3487,10 +3502,8 @@
       (2 (multiple-value-bind (start end)
              ;; the glyph UNDER the pointer (floor), not the caret gap nearest it
              (token-span (aref lines l)
-                         (+ (lol.textview::tv-hscroll tv)
-                            (floor (- x (lol.textview::tv-x tv) (lol.textview::tv-pad tv)
-                                      (lol.textview::tv-gutter-w tv))
-                                   (lol.textview::tv-cw tv))))
+                     (or (nth-value 1 (lol.textview:tv-char-at tv x y))
+                         (length (aref lines l))))
            (when start (lol.textview:tv-select-span tv l start l end))))
       (3 (if (< (1+ l) (length lines))
              (lol.textview:tv-select-span tv l 0 (1+ l) 0)
@@ -3608,7 +3621,10 @@
   (cond
     (ctrl (let ((*package* (pane-package p))) (jump-to-definition (pane-tv p) x y)))
     ((lol.textview:tv-hit-p (pane-tv p) x y)
-     (text-press (pane-tv p) x y))))
+     (let ((follow (and *link-at-pointer* (funcall *link-at-pointer* p (pane-tv p) x y))))
+       (if follow
+           (link-press (pane-tv p) x y follow)
+           (text-press (pane-tv p) x y))))))
 
 ;; the dispatch matrix: a cell drills its effective-method onion
 (defmethod body-press ((b grid-body) p x y ctrl super)
@@ -3699,7 +3715,7 @@
          (line (aref (lol.textview:tv-lines tv) l))
          (at (if (click-token line c) c (max 0 (1- c))))
          ;; past the end of the line is empty space, not the line's last word
-         (token (and (<= x (+ (lol.textview::x-of-col tv (length line)) 4))
+         (token (and (<= x (+ (lol.textview::x-of-col tv (length line) l) 4))
                      (click-token line at)))
          (sym (resolve-symbol token)))
     (multiple-value-bind (start end) (and token (token-span line at))
@@ -3990,8 +4006,8 @@
      (let ((tv (getf target :tv)) (tok (getf target :token)) (sym (getf target :symbol)))
        (when (and tok (getf target :start))
          (let* ((lh (lol.textview:tv-line-height tv))
-                (x0 (lol.textview::x-of-col tv (getf target :start)))
-                (x1 (lol.textview::x-of-col tv (getf target :end)))
+                (x0 (lol.textview::x-of-col tv (getf target :start) (getf target :line)))
+                (x1 (lol.textview::x-of-col tv (getf target :end) (getf target :line)))
                 (y (+ (lol.textview::tv-y tv) (lol.textview::tv-pad tv)
                       (* (- (lol.textview::line-row tv (getf target :line)) (lol.textview::tv-scroll tv)) lh))))
            (list (halo-layer (clip-text tok 20)
@@ -4372,7 +4388,8 @@
                    (t (pane-tv p)))))
     (multiple-value-bind (x y)
         (if tv
-            (values (lol.textview::x-of-col tv (lol.textview:tv-point-col tv))
+            (values (lol.textview::x-of-col tv (lol.textview:tv-point-col tv)
+                                            (lol.textview:tv-point-line tv))
                     (+ (lol.textview::tv-y tv) (lol.textview::tv-pad tv) 4
                        (* (- (lol.textview::line-row tv (lol.textview:tv-point-line tv)) (lol.textview::tv-scroll tv))
                           (lol.textview:tv-line-height tv))))
@@ -4596,6 +4613,9 @@
       (:web (funcall 'web-release))                    ; a press in a web page
       (:terminal (funcall 'terminal-release))
       (:text
+       (when (getf (rest press) :link)                 ; a click on a link: follow it
+         (setf (hand-press) nil)
+         (return-from browser-drag-end (funcall (getf (rest press) :link))))
        (let ((text (editor-region-text (getf (rest press) :tv))))
          (when (and text (null (getf (rest press) :origin)))   ; it really was a drag
            (lol.clipboard:clip-select text)

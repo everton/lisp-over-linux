@@ -154,13 +154,13 @@
                (values (lol.textview::lex-line line (car state) (cdr state)))
                (whole (if (equal (first (aref (lol.org:doc-blocks doc) li)) "quote")
                           text lol.textview::*c-string*)))))
-        (:table
+        (:table                         ; the rules dimmed, a cell's links and emphasis lit
          (let ((runs '()) (at 0))
            (dotimes (i n)
              (when (find (char line i) "|+")
-               (when (< at i) (push (list* at i text) runs))
+               (when (< at i) (setf runs (revappend (object-runs line at i text) runs)))
                (push (list* i (1+ i) dim) runs) (setf at (1+ i))))
-           (when (< at n) (push (list* at n text) runs))
+           (when (< at n) (setf runs (revappend (object-runs line at n text) runs)))
            (nreverse runs)))
         (:item
          (let ((b (lol.org::item-bullet-end line)))
@@ -168,6 +168,58 @@
         (t (object-runs line 0 n text))))))
 
 (setf (gethash :org lol.textview:*syntaxes*) 'org-runs)
+
+;;; ---- descriptive links: the brackets and the target not drawn ----------------------
+;;; Org shows [[target][description]] as "description" and [[target]] as "target"
+;;; (org-link-descriptive, on by default), and a click on it follows it (mouse-1,
+;;; org-mouse-1-follows-link). The text view hides the columns (poc/textview.lisp,
+;;; "Hidden columns") and shows the link whole while the caret is in it, so it is edited
+;;; as text; file:../doc/org.org::#descriptive-links.
+
+(defun org-link-objects (lines li line)
+  "The links of line LI that are drawn as links — where ORG-RUNS colours them: a
+   headline's title, an item after its bullet, a table's cells, a paragraph; never a
+   block, a keyword line or a comment. [[ ]] links only: a bare URL has nothing to hide."
+  (let* ((doc (lol.org:analyze lines))
+         (kind (if (< li (length lines)) (aref (lol.org:doc-kinds doc) li) :paragraph)))
+    (multiple-value-bind (from to)
+        (case kind
+          (:headline (let ((h (lol.org:head-at doc li)))
+                       (when (and h (= (lol.org:head-line h) li))
+                         (let ((ts (lol.org:head-title-start h)))
+                           (values ts (or (lol.org::tags-start line ts) (length line)))))))
+          (:item (values (lol.org::item-bullet-end line) (length line)))
+          ((:keyword :block-begin :block-end :drawer :drawer-end :rule :comment :fixed
+            :block-body) nil)
+          (t (values 0 (length line))))
+      (when from
+        (remove-if-not (lambda (o) (and (eq (third o) :link) (<= from (first o)) (<= (second o) to)))
+                       (lol.org:line-objects line))))))
+
+(defun org-conceal (lines li line)
+  "The concealer for :syntax :org: each link, with its brackets and target hidden."
+  (mapcar (lambda (o)
+            (destructuring-bind (a b kind &key desc-start desc-end &allow-other-keys) o
+              (declare (ignore kind))
+              (list* a b (list (list a desc-start nil) (list desc-end b t)))))
+          (org-link-objects lines li line)))
+
+(setf (gethash :org lol.textview:*concealers*) 'org-conceal)
+
+(defun org-link-at-pointer (p tv x y)
+  "A press at X,Y on a link drawn in the Org pane P: a function that follows it (what
+   the press does on release, unless it becomes a drag), or NIL."
+  (when (org-pane-p p)
+    (multiple-value-bind (l c) (lol.textview:tv-char-at tv x y)
+      (when l
+        (let* ((lines (lol.textview:tv-lines tv))
+               (o (find-if (lambda (o) (and (<= (first o) c) (< c (second o))))
+                           (org-link-objects lines l (aref lines l)))))
+          (when o
+            (let ((target (getf (cdddr o) :target)) (base (org-pane-path p)))
+              (lambda () (org-follow-link target base p)))))))))
+
+(setf *link-at-pointer* 'org-link-at-pointer)
 
 ;;; ---- the outline as a subject ------------------------------------------------------
 ;;;

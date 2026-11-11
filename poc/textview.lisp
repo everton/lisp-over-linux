@@ -38,7 +38,9 @@
            #:tv-mark #:tv-exchange-point-and-mark
            ;; hidden lines: folding (Org; see "Hidden lines" below)
            #:tv-hidden #:tv-show-line #:tv-reveal #:tv-folded-after-p #:hidden-line-p
-           #:line-row #:row-line))
+           #:line-row #:row-line
+           ;; hidden columns: concealed text (Org's descriptive links; below)
+           #:*concealers* #:tv-conceal #:tv-char-at))
 
 (in-package :lol.textview)
 
@@ -81,9 +83,12 @@
   (fold-bits nil)                  ; NIL, or a simple-bit-vector: 1 = the line is hidden
   (fold-lines nil)                 ; the LINES vector FOLD-BITS were made for
   (rows-cache nil)                 ; (LINES BITS . ROWS): the visible lines, in order
-  (reveal nil))                    ; NIL, or a function (TV LINE) -> new bits showing
+  (reveal nil)                     ; NIL, or a function (TV LINE) -> new bits showing
                                    ; LINE (Org reveals the lineage and the entry);
                                    ; without one, only that line's bit is cleared
+  ;; concealed text — see "Hidden columns" below (file:../doc/org.org::#descriptive-links)
+  (conceal t))                     ; NIL shows every character (Org's link display
+                                   ; toggled to literal); T lets the syntax's concealer hide
 
 (defun tv-line-height (tv) (+ (font-ch (tv-font tv)) 3))
 (defun tv-cw (tv) (font-cw (tv-font tv)))
@@ -191,6 +196,79 @@
   "Does a fold start right after LINE? Then the line ends with Org's ellipsis."
   (and (< (1+ line) (length (tv-lines tv))) (hidden-line-p tv (1+ line))
        (not (hidden-line-p tv line))))
+
+;;; ---- hidden columns: concealed text ---------------------------------------------
+;;; A view can also hide COLUMNS of a line: Org draws [[target][description]] as just
+;;; "description", the brackets and the target not drawn (Emacs's org-link-descriptive,
+;;; file:../doc/org.org::#descriptive-links). The buffer is untouched — every edit, search,
+;;; save and column below works on the real text; only the drawing and the pointer's
+;;; columns go through the map. So a line has two kinds of column: BUFFER columns (the
+;;; string's indices, what point counts) and DISPLAY columns (cells on screen, what
+;;; HSCROLL and the pixels count). DISPLAY-COL maps one way, GAP-COL and CHAR-COL back.
+;;;
+;;; What is hidden comes from the view's syntax: *CONCEALERS* maps a syntax keyword to
+;;; a function (LINES LINE-INDEX LINE) -> the line's OBJECTS, each (START END . HIDES):
+;;; the object spans [START, END) and HIDES are (S E AFTER-P) ranges inside it, in order.
+;;; The object the caret is in is drawn WHOLE while the view has the focus — the
+;;; org-appear way: moving onto a link opens it for editing, moving off closes it, and
+;;; no edit ever happens inside text you cannot see (Emacs instead edits the invisible
+;;; text, the usual source of broken links there). AFTER-P says where a pointer gap that
+;;; lands on the range goes: T past it (the "]]" closing a link: a click just after the
+;;; description stays outside the link), NIL before it.
+
+(defvar *concealers* (make-hash-table :test 'eq)
+  "Syntax keyword -> function of (LINES LINE-INDEX LINE) -> objects. See above.")
+
+(defun line-hides (tv li line)
+  "The ranges (S E AFTER-P) of line LI (its text LINE) not drawn, in order, or NIL."
+  (let ((f (and (tv-conceal tv) (keywordp (tv-syntax tv))
+                (gethash (tv-syntax tv) *concealers*))))
+    (when f
+      (let ((at (and (tv-focus tv) (= li (tv-point-line tv)) (tv-point-col tv))))
+        (loop for (a b . hides) in (funcall f (tv-lines tv) li line)
+              unless (and at (<= a at) (< at b))   ; the caret's object: whole
+                append hides)))))
+
+(defun display-col (hides col)
+  "Buffer column COL as a display column, given the line's HIDES."
+  (let ((d col))
+    (loop for (s e) in hides while (< s col) do (decf d (- (min e col) s)))
+    d))
+
+(defun gap-col (hides d)
+  "The buffer column of the gap at display column D: where a click there puts point."
+  (let ((c d))
+    (loop for (s e after) in hides
+          do (cond ((< s c) (incf c (- e s)))
+                   ((and (= s c) after) (setf c e))))
+    c))
+
+(defun char-col (hides d)
+  "The buffer column of the character drawn in display cell D."
+  (let ((c d))
+    (loop for (s e) in hides when (<= s c) do (incf c (- e s)))
+    c))
+
+(defun visible-pieces (s e hides)
+  "[S, E) less HIDES, as (S . E) pieces."
+  (let ((out '()))
+    (loop for (hs he) in hides
+          while (< hs e)
+          do (when (> he s)
+               (when (< s hs) (push (cons s hs) out))
+               (setf s (max s he))))
+    (when (< s e) (push (cons s e) out))
+    (nreverse out)))
+
+(defun tv-char-at (tv px py)
+  "The (values LINE COL) of the character drawn under pixel PX,PY, or NIL past the end
+   of the line's text — what a click ON something (a link) is about, where TV-POS-AT is
+   the gap a caret would go to."
+  (let* ((l (line-at-y tv py)) (line (line-at tv l))
+         (rel (- px (tv-x tv) (tv-pad tv) (tv-gutter-w tv))))
+    (when (>= rel 0)
+      (let ((c (char-col (line-hides tv l line) (+ (tv-hscroll tv) (floor rel (tv-cw tv))))))
+        (when (< c (length line)) (values l c))))))
 
 (defun tv-geometry (tv x y w h)
   (setf (tv-x tv) x (tv-y tv) y (tv-w tv) w (tv-h tv) h))
@@ -591,10 +669,13 @@
    add it only on the draw side, so hit-testing disagreed with what you saw)."
   (+ (* 4 (tv-cw tv)) 16))
 
-(defun x-of-col (tv col)
+(defun x-of-col (tv col &optional line)
   "The on-screen X of column COL — gutter included, and the horizontal scroll taken
-   off, so it is exactly what tv-draw renders at and exactly what col-at-x inverts."
-  (+ (tv-x tv) (tv-pad tv) (tv-gutter-w tv) (* (- col (tv-hscroll tv)) (tv-cw tv))))
+   off, so it is exactly what tv-draw renders at and exactly what col-at-x inverts.
+   COL is a DISPLAY column; given LINE (an index), a buffer column of that line, so
+   concealed text before it is not counted (\"Hidden columns\")."
+  (let ((d (if line (display-col (line-hides tv line (line-at tv line)) col) col)))
+    (+ (tv-x tv) (tv-pad tv) (tv-gutter-w tv) (* (- d (tv-hscroll tv)) (tv-cw tv)))))
 
 (defun tv-text-cols (tv)
   "How many columns of text fit between the gutter and the scrollbar."
@@ -605,15 +686,19 @@
    what Emacs does for a line longer than the window when truncating. Lines that fit
    need none of this, so HSCROLL stays 0 for them; it matters once the font is large
    (file:../doc/fonts.org::#font-object-glyph-cache)."
-  (let ((col (tv-point-col tv)) (n (tv-text-cols tv)) (hs (tv-hscroll tv)))
+  (let* ((li (tv-point-line tv))
+         (col (display-col (line-hides tv li (line-at tv li)) (tv-point-col tv)))
+         (n (tv-text-cols tv)) (hs (tv-hscroll tv)))
     (cond ((< col hs) (setf (tv-hscroll tv) (max 0 (- col 8))))
           ((>= col (+ hs n -1)) (setf (tv-hscroll tv) (max 0 (+ (- col n) 9)))))))
 
 (defun col-at-x (tv line px)
   (let* ((rel (- px (tv-x tv) (tv-pad tv) (tv-gutter-w tv)))
-         (col (+ (tv-hscroll tv) (round rel (tv-cw tv)))))   ; ROUND, not floor: clicking the
-    (max 0 (min col (length (line-at tv line)))))) ; right half of a glyph should
-                                                   ; put the caret after it
+         (s (line-at tv line))
+         (col (gap-col (line-hides tv line s)                  ; display -> buffer
+                       (max 0 (+ (tv-hscroll tv) (round rel (tv-cw tv)))))))   ; ROUND, not
+    (max 0 (min col (length s)))))         ; floor: clicking the right half of a glyph
+                                           ; should put the caret after it
 
 (defun line-at-y (tv py)
   (let ((row (floor (- py (tv-y tv) (tv-pad tv)) (tv-line-height tv))))
@@ -1155,25 +1240,29 @@
             do (when (and (eq (tv-syntax tv) :lisp) (< lexed li))  ; folded lines skipped
                  (multiple-value-setq (depth instr lexed) (lex-through tv lexed li depth instr)))
                (setf lexed (1+ li))
-               (let ((line (aref (tv-lines tv) li)))
+               (let* ((line (aref (tv-lines tv) li))
+                      (hides (line-hides tv li line)))   ; concealed columns
                  ;; current-line highlight
                  (when (and (= li (tv-point-line tv)) (not (selection-p tv)))
                    (fill-rect canvas (+ x0 1) (- ly 2) (- w 2) lh *cur-ln*))
                  ;; selection band for this line
                  (when (and (selection-p tv) (<= sl0 li) (<= li sl1))
-                   (let* ((a (if (tv-rect-mode tv)        ; a rectangle: the same
+                   (let* ((ba (if (tv-rect-mode tv)        ; a rectangle: the same
                                  (min (tv-anchor-col tv) (tv-point-col tv))   ; columns
                                  (if (= li sl0) sc0 0)))  ; on every line
-                          (b (if (tv-rect-mode tv)
+                          (bb (if (tv-rect-mode tv)
                                  (max (tv-anchor-col tv) (tv-point-col tv))
                                  (if (= li sl1) sc1 (length line))))
+                          (a (display-col hides ba))
+                          (b (display-col hides bb))
                           (xa (x-of-col tv (max a hs)))
                           (xb (x-of-col tv (min (max b hs) maxcol))))
                      ;; a selected newline shows as a sliver past end-of-line
                      (fill-rect canvas xa (- ly 2)
                                 (max 4 (- xb xa)) lh *sel*)))
                  ;; a search's matches, under the text (see "Incremental search")
-                 (loop for (s e cur) in (tv-isearch-spans tv li line)
+                 (loop for (bs be cur) in (tv-isearch-spans tv li line)
+                       for s = (display-col hides bs) for e = (display-col hides be)
                        when (and (< s maxcol) (> e hs))
                          do (let ((xa (x-of-col tv (max s hs)))
                                   (xb (x-of-col tv (min e maxcol))))
@@ -1198,18 +1287,27 @@
                            (t (values (list (list* 0 (length line) *c-text*)) 0 nil)))
                    (setf depth new-depth instr new-instr)
                    (dolist (r runs)
-                     (destructuring-bind (s e . color) r
-                       (when (and (< s maxcol) (> e hs))
-                         (draw-string canvas font (subseq line (max s hs) (min e maxcol))
-                                      (x-of-col tv (max s hs)) ly color)))))
+                     (destructuring-bind (rs re . color) r
+                       ;; each piece of the run that is not concealed, at its display
+                       ;; columns (with no HIDES, the one piece [RS, RE) at RS)
+                       (loop for (ps . pe) in (if hides (visible-pieces rs re hides)
+                                                  (list (cons rs re)))
+                             for s = (display-col hides ps)
+                             for e = (+ s (- pe ps))
+                             when (and (< s maxcol) (> e hs))
+                               do (draw-string canvas font
+                                               (subseq line (+ ps (- (max s hs) s))
+                                                       (+ ps (- (min e maxcol) s)))
+                                               (x-of-col tv (max s hs)) ly color)))))
                  ;; a fold starts below this line: Org's ellipsis after its text
-                 (when (and (tv-folded-after-p tv li) (< (1+ (length line)) maxcol))
-                   (draw-string canvas font " ..." (x-of-col tv (max hs (length line))) ly
-                                *c-comment*))
+                 (let ((n (display-col hides (length line))))
+                   (when (and (tv-folded-after-p tv li) (< (1+ n) maxcol))
+                     (draw-string canvas font " ..." (x-of-col tv (max hs n)) ly
+                                  *c-comment*)))
                  ;; the caret
                  (when (and (tv-focus tv) (= li (tv-point-line tv)))
                    (fill-rect canvas
-                              (x-of-col tv (tv-point-col tv)) (- ly 2)
+                              (x-of-col tv (display-col hides (tv-point-col tv))) (- ly 2)
                               2 lh *caret*)))))
 
     ;; scrollbar — only when there is something to scroll
@@ -1255,7 +1353,7 @@
   (list (tv-x tv) (tv-y tv) (tv-w tv) (tv-h tv) (tv-pad tv)
         (tv-font tv) (font-cw (tv-font tv)) (font-ch (tv-font tv))
         (tv-scroll tv) (tv-hscroll tv) (and (tv-focus tv) t)
-        (tv-syntax tv) (tv-tint tv) (scroll-thumb tv)))
+        (tv-syntax tv) (tv-tint tv) (tv-conceal tv) (scroll-thumb tv)))
 
 (defun tv-row-keys (tv depth instr)
   "What each visible row of TV shows, as a vector of lists (one per screen row), given
@@ -1288,7 +1386,8 @@
                              (and (= li (tv-point-line tv)) (not sel))                ; the band
                              (and (tv-focus tv) (= li (tv-point-line tv)) (tv-point-col tv))
                              (tv-isearch-spans tv li line)                           ; a search's matches
-                             (tv-folded-after-p tv li)))                             ; the ellipsis
+                             (tv-folded-after-p tv li)                               ; the ellipsis
+                             (line-hides tv li line)))                               ; concealed text
                  ;; the lexer's state entering the next line, as TV-DRAW carries it
                  (when (and (not tint) (eq (tv-syntax tv) :lisp))
                    (multiple-value-bind (r d s) (lex-line line depth instr)

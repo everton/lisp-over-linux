@@ -226,6 +226,79 @@
 (check "no link at the caret: C-c C-o leaves a Lisp pane alone"
        (equal (org-pane-path (current-pane)) *code*))
 
+(format t "~&== descriptive links: drawn as their description, a click follows ==~%")
+;; file:../doc/org.org::#descriptive-links. Line 1 of *LINKS* is
+;;   "see [[*Two][the second]] and [[file:fx2.org::*B][B there]]"
+;; the first link spans [4, 24), its description [12, 22); on screen the line reads
+;;   "see the second and B there".
+(defun cell-x (display-col) (lol.textview::x-of-col (tv) display-col))
+(defun row-y (line)
+  (+ (lol.textview::tv-y (tv)) (lol.textview::tv-pad (tv)) 4
+     (* (- (lol.textview:line-row (tv) line) (lol.textview::tv-scroll (tv)))
+        (lol.textview:tv-line-height (tv)))))
+(defun click (x y) (ev :down :x x :y y) (repair) (ev :up :x x :y y) (repair))
+(open-file *links*)
+(let ((line (aref (lol.textview:tv-lines (tv)) 1)))
+  (check "the concealer: each link, its brackets and target hidden"
+         (equal (org-conceal (lol.textview:tv-lines (tv)) 1 line)
+                '((4 24 (4 12 nil) (22 24 t)) (29 58 (29 49 nil) (56 58 t)))))
+  (check "a [[target]] link shows its target"
+         (equal (org-conceal (vector "x [[#id]] y") 0 "x [[#id]] y") '((2 9 (2 4 nil) (7 9 t)))))
+  (check "nothing is hidden in a src block, a keyword line or a comment"
+         (let ((v (vector "#+begin_src lisp" "[[a][b]]" "#+end_src" "#+TITLE: [[a][b]]" "# [[a][b]]")))
+           (every (lambda (i) (null (org-conceal v i (aref v i)))) '(1 3 4))))
+  (check "a table's cells are: its links coloured and hidden"
+         (let ((v (vector "| [[a][b]] | c |")))
+           (and (org-conceal v 0 (aref v 0))
+                (find *org-link* (org-runs v 0 (aref v 0)) :key #'cddr)))))
+(at 0)
+(check "the description is drawn where the link starts"
+       (= (lol.textview::x-of-col (tv) 12 1) (cell-x 4)))
+(check "the text after the link moves left by what is hidden"
+       (= (lol.textview::x-of-col (tv) 24 1) (cell-x 14)))
+(check "the screen is right with links concealed" (screen-right-p))
+(at 1 6)
+(check "the caret in a link shows it whole (org-appear's way)"
+       (= (lol.textview::x-of-col (tv) 12 1) (cell-x 12)))
+(check "the other link on that line stays concealed"
+       (= (lol.textview::x-of-col (tv) 49 1) (cell-x 29)))
+(check "and the screen is right with it revealed" (screen-right-p))
+(at 1 4)
+(check "the caret just before [[ opens it too: it is about to be edited"
+       (= (lol.textview::x-of-col (tv) 12 1) (cell-x 12)))
+(at 0)
+(check "a gap just after a description is OUTSIDE the link (col 24, not 22)"
+       (equal (multiple-value-list (lol.textview:tv-pos-at (tv) (cell-x 14) (row-y 1))) '(1 24)))
+(check "the character under the pointer is the description's"
+       (equal (multiple-value-list (lol.textview:tv-char-at (tv) (+ (cell-x 6) 2) (row-y 1))) '(1 14)))
+(click (+ (cell-x 6) 2) (row-y 1))
+(check "a click on [[*Two][the second]] follows it: the heading" (= (first (point)) 4))
+(open-file *links*)
+(at 0)
+(click (+ (cell-x 20) 2) (row-y 1))
+(check "a click on [[file:fx2.org::*B][B there]] opens that file there"
+       (and (equal (org-pane-path (current-pane)) *fx2*) (= (first (point)) 3)))
+(open-file *links*)
+(at 0)
+(click (+ (cell-x 1) 2) (row-y 1))
+(check "a click on plain text places the caret, as before" (equal (point) '(1 1)))
+(at 0)
+(ev :down :x (+ (cell-x 6) 2) :y (row-y 1)) (repair)
+(ev :drag :x (+ (cell-x 6) 60) :y (row-y 1)) (repair)
+(ev :up :x (+ (cell-x 6) 60) :y (row-y 1)) (repair)
+(check "a press on a link that drags selects instead of following"
+       (and (equal (org-pane-path (current-pane)) *links*) (= (first (point)) 1)
+            (lol.textview::selection-p (tv))))
+(check "the screen is right after the drag" (screen-right-p))
+(setf (lol.textview:tv-conceal (tv)) nil) (at 0)
+(check "with concealing off every character is drawn"
+       (= (lol.textview::x-of-col (tv) 12 1) (cell-x 12)))
+(open-file *code*)
+(at 1)
+(click (+ (lol.textview::x-of-col (tv) 12) 2) (row-y 0))
+(check "a click on a link in a Lisp comment only places the caret (C-c C-o follows it)"
+       (and (equal (org-pane-path (current-pane)) *code*) (equal (point) '(0 12))))
+
 (format t "~&== the outline subject ==~%")
 (let ((v (present (subj-org *fx*))))
   (check "the outline lists the file's top headings"
