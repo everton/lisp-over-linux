@@ -55,6 +55,8 @@ copy. No =libzstd=, so the core is uncompressed.
 - */proc must exist first.* A standalone =:executable= image finds its embedded
   core by reading =/proc/self/exe= — [[file:../sbcl/src/runtime/linux-os.c::os_get_runtime_executable_path][=os_get_runtime_executable_path=]] in
   [[file:../sbcl/src/runtime/linux-os.c][=sbcl/src/runtime/linux-os.c=]] =readlink=s it, and [[file:../sbcl/src/runtime/coreparse.c][=coreparse.c=]] maps the core.
+  (Without =/proc= it falls back to =argv[0]=; preinit mounts =/proc= first anyway —
+  [[#ruled-out-preinit-static-musl][Ruled out: dropping the C preinit]].)
 - *RAM.* SBCL uses threads (futex) and reserves a large dynamic space, lazily
   committed: give the VM at least 1–2 GB.
 
@@ -809,15 +811,60 @@ too). What rlwrap would have cost, so it isn't re-derived:
   wraps ONE interactive REPL, which composes badly with a supervisor that spawns
   workers.
 
+* Ruled out: dropping the C preinit, and a static musl SBCL
+:PROPERTIES:
+:CUSTOM_ID: ruled-out-preinit-static-musl
+:END:
+
+Two ideas that sound like simplifications: let the kernel exec =/sbin/lisp= as
+=/init= directly, and build SBCL statically against musl so the cpio ships no
+glibc. Both were weighed against the code and declined, for these reasons.
+
+*Dropping preinit.* =/proc= is /not/ what stops it. The runtime reads
+=/proc/self/exe= first, and when that fails it falls back to =argv[0]=
+([[file:../sbcl/src/runtime/runtime.c::search_for_executable][=search_for_executable=]] in =runtime.c=); the kernel starts =/init= with
+=argv[0]= = ="/init"=, a path that exists, so the embedded core would still be
+found (read from the source, not booted). Nor is glibc: the kernel runs a
+dynamically linked =/init= as long as its loader is in the cpio, and it is. What
+keeps the C shim is the rest of [[file:../initramfs/preinit.c::int main][=main=]]:
+
+- *Dropping to the user.* The raw =setresuid= syscall changes only the calling
+  /thread/; glibc's wrapper is what broadcasts it to every thread. Preinit drops
+  before any thread exists. In Lisp the drop (and the ambient capabilities) would
+  have to land before the runtime starts any thread, and reach all of them, or the
+  process ends up with threads of different uids.
+- *Forking =lol-rootd=.* Forking a multithreaded SBCL is unsafe, so root's helper
+  would have to be the image re-exec'd in a role of its own (as =job=, =serve= and
+  =try= are), and before the drop.
+- *Saying something when the Lisp cannot start.* If the core fails to load,
+  preinit's console lines are the only diagnostic left; without it the screen
+  stays blank.
+
+Porting the disk search and the mounts is merely tedious; the three above trade a
+small C program that cannot fail in interesting ways for privilege and process
+code inside a threaded runtime.
+
+*A static musl SBCL.* SBCL does build on musl, and =tools-for-build/editcore.lisp=
+can link the core into the ELF itself, so one static =/init= is possible. It would
+save the 3.4 MB of =ld-linux= + =libc= + =libm= (about 5% of the cpio) and cost:
+
+- *=dlopen=.* A static musl binary cannot load shared objects, and a static glibc
+  one can only load libraries from its own glibc build. Both break the rule that
+  host libraries are loaded at runtime from =/mnt/host=: HTTPS through the host's
+  libssl ([[file:../initramfs/tls.lisp][=tls.lisp=]]) and JPEG/PSD/HDR through =libstbi.so=
+  ([[file:previews.org][previews.org]]) both use =load-shared-object=. A /dynamic/ musl SBCL is no
+  way out — it cannot load the host's glibc-built libssl either.
+- *A custom SBCL build.* Every bump of =./sbcl= would mean redoing the musl build,
+  where today it is re-pointing a symlink.
+- *Nothing in return.* Chrome, =wpa_supplicant=, ffmpeg and MPlayer already run
+  through the host's own loader or in the container; none of them needs our glibc
+  gone.
+
 * Next steps / ideas
 
 - *A real trigger for workers.* Spawn a worker in response to input (a console
   line, a socket message) rather than from the menu.
 - *Reap reparented orphans.* A SIGCHLD handler doing =waitpid(-1, ..., WNOHANG)=.
-- *Drop the C preinit.* Mount =/proc= and =/sys= from Lisp via =sb-alien=. But SBCL
-  needs =/proc= to find its core, and preinit now does the privileged setup too, so
-  the shim is the safer design.
-- *Build SBCL static against musl*, eliminating the shipped glibc libraries.
 - *Swank/SLynk over a socket* — a remote Lisp REPL into PID 1 from an editor.
 - *A debugger in the console REPL that can't kill PID 1.* =run-repl= catches
   =serious-condition= around every eval, so an error never reaches
