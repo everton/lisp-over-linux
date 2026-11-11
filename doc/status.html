@@ -171,9 +171,7 @@ var EFFORTS = [
   { id: "base", layer: "machine", name: "EFISTUB + SBCL as PID 1", tag: "7.3.4 (#33) · SBCL 2.6.10",
     what: "The bzImage as the EFI app, separate initrd, C preinit shim, Lisp supervisor, <code>logcount-fix</code> patching SBCL; also boots from the host's GRUB.",
     docs: [["micro-distro.org"], ["sbcl-init.org"], ["kernel-config.org"]],
-    items: [
-      { s: "idea", t: "SBCL built static (musl) to drop the shipped glibc", src: ["sbcl-init.org", "Next steps"] },
-      { s: "idea", t: "Do preinit's mounts from Lisp and drop the C shim", src: ["sbcl-init.org", "Next steps"] } ] },
+    items: [] },
   { id: "smp", layer: "machine", name: "SMP + frequency scaling", tag: "#30 · laptop 10-20",
     what: "Every CPU and Intel P-state. <code>nproc</code> is 8 on the laptop; <code>check-smp.lisp</code> in QEMU.",
     docs: [["kernel-config.org", "“Processors — SMP”"]], items: [] },
