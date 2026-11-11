@@ -168,7 +168,7 @@ var LAYERS = [
 ];
 var EFFORTS = [
   // ---- the machine ----
-  { id: "base", layer: "machine", name: "EFISTUB + SBCL as PID 1", tag: "7.2.5 · SBCL 2.6.8",
+  { id: "base", layer: "machine", name: "EFISTUB + SBCL as PID 1", tag: "7.3.4 (#33) · SBCL 2.6.10",
     what: "The bzImage as the EFI app, separate initrd, C preinit shim, Lisp supervisor, <code>logcount-fix</code> patching SBCL; also boots from the host's GRUB.",
     docs: [["micro-distro.org"], ["sbcl-init.org"], ["kernel-config.org"]],
     items: [
@@ -214,7 +214,8 @@ var EFFORTS = [
   { id: "inspector", layer: "env", name: "Inspector powers", tag: "10-16",
     what: "<code>all-instances</code>, “why is this alive”, eval in the object's context, settable frame locals + restart-frame.",
     docs: [["inspector-history.org"]],
-    items: [ { s: "wip", t: "Report the SBCL indirect-variable setter bug upstream (draft in <code>sbcl-bug-report/</code>, yours to file)", src: ["inspector-history.org", "“Set a local in a debugger frame — and re-enter it”"] } ] },
+    items: [ { s: "wip", t: "Report the SBCL indirect-variable setter bug upstream (draft in <code>sbcl-bug-report/</code>, yours to file; still faults on 2.6.10)", src: ["inspector-history.org", "“Set a local in a debugger frame — and re-enter it”"] },
+             { s: "owed", t: "Known gap since SBCL 2.6.10: a <code>fixnum</code>-declared local sits in a boxed register, so setting it to a non-fixnum is not refused (documented, not guarded)", src: ["inspector-history.org", "“Set a local in a debugger frame — and re-enter it”"] } ] },
   { id: "persist", layer: "env", name: "Session persistence", tag: "phases 0–4",
     what: "Per-Accept journal with guarded replay at boot, the desk (tabs, Workspace text), file-out into the checkout, the leave menu; all under <code>~/.lol/</code>.",
     docs: [["session-persistence.org"]],

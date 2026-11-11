@@ -130,20 +130,31 @@
     5)
 
 (format t "~&== trap 1: the storage class decides what may be written ==~%")
-(let (msgs)
+;;; Whether N's storage says "fixnum" depends on the SBCL: 2.6.8 keeps it in ANY-REG
+;;; (guarded), 2.6.10 in a boxed DESCRIPTOR-REG (the documented GAP — a string goes in).
+;;; The bad writes go first and the good ones last, so the result is the same either way.
+(let (msgs n-raw)
   (ok "a fixnum and a double-float written as themselves"
       (with-debugger (lambda () (fl-typed 7)) 'fl-typed
         (lambda (f c) (declare (ignore c))
-          (funcall (getf (place f "n") :set) 100)
-          (funcall (getf (place f "d") :set) 2.5d0)
+          (setf n-raw (eq 'fixnum
+                          (frame-var-value-type
+                           (find "N" (sb-di::debug-fun-debug-vars (sb-di:frame-debug-fun f))
+                                 :key #'frame-var-name :test #'string-equal))))
           (dolist (bad '(("n" "a string") ("d" 3)))
             (handler-case (funcall (getf (place f (first bad)) :set) (second bad))
-              (error (e) (push (princ-to-string e) msgs))))))
+              (error (e) (push (princ-to-string e) msgs))))
+          (funcall (getf (place f "n") :set) 100)
+          (funcall (getf (place f "d") :set) 2.5d0)))
       '(100 2.5d0))
-  (ok "a string refused for the fixnum, 3 for the double — with the reason"
+  (format t "~&        (~a: n is ~:[in a boxed register — the GAP, a string is accepted~;~
+                 stored as a raw fixnum — guarded~])~%"
+          (lisp-implementation-version) n-raw)
+  (ok "3 refused for the double, a string for the fixnum only where its storage says so"
       (reverse msgs)
-      '("n is stored as a raw fixnum in this frame; \"a string\" is not one"
-        "d is stored as a raw double-float in this frame; 3 is not one")))
+      (append (when n-raw
+                '("n is stored as a raw fixnum in this frame; \"a string\" is not one"))
+              '("d is stored as a raw double-float in this frame; 3 is not one"))))
 
 (format t "~&== trap 2: an indirect variable (SBCL's own setter faults here) ==~%")
 (ok "the DX flet's view of its parent's ACC is written through the pointer"

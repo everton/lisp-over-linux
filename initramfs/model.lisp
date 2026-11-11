@@ -841,6 +841,11 @@
 ;;;      string without complaint — and the frame then computes with the string's
 ;;;      address as if it were a number ((+ n 1) => 38663474160). So the storage class
 ;;;      decides what may be written, not the old value.
+;;;      GAP since SBCL 2.6.10: the same fixnum-declared local is kept in a boxed
+;;;      DESCRIPTOR-REG, so nothing here knows it is a fixnum and a string goes in.
+;;;      Documented, not guarded (sb-di keeps no declared types; guessing from the old
+;;;      value would refuse honest writes into untyped locals) — see
+;;;      file:../doc/inspector-history.org::#set-local-debugger-frame, trap 1.
 ;;;   2. An "indirect" variable — one a dynamic-extent local function reads out of its
 ;;;      PARENT's frame — makes SBCL's own (SETF DEBUG-VAR-VALUE) overwrite the slot
 ;;;      that holds the parent's frame POINTER. Measured: the next read is a memory
