@@ -355,6 +355,54 @@ file and a rename). =run-browser-fb= reads it at start.
   the font object and repoints the open text views at it. A proportional font draws,
   but on the monospace grid — each glyph centred in a cell as wide as its =M=.
 
+** Fallback faces: icons the font lacks
+:PROPERTIES:
+:CUSTOM_ID: fallback-faces
+:END:
+
+Programs in a terminal print *Nerd Font icons*: =eza --icons= puts a folder before
+each directory (U+E5FF), starship a branch symbol in the prompt. These are codepoints
+in Unicode's *Private Use Area* — ranges Unicode leaves unassigned on purpose, which
+the Nerd Fonts project fills with icons patched into ordinary fonts (kitty's
+"CaskaydiaMono Nerd Font" is Cascadia Mono plus about ten thousand of them). DejaVu
+has none, so =glyph-index= answers 0 and each one drew as DejaVu's =.notdef= box.
+
+So a FONT carries a list of *fallback faces* (=font-fallbacks=). When the main face
+answers glyph 0, =fallback-glyph= asks each fallback in turn and draws the first
+that has the character; if none does, the =.notdef= box is drawn as before. The
+glyph is cached under the same (size, codepoint) key, so a fallback costs one
+lookup per distinct character, once.
+
+A fallback face was designed for *its own* cell, not ours. Symbols Nerd Font Mono's
+icons are a whole em wide (advance 2048 of 2048 units), where DejaVu's cell is
+0.6 em (1233). Drawn at our em size an icon would spill over the next cell. So
+=fallback-glyph= picks a smaller em size: the largest that makes the glyph's advance
+fit the cell's width *and* the face's line (ascender + descender) fit the cell's
+height — never larger than the main font's. It then centres the glyph across the
+cell and moves its baseline so that the face's line sits centred in ours. A glyph
+that already fits (an accented Latin letter from a wider font) is drawn at the
+main font's size.
+
+- *What ships.* build.sh copies a symbols font from the host into the gitignored
+  =initramfs/symbols.ttf= → =/usr/share/lol/symbols.ttf= (2 145 960 bytes for
+  Symbols Nerd Font Mono, MIT — the copy kitty bundles at
+  =/usr/lib/kitty/fonts/=, outside fontconfig's directories). =LOL_SYMBOL_FONT=PATH=
+  picks another, =none= ships nothing; with no candidate build.sh tries what
+  =fc-list ':charset=e5ff'= lists, a face named "Symbols" first. An empty file is
+  skipped with a line on =stderr=; the icons stay boxes.
+- *On the host.* =render-frame.lisp= and =run-browser.lisp= use =$LOL_SYMBOL_FONT=,
+  else kitty's copy (=host-symbol-fonts=):
+  =sbcl --script poc/render-frame.lisp "terminal:eza -l --icons=always"= shows them.
+- *At run time.* =(lol.canvas:add-font-fallback *bfont* "/mnt/host/…/Some.ttf")= adds
+  one (it empties the glyph cache, so boxes already drawn are looked up again);
+  =set-font= keeps the old font's fallbacks.
+- *The other way.* A Nerd Font as the *main* font also works and needs no fallback:
+  =LOL_FONT=/usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf= (Debian's
+  =fonts-cascadia-code=) parses and has the icons. It changes every letter in the
+  environment, though, and it is a variable font: our reader ignores its variation
+  tables and draws the default instance, Regular.
+
+
 * 8. The bitmap fallback
 :PROPERTIES:
 :CUSTOM_ID: bitmap-fallback
@@ -380,11 +428,11 @@ one byte per row, *indexed by real codepoint*.
 
 * 9. Testing it
 
-- *Host, the engine.* =sbcl --script poc/font-test.lisp= — 43 checks: the tables, cmap
+- *Host, the engine.* =sbcl --script poc/font-test.lisp= — 48 checks: the tables, cmap
   (both formats, agreeing), advances, rasterised coverage (a space is empty, =l= has a
   solid stem *and* grey edges, =g= descends, =O= keeps its hole, =é= is a composite),
   the cell at 18 px, clamping, the cache (one miss per distinct glyph, then hits; a new
-  size misses again), blending, the bitmap fallback's magnification; then [[#font-object-glyph-cache][The FONT object, the glyph cache, and blending]]'s
+  size misses again), blending, the bitmap fallback's magnification, a fallback face's icon fitted into the cell (skipped without a symbols font); then [[#font-object-glyph-cache][The FONT object, the glyph cache, and blending]]'s
   timings.
 - *Host, the pixels.* =poc/render-frame.lisp SUBJECT --size N= at 12, 18 and 28 — look
   at the frames; =-k "s-= s-="= replays the keys and shows the status line.
@@ -408,6 +456,7 @@ one byte per row, *indexed by real codepoint*.
 | a layout metric                      | =char-w=, =line-h=, =row-h=, =text-dy= … ([[file:../poc/widgets.lisp][widgets.lisp]])          |
 | mouse pixel ↔ (line, column)         | =x-of-col=, =col-at-x= ([[file:../poc/textview.lisp][textview.lisp]])                           |
 | the keys, loading, switching fonts   | =change-font-size=, =open-browser-font=, =set-font= ([[file:../poc/shell.lisp][shell.lisp]]) |
+| a character the font lacks          | =fallback-glyph=, =add-font-fallback= ([[file:../poc/canvas.lisp][canvas.lisp]])      |
 | where the size is kept               | =setting=, =save-setting= ([[file:../initramfs/settings.lisp][settings.lisp]])                        |
 | which file ships                     | step 2a′ of [[file:../build.sh][build.sh]]; [[file:../initramfs/initramfs.sbcl.list][initramfs.sbcl.list]]                        |
 | the pixels reach the screen          | [[file:../poc/fb.lisp][fb.lisp]] / [[file:../poc/x11.lisp][x11.lisp]] + [[file:framebuffer.org][framebuffer.org]]                             |

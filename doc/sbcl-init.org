@@ -577,6 +577,7 @@ root, which is why we use it instead of =find | cpio=:
   dir  /usr/share                  0755 0 0
   dir  /usr/share/lol              0755 0 0
   file /usr/share/lol/mono.ttf     initramfs/mono.ttf 0644 0 0
+  file /usr/share/lol/symbols.ttf  initramfs/symbols.ttf 0644 0 0
   file /cozette.lolf poc/cozette.lolf 0644 0 0
   # --- glibc runtime the SBCL binary needs (exact paths the loader expects) ---
   file /lib64/ld-linux-x86-64.so.2         /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 0755 0 0
@@ -595,6 +596,9 @@ root, which is why we use it instead of =find | cpio=:
   monospace= names, and writes an *empty* file when there's none —
   =gen_init_cpio= needs the file to exist, and the image treats an unparseable font
   as "use the bitmap". Its licence: [[file:fonts.org::#which-font-ships-changing][fonts.org, Which font ships, and changing it]].
+  =initramfs/symbols.ttf= comes the same way (=$LOL_SYMBOL_FONT=, else Symbols Nerd
+  Font Mono): the fallback for the icons the font lacks —
+  [[file:fonts.org::#fallback-faces][fonts.org, Fallback faces]].
 
 ** Reading those =nod= lines — what a device node is
 
