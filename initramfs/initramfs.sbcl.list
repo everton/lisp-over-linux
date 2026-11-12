@@ -60,6 +60,8 @@ file /usr/lib/lol/libstbi.so     poc/out/libstbi.so 0755 0 0
 dir  /usr/share                  0755 0 0
 dir  /usr/share/lol              0755 0 0
 file /usr/share/lol/mono.ttf     initramfs/mono.ttf 0644 0 0
+# the fallback for what it lacks (Nerd Font icons), also from the build host; may be empty
+file /usr/share/lol/symbols.ttf  initramfs/symbols.ttf 0644 0 0
 # the fallback: Cozette (MIT), our 6x15 .lolf bitmap blob (poc/README)
 file /cozette.lolf poc/cozette.lolf 0644 0 0
 

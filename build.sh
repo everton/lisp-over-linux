@@ -310,6 +310,33 @@ else
   say "font: no TrueType file found (set LOL_FONT) — the image will use the Cozette bitmap"
 fi
 
+# ---- 2a''. the symbols font: what the outline font lacks --------------------
+# Programs in the terminal print Nerd Font icons (eza --icons, starship): codepoints
+# in the Private Use Area that DejaVu has no glyph for. The environment asks a
+# FALLBACK face for any character its font lacks (doc/fonts.org, "Fallback faces"),
+# so ship one, from the host like the font above, at /usr/share/lol/symbols.ttf.
+# LOL_SYMBOL_FONT=/path/to/font.ttf chooses it (=none ships nothing); the default is
+# Symbols Nerd Font Mono (MIT — kitty bundles it, outside fontconfig's dirs), else
+# whatever fontconfig says covers U+E5FF (eza's folder icon), a "Symbols" face first.
+SYMBOL_OUT="$INITRAMFS_DIR/symbols.ttf"
+if [ -z "${LOL_SYMBOL_FONT:-}" ]; then
+  old_ifs=$IFS; IFS=$'\n'              # font file names may hold spaces
+  for cand in /usr/lib/kitty/fonts/SymbolsNerdFontMono-Regular.ttf \
+              /usr/share/fonts/truetype/nerd-fonts/SymbolsNerdFontMono-Regular.ttf \
+              $( (fc-list ':charset=e5ff' file 2>/dev/null || true) | sed 's/: *$//' \
+                 | awk '{print (tolower($0) ~ /symbols/ ? 0 : 1) "\t" $0}' | sort | cut -f2 ); do
+    case "$cand" in *.ttf|*.TTF) [ -f "$cand" ] && { LOL_SYMBOL_FONT="$cand"; break; } ;; esac
+  done
+  IFS=$old_ifs
+fi
+if [ -n "${LOL_SYMBOL_FONT:-}" ] && [ "$LOL_SYMBOL_FONT" != none ] && [ -f "$LOL_SYMBOL_FONT" ]; then
+  cp "$LOL_SYMBOL_FONT" "$SYMBOL_OUT"
+  say "symbols font: $LOL_SYMBOL_FONT"
+else
+  : > "$SYMBOL_OUT"
+  say "symbols font: none (set LOL_SYMBOL_FONT) — icons will draw as boxes"
+fi
+
 # ---- 2b. /etc/lol.conf: who preinit becomes, which disk it mounts ----------
 # The build host IS the laptop the image boots on, so take both from here: the
 # user running the build, and the UUID of the filesystem that holds $HOME (the

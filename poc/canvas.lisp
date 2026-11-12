@@ -20,7 +20,8 @@
            #:blit-pixels #:blit-canvas
            #:font #:load-psf #:load-font #:font-cw #:font-ch #:draw-string #:string-px
            #:load-ttf-font #:font-outline-p #:font-size #:font-default-size #:font-ascent
-           #:font-face #:font-description #:set-font-size #:reset-font-size
+           #:font-face #:font-fallbacks #:add-font-fallback
+           #:font-description #:set-font-size #:reset-font-size
            #:font-glyph #:clear-font-cache #:font-hits #:font-misses #:glyph-w #:glyph-h
            #:glyph-left #:glyph-top #:glyph-coverage
            #:+min-font-size+ #:+max-font-size+ #:*default-font-size*
@@ -314,6 +315,7 @@
   (bh 16 :type fixnum)                  ; ... and height (one byte per row)
   (scale 1 :type fixnum)                ; BITMAP: integer magnification (1 = native)
   (face nil)                            ; OUTLINE: a lol.ttf:face, or NIL for a bitmap
+  (fallbacks nil :type list)            ; OUTLINE: faces asked, in order, for what FACE lacks
   (size 0 :type fixnum)                 ; the current pixel size (bitmap: bh * scale)
   (default-size 0 :type fixnum)         ; what SuperL-0 goes back to
   (ascent 0 :type fixnum)               ; OUTLINE: the baseline, in px below the cell top
@@ -384,16 +386,56 @@
     (if hit
         (progn (incf (font-hits font)) hit)
         (let* ((face (font-face font))
-               (gid (lol.ttf:glyph-index face code))
-               (adv (* (/ (float size 1.0) (lol.ttf:face-units-per-em face))
-                       (lol.ttf:advance-width face gid)))
-               ;; the cell is a ROUNDED advance; centre the glyph in it, so the
-               ;; rounding error is shared by both side bearings
-               (cell (* (font-cw font) (/ (float size 1.0) (font-size font)))))
+               (gid (lol.ttf:glyph-index face code)))
           (incf (font-misses font))
           (setf (gethash key (font-cache font))
-                (multiple-value-call #'make-glyph
-                  (lol.ttf:rasterize-glyph face gid size :dx (/ (- cell adv) 2))))))))
+                (or (and (zerop gid) (fallback-glyph font code size))
+                    (let ((adv (* (/ (float size 1.0) (lol.ttf:face-units-per-em face))
+                                  (lol.ttf:advance-width face gid)))
+                          ;; the cell is a ROUNDED advance; centre the glyph in it, so
+                          ;; the rounding error is shared by both side bearings
+                          (cell (* (font-cw font) (/ (float size 1.0) (font-size font)))))
+                      (multiple-value-call #'make-glyph
+                        (lol.ttf:rasterize-glyph face gid size :dx (/ (- cell adv) 2))))))))))
+
+(defun fallback-glyph (font code size)
+  "CODE drawn by the first of FONT's FALLBACKS that has it, fitted into FONT's cell —
+   or NIL, and then the main face's .notdef box is drawn as before.
+
+   A fallback face was designed for its OWN cell, not ours: Symbols Nerd Font Mono's
+   icons are one em wide, where DejaVu's cell is 0.6 em. So the em size is shrunk
+   until the glyph's advance fits the cell's width and the face's line (ascender +
+   descender) fits its height, the glyph centred across, and the fallback's line
+   centred in ours down (its baseline moved by DY). A face whose glyph already fits
+   (a CJK or emoji font would not, an accented Latin one would) is drawn at SIZE."
+  (declare (fixnum code size))
+  (dolist (fb (font-fallbacks font) nil)
+    (let ((gid (lol.ttf:glyph-index fb code)))
+      (when (plusp gid)
+        (let* ((k (/ (float size 1.0) (font-size font)))  ; SIZE may differ from the font's
+               (cw (* k (font-cw font))) (ch (* k (font-ch font)))
+               (ascent (* k (font-ascent font)))
+               (upem (float (lol.ttf:face-units-per-em fb) 1.0))
+               (adv (max 1 (lol.ttf:advance-width fb gid)))
+               (asc (float (lol.ttf:face-ascender fb) 1.0))
+               (line (max 1.0 (- asc (float (lol.ttf:face-descender fb) 1.0))))
+               (px (min (float size 1.0) (/ (* cw upem) adv) (/ (* ch upem) line)))
+               (s (/ px upem))
+               (dy (round (- (+ (/ (- ch (* line s)) 2) (* asc s)) ascent))))
+          (return
+            (multiple-value-bind (cov w h left top)
+                (lol.ttf:rasterize-glyph fb gid px :dx (/ (- cw (* adv s)) 2))
+              (make-glyph cov w h left (+ top dy)))))))))
+
+(defun add-font-fallback (font path)
+  "Ask the TrueType file at PATH for every character FONT's own face lacks, after the
+   fallbacks it already has (file:../doc/fonts.org::#fallback-faces). Glyphs already
+   cached as .notdef boxes are forgotten, so they are looked up again. Returns the
+   face's name."
+  (let ((face (lol.ttf:load-ttf path)))
+    (setf (font-fallbacks font) (append (font-fallbacks font) (list face)))
+    (clear-font-cache font)
+    (lol.ttf:face-name face)))
 
 (defun clear-font-cache (font)
   "Forget every rasterised glyph (after changing lol.ttf:*gamma*, say)."

@@ -588,22 +588,39 @@
 
 ;;; ---- the font: which file, and its size at run time (doc/fonts.org) -------------
 
-(defun open-browser-font (ttf-paths bitmap-path &key size)
+(defun open-browser-font (ttf-paths bitmap-path &key size fallbacks)
   "Load the browser font: the first TrueType file in TTF-PATHS that parses, at SIZE
    pixels (default lol.canvas:*default-font-size*); failing all of them, the bitmap
    .lolf at BITMAP-PATH — the fallback that always ships. A missing or broken TTF
    (build.sh leaves an EMPTY file when the build host had none) is not an error,
    only a reason to fall back; what was tried and why it failed goes to *ERROR-OUTPUT*
-   so a boot log says why the text looks old."
+   so a boot log says why the text looks old. FALLBACKS are TrueType files asked for
+   the characters the outline font lacks — the icons a Nerd Font adds
+   (file:../doc/fonts.org::#fallback-faces); each one missing or broken is skipped."
   (or (loop for p in ttf-paths
             when (and p (probe-file p))
               do (handler-case
-                     (return (lol.canvas:load-ttf-font
-                              p :size (or size lol.canvas:*default-font-size*)))
+                     (let ((font (lol.canvas:load-ttf-font
+                                  p :size (or size lol.canvas:*default-font-size*))))
+                       (add-fallback-fonts font fallbacks)
+                       (return font))
                    (error (e) (format *error-output* "~&font: ~a — ~a~%" p e))))
       (let ((f (lol.canvas:load-font bitmap-path)))
         (when size (lol.canvas:set-font-size f size))
         f)))
+
+(defun host-symbol-fonts ()
+  "The fallback fonts the HOST backends (X11, render-frame) use: $LOL_SYMBOL_FONT, else
+   the Symbols Nerd Font Mono kitty bundles — build.sh's first choice for the image."
+  (remove nil (list (sb-ext:posix-getenv "LOL_SYMBOL_FONT")
+                    "/usr/lib/kitty/fonts/SymbolsNerdFontMono-Regular.ttf")))
+
+(defun add-fallback-fonts (font paths)
+  "Add each TrueType file in PATHS that exists and parses as a fallback of FONT."
+  (dolist (p paths font)
+    (when (and p (probe-file p))
+      (handler-case (lol.canvas:add-font-fallback font p)
+        (error (e) (format *error-output* "~&font fallback: ~a — ~a~%" p e))))))
 
 (defun set-font (path &key (size (and *bfont* (lol.canvas:font-size *bfont*))))
   "Switch the whole environment to the TrueType file at PATH — e.g. any font under
@@ -612,6 +629,8 @@
    repointed too. Returns the new font's description."
   (let ((new (lol.canvas:load-ttf-font path :size (or size lol.canvas:*default-font-size*)))
         (old *bfont*))
+    (when old                           ; the icons stay: same fallbacks, new face
+      (setf (lol.canvas:font-fallbacks new) (copy-list (lol.canvas:font-fallbacks old))))
     (set-browser-font new)
     (dolist (trail *trails*)
       (dolist (p trail)

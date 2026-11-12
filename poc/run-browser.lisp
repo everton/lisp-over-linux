@@ -153,7 +153,8 @@
                             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
                       (merge-pathnames "cozette.lolf"
                                        (make-pathname :directory
-                                                      (pathname-directory *load-truename*)))))
+                                                      (pathname-directory *load-truename*)))
+                      :fallbacks (host-symbol-fonts)))
   (let* ((w 1000) (h 720)
          (d (lol.x11:open-display w h :title "lol - code browser")))
     (open-environment (find-package :cl-user))           ; browser + Workspace tabs

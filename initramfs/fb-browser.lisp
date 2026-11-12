@@ -1525,6 +1525,10 @@
 (defparameter +guest-font+ "/usr/share/lol/mono.ttf"
   "Where the image keeps its outline font: build.sh copies the build host's monospace
    TrueType file there ($LOL_FONT, else DejaVu Sans Mono — file:../doc/fonts.org::#size-change-reaches-every).")
+(defparameter +guest-symbol-font+ "/usr/share/lol/symbols.ttf"
+  "The fallback for what that font lacks: build.sh copies the host's Symbols Nerd Font
+   Mono there ($LOL_SYMBOL_FONT), so eza's and starship's icons draw in a terminal
+   (file:../doc/fonts.org::#fallback-faces). Empty when the host had none.")
 (defun fb-service-fds ()
   "Every service's fds, flattened: a service's :FD may return one fd or a LIST of
    them — the terminals are one service with a pty master per open terminal."
@@ -1784,6 +1788,7 @@
         (unless *bfont*
           (set-browser-font
            (open-browser-font (list +guest-font+) "/cozette.lolf"
+                              :fallbacks (list +guest-symbol-font+)
                               :size (let ((s (setting :font-size))) (and (integerp s) s)))))
         ;; installed by NAME, not by #', so that redefining one at the REPL takes
         ;; effect at once (both are overlays, poc/overlays.lisp)

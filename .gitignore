@@ -56,4 +56,6 @@ initramfs/firmware.list
 # the outline font, copied from the BUILD HOST by build.sh ($LOL_FONT, default DejaVu Sans
 # Mono): third-party, never committed — doc/fonts.org §6
 initramfs/mono.ttf
+# and its fallback for icons ($LOL_SYMBOL_FONT, default Symbols Nerd Font Mono)
+initramfs/symbols.ttf
 iso_root/build-info

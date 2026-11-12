@@ -499,7 +499,8 @@ OPTIONS
          (let ((f (lol.canvas:load-font font-path))) (when size (lol.canvas:set-font-size f size)) f)
          (open-browser-font (list font-path (sb-ext:posix-getenv "LOL_FONT")
                                   "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                            (merge-pathnames "cozette.lolf" *poc-dir*) :size size)))
+                            (merge-pathnames "cozette.lolf" *poc-dir*) :size size
+                            :fallbacks (host-symbol-fonts))))
     (let ((canvas (lol.canvas:make-canvas w h)))
       (open-environment (parse-subject subject-spec))
       (setf *world* (make-desk w h))        ; the tiled shell as one morph (morphic.lisp)

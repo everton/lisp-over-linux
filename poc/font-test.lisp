@@ -167,6 +167,30 @@
   (let ((c (make-canvas 40 40)))
     (check "and draws at that pitch" (= 24 (draw-string c b "ab" 0 0 #xFFFFFF)))))
 
+;;; Fallback faces (doc/fonts.org, "Fallback faces"): a character the font lacks is
+;;; asked of the next face, and fitted into OUR cell. Needs a symbols font; skipped
+;;; without one ($LOL_SYMBOL_FONT, else kitty's Symbols Nerd Font Mono).
+(let ((sym (find-if #'probe-file
+                    (remove nil (list (sb-ext:posix-getenv "LOL_SYMBOL_FONT")
+                                      "/usr/lib/kitty/fonts/SymbolsNerdFontMono-Regular.ttf")))))
+  (if (null sym)
+      (format t "~&  (no symbols font: fallback checks skipped)~%")
+      (let* ((f (load-ttf-font *path* :size 20))
+             (box (font-glyph f #xE5FF)))       ; eza's folder icon: .notdef, cached
+        (add-font-fallback f sym)
+        (let ((g (font-glyph f #xE5FF)) (a (font-glyph f (char-code #\a))))
+          (check "an icon the font lacks comes from the fallback, not the cached box"
+                 (and (not (eq g box)) (zerop (lol.ttf:glyph-index *face* #xE5FF))))
+          (check "... fitted inside the cell's width"
+                 (and (>= (glyph-left g) -1) (<= (+ (glyph-left g) (glyph-w g)) (1+ (font-cw f)))))
+          (check "... and inside the cell's height"
+                 (and (>= (+ (font-ascent f) (glyph-top g)) -1)
+                      (<= (+ (font-ascent f) (glyph-top g) (glyph-h g)) (1+ (font-ch f)))))
+          (check "a character the font has is still its own"
+                 (eq a (font-glyph f (char-code #\a))))
+          (check "U+F0219 (past the BMP, cmap 12) comes from the fallback too"
+                 (plusp (glyph-w (font-glyph f #xF0219))))))))
+
 (format t "~&== timings (for doc/fonts.org) ==~%")
 (let ((f (load-ttf-font *path* :size 18))
       (c (make-canvas 1920 1080))
