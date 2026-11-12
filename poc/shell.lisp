@@ -3378,14 +3378,15 @@
     (lol.textview:tv-click tv x y)                     ; place the caret at the click
     (jump-at-point tv)))
 
-(defun browser-scroll (lines)
-  "Scroll the current pane by LINES (+ down / toward the end) — the mouse wheel.
+(defun browser-scroll (lines &optional (p (current-pane)))
+  "Scroll pane P (the current pane by default; the wheel passes the column under the
+   pointer — WHEEL-PANE, poc/morphic.lisp) by LINES (+ down / toward the end).
    BOTH kinds of pane now scroll their VIEWPORT and leave the cursor alone, which is
    what scrolling means: you are looking somewhere else, not moving. A text pane does
    it with tv-wheel (point stays put); a list pane does it by moving PANE-TOP with
    PANE-FOLLOW off for that frame, so the widget does not immediately drag the view
    back to the selection. The widget clamps, so this cannot run off either end."
-  (let ((p (current-pane)))
+  (progn
     (cond
       ;; Ctrl held: the wheel resizes the text, as SuperL-= / SuperL-- do — one step a
       ;; notch, up bigger (every browser's Ctrl-wheel). The held Ctrl lives in the

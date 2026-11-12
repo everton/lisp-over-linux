@@ -345,7 +345,7 @@ fresh paint. Everything else is per morph:
 | change                                       | damages                                                  |
 |----------------------------------------------+----------------------------------------------------------|
 | a key, a click                               | the body it acted on                                     |
-| the wheel over a pane                        | that pane's body                                         |
+| the wheel over a pane (or its right column)  | the body of the column under the pointer                 |
 | a running stage's step                       | its stage body; the layout damages anything it moves     |
 | a live worker's view arrived (=damage-pane=) | its body (the header by signature, if its title changed) |
 | a run pane's step                            | its body — a text view, so its changed rows              |

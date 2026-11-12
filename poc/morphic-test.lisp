@@ -227,6 +227,27 @@
            (declare (ignore w h))
            (eq (lol.morph:morph-at *world* (+ x 20) (+ y 20)) (pane-body p))))
   (check "the screen is right" (screen-right-p))
+  ;; the wheel goes where the pointer is: over the preview column it scrolls the
+  ;; preview, not the list that has the keys (it used to scroll the list either way)
+  (flet ((scrolled (q) (if (pane-tv q) (lol.textview::tv-scroll (pane-tv q)) (pane-top q)))
+         (centre (m) (destructuring-bind (x y w h) (lol.morph:morph-bounds m)
+                       (values (+ x (floor w 2)) (+ y (floor h 2))))))
+    (let* ((side (pane-preview p)) (before-p (scrolled p)) (before-s (scrolled side)))
+      (multiple-value-bind (x y) (centre (pane-body side))
+        (ev :wheel :x x :y y :notches -2) (repair))
+      (check "the wheel over the preview column scrolls the preview, not the list"
+             (and (eq side (pane-preview p)) (> (scrolled side) before-s)
+                  (eql (scrolled p) before-p)))
+      (check "the screen is right" (screen-right-p))
+      (multiple-value-bind (x y) (centre (pane-body side))
+        (ev :wheel :x x :y y :notches 2) (repair))
+      (check "... and back up" (eql (scrolled side) before-s))
+      (multiple-value-bind (x y) (centre (pane-body p))
+        (ev :wheel :x x :y y :notches -1) (repair))
+      (check "the wheel over the list scrolls the list, not the preview"
+             (and (eql (scrolled side) before-s) (not (eql (scrolled p) before-p))))
+      (setf (pane-top p) before-p (pane-follow p) t) (repair)
+      (check "the screen is right" (screen-right-p))))
   (setf *browser-status* "a message") (repair)
   (check "a new message in the status line repairs the status line alone"
          (and (equal (repaired-rects) (list (lol.morph:morph-bounds (status))))

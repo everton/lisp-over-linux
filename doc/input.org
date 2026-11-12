@@ -732,12 +732,21 @@ moves in detents. One notch is one record:
 #+end_example
 
 [[file:../initramfs/fb-browser.lisp::defun read-mouse][=read-mouse=]] sums these across one drain and returns them beside the click, so a fast
-flick is one =wheel= of =+3=, not three frames. The main loop turns notches into lines:
+flick is one =wheel= of =+3=, not three frames. The main loop hands the world one
+=:wheel= event with those notches, at the pointer; the trail area under it turns
+notches into lines ([[file:../poc/morphic.lisp::defun area-scroll][=area-scroll=]]):
 
 #+begin_src lisp
-  (unless (zerop wheel)
-    (browser-scroll (* (- wheel) +wheel-lines+)))     ; +wheel-lines+ = 3
+  (browser-scroll (* (- (lol.morph:event-notches e)) +wheel-lines+)   ; +wheel-lines+ = 3
+                  pane)
 #+end_src
+
+*Which pane: the one under the pointer.* The wheel scrolls without taking the keyboard
+focus, as on every desktop. In a side-by-side — a list beside its preview, the file
+manager's folder beside a file, a text beside a pinned side pane — the right-hand
+column is a pane of its own, and the wheel over it scrolls /it/, wherever the keys
+are ([[file:../poc/morphic.lisp::defun wheel-pane][=wheel-pane=]]). Over the tab strip, the status line or a window's title bar
+there is no column to point at, so the half that has the keys scrolls.
 
 *The negation is a real sign-convention flip.* evdev's =+1= means "rolled away from the
 user"; [[file:../poc/shell.lisp::defun browser-scroll][=browser-scroll=]]'s argument means "this many lines further *down*". Rolling

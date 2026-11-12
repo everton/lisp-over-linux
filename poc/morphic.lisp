@@ -1090,15 +1090,34 @@
          t)
         (t nil)))))
 
-(defun area-scroll (a e)
+(defun wheel-pane (p e pointed)
+  "Which pane the wheel scrolls in the expanded pane P: the column under the pointer.
+   In a side-by-side (a list beside its preview, the file manager's folder beside a
+   file) the right-hand column is a pane of its own — the side pane, or the read-only
+   preview — and the wheel over it scrolls IT, wherever the keyboard is: as in every
+   desktop, the wheel goes where you point. POINTED is NIL when the wheel came over
+   something else (the tab strip, the status line, a window's title bar): then the
+   half that has the keys (FOCUSED-BODY's rule)."
+  (let ((split (pane-split-x p))
+        (side (or (pane-side p) (pane-preview p))))
+    (cond ((null side) p)
+          (pointed (if (and split (>= (lol.morph:event-x e) split)) side p))
+          ((and (pane-side p) (pane-editing-side p)) (pane-side p))
+          (t p))))
+
+(defun area-scroll (a e &optional (pointed t))
   "The wheel over area A: its trail's current pane scrolls — without taking the focus,
-   as in every desktop."
+   as in every desktop — or, in a side-by-side, the column under the pointer
+   (WHEEL-PANE). POINTED: the wheel was over A itself, so E's point says which column."
   (let ((i (area-trail-index a)))
     (when i
-      (let ((*active* i))
-        (browser-scroll (* (- (lol.morph:event-notches e)) +wheel-lines+)))
-      ;; what scrolled: the current pane's own body
-      (let ((p (area-expanded a))) (when p (damage-body (pane-body p))))
+      (let* ((p (area-expanded a))
+             (target (if p (wheel-pane p e pointed) nil)))
+        (let ((*active* i))
+          (browser-scroll (* (- (lol.morph:event-notches e)) +wheel-lines+)
+                          (or target (current-pane))))
+        ;; what scrolled: that pane's own body (the side's is drawn in P's column)
+        (when target (damage-body (pane-body target))))
       t)))
 
 (defmethod lol.morph:handle-event ((p pane) e)
@@ -1210,7 +1229,7 @@
    over the strip or the status line — is the tiled pane's, as it always was."
   (let ((a (shell-area sh)))
     (if (eq (lol.morph:event-kind e) :wheel)
-        (area-scroll a e)
+        (area-scroll a e nil)
         (let ((p (area-expanded a)))
           (and p (pane-event p e))))))
 
@@ -1237,7 +1256,7 @@
 (defmethod lol.morph:handle-event ((w trail-window) e)
   "The wheel over a window's title bar scrolls its trail, as over its pane."
   (when (eq (lol.morph:event-kind e) :wheel)
-    (area-scroll (window-area w) e)))
+    (area-scroll (window-area w) e nil)))
 
 ;;; ===========================================================================
 ;;; Drag and drop (file:../doc/morphic.org::#hand-press-progress-drag)

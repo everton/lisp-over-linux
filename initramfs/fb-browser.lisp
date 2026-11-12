@@ -1612,7 +1612,7 @@
             (when (and (not was-down) (not *button-down*)
                        (or (/= ox *cursor-x*) (/= oy *cursor-y*)))
               (emit :move))
-            ;; wheel first: a notch scrolls the pane under focus a few lines
+            ;; wheel first: a notch scrolls the pane (the column) under the pointer
             (unless (zerop wheel) (emit :wheel :notches wheel))
             ;; Alt-click is the middle button, for a pointer that has none
             ;; (doc/input.org, "Three buttons")
