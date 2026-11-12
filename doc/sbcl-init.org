@@ -592,7 +592,7 @@ root, which is why we use it instead of =find | cpio=:
   =initramfs/firmware.list= (the build host's =/lib/firmware= paths, by nature;
   =LOL_WIFI_FIRMWARE=0= leaves it out).
 - *The font comes from the build host.* =initramfs/mono.ttf= isn't in git:
-  =build.sh= copies =$LOL_FONT=, else DejaVu Sans Mono, else what =fc-match
+  =build.sh= copies =$LOL_FONT=, else Cascadia Mono NF, else DejaVu Sans Mono, else what =fc-match
   monospace= names, and writes an *empty* file when there's none —
   =gen_init_cpio= needs the file to exist, and the image treats an unparseable font
   as "use the bitmap". Its licence: [[file:fonts.org::#which-font-ships-changing][fonts.org, Which font ships, and changing it]].

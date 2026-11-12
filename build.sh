@@ -29,8 +29,8 @@
 #   QEMU_ZOOM=fit         (gtk only) scale the guest display to the window — drag it
 #                         bigger to magnify everything. (The environment's own text
 #                         size is SuperL-= / SuperL-- / SuperL-0 — doc/fonts.org.)
-#   LOL_FONT=<file.ttf>   the TrueType font to ship (default: the host's DejaVu Sans
-#                         Mono); see step 2a' below.
+#   LOL_FONT=<file.ttf>   the TrueType font to ship (default: the host's Cascadia Mono
+#                         NF, else DejaVu Sans Mono); see step 2a' below.
 #
 # See doc/sbcl-init.org for the full explanation of every step.
 
@@ -292,12 +292,17 @@ say "Building libstbi.so (stb_image shim)"
 # the font is someone else's work and is never committed: it is copied from the host
 # into the (gitignored) initramfs/mono.ttf and from there into the cpio at
 # /usr/share/lol/mono.ttf. LOL_FONT=/path/to/font.ttf chooses one; the default is
-# DejaVu Sans Mono (Bitstream Vera licence — README.org), else whatever fontconfig
-# calls "monospace". No TrueType file at all is not fatal: an EMPTY mono.ttf ships,
-# the image fails to parse it and falls back to the committed Cozette bitmap.
+# Cascadia Mono NF (Debian's fonts-cascadia-code; SIL OFL — README.org): Cascadia
+# Mono with the Nerd Font icons built in, the face the host's kitty uses. Else DejaVu
+# Sans Mono (Bitstream Vera licence), else whatever fontconfig calls "monospace".
+# Our reader ignores a variable font's variation tables (Cascadia's weight axis) and
+# draws its default instance, Regular. No TrueType file at all is not fatal: an
+# EMPTY mono.ttf ships, the image fails to parse it and falls back to the committed
+# Cozette bitmap.
 FONT_OUT="$INITRAMFS_DIR/mono.ttf"
 if [ -z "${LOL_FONT:-}" ]; then
-  for cand in /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf \
+  for cand in /usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf \
+              /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf \
               "$(fc-match -f '%{file}' monospace 2>/dev/null || true)"; do
     case "$cand" in *.ttf|*.TTF) [ -f "$cand" ] && { LOL_FONT="$cand"; break; } ;; esac
   done
@@ -312,8 +317,9 @@ fi
 
 # ---- 2a''. the symbols font: what the outline font lacks --------------------
 # Programs in the terminal print Nerd Font icons (eza --icons, starship): codepoints
-# in the Private Use Area that DejaVu has no glyph for. The environment asks a
-# FALLBACK face for any character its font lacks (doc/fonts.org, "Fallback faces"),
+# in the Private Use Area that a plain font (DejaVu) has no glyph for — Cascadia Mono
+# NF has them, so this matters when LOL_FONT names another font. The
+# environment asks a FALLBACK face for any character its font lacks (doc/fonts.org, "Fallback faces"),
 # so ship one, from the host like the font above, at /usr/share/lol/symbols.ttf.
 # LOL_SYMBOL_FONT=/path/to/font.ttf chooses it (=none ships nothing); the default is
 # Symbols Nerd Font Mono (MIT — kitty bundles it, outside fontconfig's dirs), else

@@ -213,7 +213,8 @@ journal, …); each doc names its own.
 * The fonts
 
 The environment draws with a TrueType font rasterised by =ttf.lisp= — by default the
-host's =/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf=, or =$LOL_FONT= — at a
+host's Cascadia Mono NF (=/usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf=),
+else its DejaVu Sans Mono, or =$LOL_FONT= — at a
 size =SuperL-= / =SuperL--= / =SuperL-0= change at run time. The whole story is
 [[file:../doc/fonts.org][doc/fonts.org]]; what follows is about the fallback.
 

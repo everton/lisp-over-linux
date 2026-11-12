@@ -146,10 +146,11 @@
         *world-quit* nil))
 
 (unless (and (boundp '*run-browser-library*) (symbol-value '*run-browser-library*))
-  ;; the font: $LOL_FONT, else the host's DejaVu Sans Mono, else the committed bitmap —
+  ;; the font: $LOL_FONT, else the host's Cascadia Mono NF or DejaVu Sans Mono, else the bitmap —
   ;; resizable at run time with SuperL-= / SuperL-- / SuperL-0 (doc/fonts.org)
   (set-browser-font
    (open-browser-font (list (sb-ext:posix-getenv "LOL_FONT")
+                            "/usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf"
                             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
                       (merge-pathnames "cozette.lolf"
                                        (make-pathname :directory

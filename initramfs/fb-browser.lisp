@@ -1524,7 +1524,8 @@
 
 (defparameter +guest-font+ "/usr/share/lol/mono.ttf"
   "Where the image keeps its outline font: build.sh copies the build host's monospace
-   TrueType file there ($LOL_FONT, else DejaVu Sans Mono — file:../doc/fonts.org::#size-change-reaches-every).")
+   TrueType file there ($LOL_FONT, else Cascadia Mono NF, else DejaVu Sans Mono —
+   file:../doc/fonts.org::#which-font-ships-changing).")
 (defparameter +guest-symbol-font+ "/usr/share/lol/symbols.ttf"
   "The fallback for what that font lacks: build.sh copies the host's Symbols Nerd Font
    Mono there ($LOL_SYMBOL_FONT), so eza's and starship's icons draw in a terminal

@@ -1426,8 +1426,8 @@ handed. So font choice is data, and adding a backend is additive.
 - *The TrueType backend (default).* A pure-Lisp reader and rasteriser
   ([[file:../poc/ttf.lisp][poc/ttf.lisp]]: glyf / cmap 4+12 / hmtx, quadratic contours, font-rs signed-area
   coverage, gamma 1.45) with per-pixel blending and a (size, codepoint) glyph cache.
-  The file is the build host's DejaVu Sans Mono (=LOL_FONT= overrides), copied into the
-  cpio, never committed. stb_truetype was the allowed escape hatch and proved
+  The file is the build host's Cascadia Mono NF, else its DejaVu Sans Mono (=LOL_FONT=
+  overrides), copied into the cpio, never committed. stb_truetype was the allowed escape hatch and proved
   unnecessary (numbers in [[file:fonts.org::#font-object-glyph-cache][fonts.org, The FONT object, the glyph cache, and blending]]).
 - *Resizable at run time.* The size lives in one shared =font= object: =SuperL-= / - / 0=
   and =C-x C-= / C-- / C-0= change it, the status line says so, =~/.lol/settings=

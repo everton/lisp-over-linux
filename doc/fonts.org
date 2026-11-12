@@ -21,7 +21,7 @@ Design context: [[file:code-browser.org][[[file:code-browser.org::#must-write-ou
 A *bitmap* font stores each character as a small grid of on/off pixels, drawn once at
 one size. An *outline* font stores each character as *curves*, and the computer draws
 the pixels itself at whatever size is asked for. The image ships an outline font
-(DejaVu Sans Mono, copied from the build host), rasterised by about 500 lines of Lisp;
+(Cascadia Mono NF, else DejaVu Sans Mono, copied from the build host), rasterised by about 500 lines of Lisp;
 a bitmap font (Cozette 6×15) stays as the fallback. The size lives in *one font
 object* everyone shares. Changing it and redrawing re-lays out the whole screen,
 because nothing that positions text holds a number of its own — it asks the font.
@@ -304,7 +304,7 @@ why this table exists.
 
 - *Steps.* 2 px below 20 and 3 px above (one pixel at 12 px is 8 %, at 30 px 3 % and
   too small to notice), clamped to 10–40 px; from 18 the sizes go 20, 23, 26, 29 … 40.
-- *Feedback.* The status line says the result — =font: DejaVu Sans Mono 20px (12x23)=
+- *Feedback.* The status line says the result — =font: Cascadia Mono NF Regular 20px (12x23)=
   — and "at the largest end" when there's no further to go.
 
 ** Two chords the console doesn't send
@@ -338,15 +338,24 @@ file and a rename). =run-browser-fb= reads it at start.
 
 - *At build time.* [[file:../build.sh][build.sh]] copies a monospace TrueType file *from the build host*
   into the gitignored =initramfs/mono.ttf=, and the cpio list puts it at
-  =/usr/share/lol/mono.ttf= (343 140 bytes for DejaVu Sans Mono). It's someone else's
+  =/usr/share/lol/mono.ttf= (2 500 764 bytes for Cascadia Mono NF). It's someone else's
   work, so — like firmware — it's never committed. =LOL_FONT=/path/to/font.ttf= picks
-  one; the default is =/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf=, else
-  whatever =fc-match monospace= names. Its licence (Bitstream Vera; DejaVu's own
-  changes are public domain) is in [[file:../README.org][README.org]]'s licensing table.
+  one; the default is Cascadia Mono NF
+  (=/usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf=, Debian's
+  =fonts-cascadia-code=): Cascadia Mono with the Nerd Font icons built in, so a
+  terminal's icons need no [[#fallback-faces][fallback]]. Without it, DejaVu Sans Mono
+  (=/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf=, 343 140 bytes), else whatever
+  =fc-match monospace= names. Both make an 11×21 cell at 18 px, so the layout is the
+  same either way. Cascadia NF is a *variable* font — one file holding every weight
+  from ExtraLight to Bold as deltas (=fvar=/=gvar= tables) over a default design. Our
+  reader ignores those tables and draws the default design, Regular. The licences
+  (Cascadia: SIL Open Font License 1.1; DejaVu: Bitstream Vera) are in
+  [[file:../README.org][README.org]]'s licensing table.
 - *No TrueType on the host.* build.sh ships an *empty* file, the image fails to parse
   it and falls back to the bitmap — harder to read, never broken.
 - *On the host.* =render-frame.lisp=, =run-browser.lisp= (X11) and the host tests take
-  =$LOL_FONT=, else the host's DejaVu, else =poc/cozette.lolf=.
+  =$LOL_FONT=, else the host's Cascadia Mono NF, else its DejaVu, else
+  =poc/cozette.lolf=. The host tests name DejaVu explicitly: their numbers are its.
   =sbcl --script poc/render-frame.lisp workspace --size 28= renders a frame at 28 px;
   =--font PATH= tries another file (a =.lolf= path selects the bitmap fallback).
 - *At run time.* =(set-font "/mnt/host/usr/share/fonts/truetype/cascadia-code/CascadiaMono.ttf")=
@@ -396,11 +405,9 @@ main font's size.
 - *At run time.* =(lol.canvas:add-font-fallback *bfont* "/mnt/host/…/Some.ttf")= adds
   one (it empties the glyph cache, so boxes already drawn are looked up again);
   =set-font= keeps the old font's fallbacks.
-- *The other way.* A Nerd Font as the *main* font also works and needs no fallback:
-  =LOL_FONT=/usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf= (Debian's
-  =fonts-cascadia-code=) parses and has the icons. It changes every letter in the
-  environment, though, and it is a variable font: our reader ignores its variation
-  tables and draws the default instance, Regular.
+- *With the default font.* Cascadia Mono NF has the icons itself, so the fallback is
+  asked only for a codepoint it lacks (a newer Nerd Font icon, say). It matters when
+  =LOL_FONT= names a plain font such as DejaVu.
 
 
 * 8. The bitmap fallback

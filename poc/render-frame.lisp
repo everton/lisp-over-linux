@@ -162,7 +162,7 @@ OPTIONS
   --spotter Q draw the Spotter palette, filtered by Q, over the chosen subject
   --size N    the font's pixel size (default 18; 10..40), as SuperL-= sets it
   --font PATH a TrueType file, or a .lolf for the bitmap fallback (default:
-              $LOL_FONT, else DejaVu Sans Mono, else poc/cozette.lolf)
+              $LOL_FONT, else Cascadia Mono NF, else DejaVu Sans Mono, else poc/cozette.lolf)
   --halo X,Y[,D] open the middle-button halo at X,Y on layer D (0 = innermost) and
               list the layers under that point
   -h          this text
@@ -492,12 +492,13 @@ OPTIONS
                (t (error "unexpected argument ~s — see -h" a))))
     (unless subject-spec (write-string *usage*) (return-from main 1))
     ;; the font: --font PATH (a .ttf, or a .lolf for the bitmap fallback), else
-    ;; $LOL_FONT, else the host's DejaVu Sans Mono, else the committed bitmap — the
+    ;; $LOL_FONT, else the host's Cascadia Mono NF or DejaVu Sans Mono, else the bitmap — the
     ;; same order build.sh uses to choose what the image ships
     (set-browser-font
      (if (and font-path (search ".lolf" font-path))
          (let ((f (lol.canvas:load-font font-path))) (when size (lol.canvas:set-font-size f size)) f)
          (open-browser-font (list font-path (sb-ext:posix-getenv "LOL_FONT")
+                                  "/usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf"
                                   "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
                             (merge-pathnames "cozette.lolf" *poc-dir*) :size size
                             :fallbacks (host-symbol-fonts))))
