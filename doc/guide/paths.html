@@ -163,13 +163,13 @@ in a source pane and press <kbd>M-.</kbd> (walk 1 explains how that works). <kbd
 
 <h2 id="halo">6 · "Who drew this pixel?" — the halo</h2>
 <ol class="stops">
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#pane-middle-click" href="../../poc/shell.lisp"><code>pane-middle-click</code><span class="loc">poc/shell.lisp:4265</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#pane-middle-click" href="../../poc/shell.lisp"><code>pane-middle-click</code><span class="loc">poc/shell.lisp:4266</span></a></span>
     A middle click (or Alt-click) in text you can edit pastes PRIMARY. Anywhere else it opens the halo.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/morphic.lisp#halo-layers" href="../../poc/morphic.lisp"><code>halo-layers</code><span class="loc">poc/morphic.lisp:1649</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="poc/morphic.lisp#halo-layers" href="../../poc/morphic.lisp"><code>halo-layers</code><span class="loc">poc/morphic.lisp:1668</span></a></span>
     Every thing on screen is a morph that draws itself, so "who drew this pixel" is the morph tree: the thing the
     pointer is on (a word, a row), then each morph from the deepest under the point out — the text view in the pane,
     the pane, what it shows, its trail area, the shell or the window — each offering itself and its drawing functions.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#halo-entries" href="../../poc/shell.lisp"><code>halo-entries</code><span class="loc">poc/shell.lisp:4044</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#halo-entries" href="../../poc/shell.lisp"><code>halo-entries</code><span class="loc">poc/shell.lisp:4045</span></a></span>
     The handles: Inspect the object, Code (the function that drew it), Source, and so on. Each one is a command.</li>
   <li><span class="where"><a class="ref" data-ref="poc/overlays.lisp#run-chooser" href="../../poc/overlays.lisp"><code>run-chooser</code><span class="loc">poc/overlays.lisp:152</span></a></span>
     The chooser overlay draws the halo and waits for the pick by turning the environment's own loop; the caller runs the
