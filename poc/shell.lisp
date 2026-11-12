@@ -587,7 +587,11 @@
   (cands '())            ; the candidates for the text as it is now (plists, below)
   title                  ; the candidate panel's header line
   (sel nil)              ; the chosen candidate's index, or NIL: Enter answers the TEXT
-  (top 0))               ; the panel's first visible slot (DRAW-LIST keeps it)
+  (top 0)                ; the panel's first visible slot (DRAW-LIST keeps it)
+  tv                     ; the line as a one-line LOL.TEXTVIEW, made on the first edit:
+                         ; the region, the mark and undo live there, so the editor's own
+                         ; commands work on it (MINIBUFFER-KEY). TEXT / POINT stay the truth
+  prefix)                ; :C-X after C-x — the minibuffer's one chord (h, C-x, u)
 
 ;;; ---- the font: which file, and its size at run time (doc/fonts.org) -------------
 
@@ -2046,7 +2050,7 @@
   (cond (*minibuffer*
          (let ((mb *minibuffer*))
            (list :minibuffer (mb-prompt mb) (mb-text mb) (mb-point mb) (mb-hint mb)
-                 (mb-secret mb) (mb-single-key mb))))
+                 (mb-secret mb) (mb-single-key mb) (multiple-value-list (minibuffer-region mb)))))
         ((isearch-tv)
          (cons :isearch (multiple-value-list (lol.textview:tv-isearch-prompt (isearch-tv)))))
         (*browser-status* (list :status *browser-status*))
@@ -2382,25 +2386,111 @@
   (and text
        (string-trim " " (substitute-if #\Space (lambda (c) (member c '(#\Newline #\Return #\Tab))) text))))
 
-(defun minibuffer-key (key state)
-  "A key while the minibuffer is up. Enter answers, Esc / C-g cancels, Tab completes;
-   the rest is a small line editor: Left/Right, C-a/C-e (Home/End), C-< / C-> and
-   M-< / M-> (start / end, as in every other text here), C-b/C-f, Backspace / C-d
-   (Delete), C-k kills to the end, C-u clears the line (so does the ✕ at its right),
-   M-Backspace deletes a word, C-y / C-v / Shift-Insert paste the clipboard (newest
-   entry, newlines made spaces). With a candidate list up: Down / C-n and Up / C-p
-   choose a row, Enter answers the chosen row, Tab copies it into the line, and
-   Shift-Delete forgets it (when the row can be forgotten). Returns NIL (BROWSER-KEY's
-   'carry on')."
-  (let* ((mb *minibuffer*)
-         (text (mb-text mb)) (pt (min (mb-point mb) (length text)))
+(defparameter *minibuffer-word-delimiters*
+  '(#\Space #\Tab #\/ #\. #\- #\_ #\: #\? #\& #\= #\# #\@ #\~ #\, #\; #\( #\) #\' #\")
+  "Where a word ends in the minibuffer: a URL's or a path's parts, so M-Backspace takes
+   one segment of an address, as a browser's address bar does, and not all of it.")
+
+(defun minibuffer-tv (mb)
+  "MB's line as a one-line text view, kept across keys (its region, mark and undo
+   live there) and made afresh when TEXT was changed behind its back (the ✕, a
+   candidate taken with Tab, a caller)."
+  (let ((tv (mb-tv mb)) (text (mb-text mb)))
+    (unless (and tv (= 1 (length (lol.textview:tv-lines tv)))
+                 (string= text (aref (lol.textview:tv-lines tv) 0)))
+      (setf tv (lol.textview:make-textview :lines (vector text) :font *bfont* :h 10000)
+            (mb-tv mb) tv))
+    (unless (= (lol.textview:tv-point-col tv) (mb-point mb))
+      (lol.textview:tv-move-point tv 0 (mb-point mb)))
+    tv))
+
+(defun minibuffer-region (mb)
+  "The selected columns of MB's line as (values START END), or NIL."
+  (let ((tv (mb-tv mb)))
+    (when (and tv (string= (mb-text mb) (aref (lol.textview:tv-lines tv) 0)))
+      (multiple-value-bind (al ac pl pc) (lol.textview:tv-region tv)
+        (declare (ignore pl))
+        (when (and al (/= ac pc)) (values (min ac pc) (max ac pc)))))))
+
+(defun minibuffer-edit (mb key state)
+  "Every key that is not the prompt's own, done by the editor's commands on MB's
+   line (MINIBUFFER-TV): the clipboard (CLIPBOARD-KEY — C-w, M-w, C-k, M-d, ...),
+   motion and selection (TV-KEY — C-SPC, Shift-arrows, C-a/C-e, M-f/M-b, ...), and
+   undo; a paste flattened to one line. Then TEXT / POINT are read back."
+  (let* ((tv (minibuffer-tv mb))
+         (previous (shiftf *last-edit* nil))
          (ctrl (lol.canvas:ctrl-p state)) (meta (lol.canvas:meta-p state))
          (shift (lol.canvas:shift-p state))
-         (chosen (minibuffer-chosen mb)))
+         (lol.textview:*word-delimiters* *minibuffer-word-delimiters*))
+    (if (or (and ctrl (member key '(#\_ #\/))) (eq key :undo))
+        (editor-undo tv)
+        ;; recorded for undo as EDIT-PANE-KEY does (WITH-UNDO is defined further down)
+        (let ((before (lol.textview:tv-undo-checkpoint tv)))
+          (cond
+            ;; paste: C-y (Emacs), C-v (everyone else), Shift-Insert (X); M-y cycles
+            ((or (and ctrl (member key '(#\y #\Y #\v #\V))) (and shift (eq key :insert)))
+             (editor-paste tv #'minibuffer-paste-text))
+            ((and meta (member key '(#\y #\Y)))
+             (editor-yank-pop tv previous #'minibuffer-paste-text))
+            ;; a secret (a passphrase) never enters the clipboard's history: its
+            ;; kills only delete, and it is not copied
+            ((and (mb-secret mb) (or (and meta (member key '(#\w #\W)))
+                                     (and ctrl (eq key :insert))))
+             (setf *browser-status* "copy: a secret is not copied"))
+            ((and (mb-secret mb) (or (and ctrl (member key '(#\w #\W)))
+                                     (and shift (eq key :delete))))
+             (when (lol.textview:tv-region tv) (lol.textview:tv-key tv :backspace 0)))
+            ((and (mb-secret mb) meta (member key '(:backspace #\d #\D)))
+             (lol.textview::move-word tv (if (eq key :backspace) :left :right) t)
+             (lol.textview:tv-key tv :backspace 0))
+            ((and (not (mb-secret mb)) (clipboard-key tv key state previous)))
+            ;; one line: no Return, Tab or paging reaches the text view
+            ((member key '(:return #\Return #\Newline :tab :page-up :page-down)))
+            (t (lol.textview:tv-key tv key state)))
+          (lol.textview:tv-undo-note
+           tv before :insert (and (characterp key) (graphic-char-p key) (not ctrl) (not meta)))))
+    ;; read the line back (a paste was flattened, so there is one; join if not)
+    (let* ((lines (lol.textview:tv-lines tv))
+           (pt (lol.textview:tv-point-col tv)))
+      (when (> (length lines) 1)
+        (setf pt (+ pt (loop for i below (lol.textview:tv-point-line tv)
+                             sum (1+ (length (aref lines i)))))
+              lines (vector (format nil "~{~a~^ ~}" (coerce lines 'list))))
+        (lol.textview:tv-replace tv lines 0 pt))
+      (let ((changed (string/= (aref lines 0) (mb-text mb))))
+        (setf (mb-text mb) (aref lines 0) (mb-point mb) pt)
+        (when changed (minibuffer-edited mb))))))
+
+(defun minibuffer-key (key state)
+  "A key while the minibuffer is up. The prompt's own: Enter answers, Esc / C-g
+   cancels, Tab completes, C-u clears the line (so does the ✕ at its right). With a
+   candidate list up: Down / C-n and Up / C-p choose a row, Enter answers the chosen
+   row, Tab copies it into the line, and Shift-Delete forgets it (when the row can be
+   forgotten). Everything else edits the line with the editor's own commands
+   (MINIBUFFER-EDIT): select with Shift-motion, C-SPC or C-x h, copy with M-w /
+   Ctrl-Insert, cut with C-w / Shift-Delete, kill with C-k / M-d / M-Backspace (into
+   the clipboard, consecutive kills joined), paste with C-y / C-v / Shift-Insert then
+   M-y, undo with C-_ / C-/ / C-x u, C-x C-x back to the mark. Returns NIL
+   (BROWSER-KEY's 'carry on')."
+  (let* ((mb *minibuffer*)
+         (text (mb-text mb))
+         (ctrl (lol.canvas:ctrl-p state))
+         (shift (lol.canvas:shift-p state))
+         (chosen (minibuffer-chosen mb))
+         (prefix (shiftf (mb-prefix mb) nil)))
     (flet ((set-text (new point)
              (setf (mb-text mb) new (mb-point mb) (max 0 (min point (length new))))
              (minibuffer-edited mb)))
       (cond
+        ;; C-x <key>: select all, back to the mark, undo; C-g just drops the chord
+        (prefix
+         (cond ((and (not ctrl) (member key '(#\h #\H)))
+                (lol.textview:tv-select-all (minibuffer-tv mb)))
+               ((and ctrl (member key '(#\x #\X)))
+                (exchange-point-and-mark (minibuffer-tv mb))
+                (setf (mb-point mb) (lol.textview:tv-point-col (mb-tv mb))))
+               ((and (not ctrl) (member key '(#\u #\U))) (minibuffer-edit mb :undo 0))
+               (t (setf *browser-status* "C-x: h selects all, C-x C-x the mark, u undoes"))))
         ((or (eq key :escape) (and ctrl (member key '(#\g #\G))))
          (minibuffer-finish (mb-on-cancel mb)))
         ((mb-single-key mb)
@@ -2423,35 +2513,9 @@
         ((and (eq key :tab) (mb-completer mb))
          (let ((new (ignore-errors (funcall (mb-completer mb) text))))
            (when (and new (string/= new text)) (set-text new (length new)))))
-        ;; paste: C-y (Emacs), C-v (everyone else), Shift-Insert (X)
-        ((or (and ctrl (member key '(#\y #\Y #\v #\V))) (and shift (eq key :insert)))
-         (let ((paste (minibuffer-paste-text (lol.clipboard:clip-yank))))
-           (if (and paste (plusp (length paste)))
-               (set-text (concatenate 'string (subseq text 0 pt) paste (subseq text pt)) (+ pt (length paste)))
-               (setf *browser-status* "paste: the clipboard is empty"))))
-        ((and meta (eq key :backspace))
-         (let ((start (or (position-if (lambda (c) (member c '(#\/ #\Space #\. #\- #\_)))
-                                       text :end (max 0 (1- pt)) :from-end t)
-                          -1)))
-           (set-text (concatenate 'string (subseq text 0 (1+ start)) (subseq text pt)) (1+ start))))
-        ((eq key :backspace)
-         (when (plusp pt) (set-text (concatenate 'string (subseq text 0 (1- pt)) (subseq text pt)) (1- pt))))
-        ((or (eq key :delete) (and ctrl (member key '(#\d #\D))))
-         (when (< pt (length text))
-           (set-text (concatenate 'string (subseq text 0 pt) (subseq text (1+ pt))) pt)))
-        ((or (eq key :left) (and ctrl (member key '(#\b #\B)))) (setf (mb-point mb) (max 0 (1- pt))))
-        ((or (eq key :right) (and ctrl (member key '(#\f #\F)))) (setf (mb-point mb) (min (length text) (1+ pt))))
-        ((or (eq key :home) (and ctrl (member key '(#\a #\A)))
-             (and (or ctrl meta) (member key '(#\< #\,))))
-         (setf (mb-point mb) 0))
-        ((or (eq key :end) (and ctrl (member key '(#\e #\E)))
-             (and (or ctrl meta) (member key '(#\> #\.))))
-         (setf (mb-point mb) (length text)))
-        ((and ctrl (member key '(#\k #\K))) (set-text (subseq text 0 pt) pt))
         ((and ctrl (member key '(#\u #\U))) (set-text "" 0))
-        ((and (characterp key) (graphic-char-p key) (not ctrl) (not meta))
-         (set-text (concatenate 'string (subseq text 0 pt) (string key) (subseq text pt)) (1+ pt)))
-        (t nil))))
+        ((and ctrl (member key '(#\x #\X))) (setf (mb-prefix mb) :c-x))
+        (t (minibuffer-edit mb key state)))))
   nil)
 
 (defun draw-minibuffer (canvas w h)
@@ -2475,6 +2539,13 @@
     (lol.canvas:fill-rect canvas 0 y w (status-h) *ui-hi*)
     (lol.canvas:fill-rect canvas 0 y w 2 *ui-amber*)
     (lol.canvas:draw-string canvas *bfont* (mb-prompt mb) 10 (status-text-y h) *ui-amber*)
+    ;; the region, as the editor draws one
+    (multiple-value-bind (s0 s1) (minibuffer-region mb)
+      (when s0
+        (let ((a (max s0 first)) (b (min s1 (+ first room))))
+          (when (< a b)
+            (lol.canvas:fill-rect canvas (+ px (* (- a first) cw)) (1- (status-text-y h))
+                                  (* (- b a) cw) (1+ (line-h)) lol.textview::*sel*)))))
     (lol.canvas:draw-string canvas *bfont* shown px (status-text-y h) *ui-text*)
     (lol.canvas:fill-rect canvas (+ px (* (- pt first) cw)) (1- (status-text-y h)) 2 (1+ (line-h)) *ui-accent*)
     (let ((rect (when clear
@@ -4561,17 +4632,19 @@
       (lol.textview:tv-replace tv lines l1 c1)
       (setf *last-edit* (list :yank tv l0 c0 l1 c1)))))
 
-(defun editor-paste (tv)
-  "C-y / Shift-Insert: the newest history entry, at the caret."
-  (let ((text (lol.clipboard:clip-yank)))
+(defun editor-paste (tv &optional (prepare #'identity))
+  "C-y / Shift-Insert: the newest history entry, at the caret. PREPARE turns the
+   entry into what is inserted — the minibuffer's makes it one line."
+  (let ((text (funcall prepare (lol.clipboard:clip-yank))))
     (if text
         (editor-insert tv text)
         (setf *browser-status* "paste: the clipboard is empty"))))
 
-(defun editor-yank-pop (tv previous)
+(defun editor-yank-pop (tv previous &optional (prepare #'identity))
   "M-y straight after a paste: swap what it inserted for the entry before it, and
    again for the one before that. PREVIOUS is the last edit; anything but a paste in
-   this same view and M-y says so instead (Emacs: 'Previous command was not a yank')."
+   this same view and M-y says so instead (Emacs: 'Previous command was not a yank').
+   PREPARE as for EDITOR-PASTE."
   (if (not (and (eq (first previous) :yank) (eq (second previous) tv)))
       (setf *browser-status* "M-y: only straight after a paste (C-y)")
       (destructuring-bind (l0 c0 l1 c1) (cddr previous)
@@ -4579,7 +4652,7 @@
         (multiple-value-bind (lines l c)
             (lol.clipboard:region-delete (lol.textview:tv-lines tv) l0 c0 l1 c1)
           (lol.textview:tv-replace tv lines l c))
-        (editor-insert tv (lol.clipboard:clip-yank))
+        (editor-insert tv (funcall prepare (lol.clipboard:clip-yank)))
         (setf *browser-status*
               (format nil "M-y: ~a" (lol.clipboard:clip-label (lol.clipboard:clip-yank) 60))))))
 

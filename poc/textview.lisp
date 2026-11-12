@@ -35,7 +35,7 @@
            ;; incremental search, C-s / C-r (shell.lisp routes the keys; below)
            #:tv-isearch #:tv-isearch-start #:tv-isearch-key #:tv-isearch-yank
            #:tv-isearch-exit #:tv-isearch-prompt #:tv-isearch-spans #:*isearch-last*
-           #:tv-mark #:tv-exchange-point-and-mark
+           #:tv-mark #:tv-exchange-point-and-mark #:*word-delimiters*
            ;; hidden lines: folding (Org; see "Hidden lines" below)
            #:tv-hidden #:tv-show-line #:tv-reveal #:tv-folded-after-p #:hidden-line-p
            #:line-row #:row-line
@@ -570,10 +570,15 @@
   (unless extend (collapse tv))
   (ensure-visible tv))
 
+(defvar *word-delimiters* '(#\Space #\Tab #\( #\) #\' #\" #\` #\, #\;)
+  "The characters that end a word for WORD-BOUNDARY-P. Lisp's by default; the shell's
+   minibuffer binds a wider set, so a word in a URL or a path stops at / . - and the
+   like, as M-Backspace in a browser's address bar does.")
+
 (defun word-boundary-p (ch)
   "Delimiter between words for C-arrow / M-f / M-b motion — the same split the click
    uses, so a 'word' is a whole Lisp token (=foo-bar=, =*x*=, =pkg:name=)."
-  (member ch '(#\Space #\Tab #\( #\) #\' #\" #\` #\, #\;)))
+  (member ch *word-delimiters*))
 
 (defun move-word (tv dir extend)
   "Move point one word in DIR (:left / :right): skip any delimiters, then skip the

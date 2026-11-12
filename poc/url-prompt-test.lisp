@@ -276,6 +276,57 @@
 (check "\"hacker\" in the Spotter finds Hacker News from the history"
        (find-if (lambda (r) (search "history" (getf r :detail))) (web-spotter-rows "hacker")))
 
+(format t "~&== the line is edited with the editor's own keys ==~%")
+(defun clip () (lol.clipboard:clip-yank))
+(setf (web-tab-url *tab*) "https://example.org/a/b?q=1")
+(keys "C-l")
+(check "C-x h then M-w copies the whole address, and leaves it"
+       (progn (keys "C-x h M-w")
+              (and (equal (clip) "https://example.org/a/b?q=1")
+                   (equal (text) "https://example.org/a/b?q=1"))))
+(check "the selection is drawn (C-x h), and the screen is right"
+       (progn (keys "C-x h")
+              (prog1 (and (equal (multiple-value-list (minibuffer-region *minibuffer*)) '(0 27))
+                          (screen-right-p))
+                (shot "selected"))))
+(check "C-a, then Shift-End selects to the end; C-Insert copies it"
+       (progn (lol.clipboard:clip-copy "something else")
+              (keys "C-a M-f M-f S-end")
+              (ev :key :key :insert :state 4) (repair)      ; Ctrl-Insert (no script token)
+              (equal (clip) ".org/a/b?q=1")))
+(check "a word in an address stops at / . : ? (M-f twice from the start: \"https\" \"://example\")"
+       (progn (keys "C-a M-f M-f") (= (mb-point *minibuffer*) 15)))
+(check "C-SPC, motion, C-w cuts the region into the clipboard"
+       (progn (keys "C-a C-space M-f C-w")
+              (and (equal (clip) "https") (equal (text) "://example.org/a/b?q=1"))))
+(check "C-y pastes it back; C-k kills to the end into the clipboard"
+       (progn (keys "C-a C-y")
+              (and (equal (text) "https://example.org/a/b?q=1")
+                   (progn (keys "C-a M-f C-k")
+                          (and (equal (text) "https") (equal (clip) "://example.org/a/b?q=1"))))))
+(check "C-_ undoes the kill"
+       (progn (keys "C-_") (equal (text) "https://example.org/a/b?q=1")))
+(check "consecutive M-Backspace kills join into one entry"
+       (progn (keys "end M-bs M-bs")
+              (and (equal (text) "https://example.org/a/b?")
+                   (equal (clip) "q=1"))))
+(check "typing over a selection replaces it"
+       (progn (keys "C-x h") (type-text "lisp.org")
+              (equal (text) "lisp.org")))
+(check "a pasted multi-line text becomes one line"
+       (progn (lol.clipboard:clip-copy (format nil "  https://x.org/~%next~%"))
+              (keys "C-u C-y")
+              (equal (text) "https://x.org/ next")))
+(check "the screen is right after all that" (screen-right-p))
+(keys "esc")
+(let ((before (lol.clipboard:clip-count)))
+  (minibuffer-read "passphrase: " (lambda (x) x) :secret t)
+  (type-text "hunter22")
+  (keys "C-x h M-w C-a C-k")
+  (check "a secret prompt: M-w and C-k leave the clipboard history alone"
+         (and (= before (lol.clipboard:clip-count)) (equal (text) "")))
+  (keys "esc"))
+
 ;;; ---- clean up -----------------------------------------------------------------
 
 (sb-ext:run-program "/bin/rm" (list "-rf" *home*))
