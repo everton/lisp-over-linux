@@ -937,10 +937,15 @@ reboot; the real =container-run= process ending on =C-g= in the guest ([[#still-
   C-a= took the half-rendered turn's lines as its draft, and the chooser it raised blocked
   every later check. Five later runs passed. Suspect: timing between the approval
   chooser's loop and the tick's refresh of a turn.
-- *"C-c C-a does nothing while a question is typed"* (real, fixed 2026-11-12): the
-  marker was matched as a whole line, so a question typed onto the end of the
-  =;; --- your turn= line (the caret put there by a click) left no marker, the draft read
-  as empty, and C-c C-a only said to type one. =your-turn-line-p= matches the prefix.
+- *A question typed onto the =;; --- your turn= line* (real, fixed 2026-11-12): the
+  marker was matched as a whole line, so text typed at its end hid it, the draft read as
+  empty, and C-c C-a only said to type one. =your-turn-line-p= matches the prefix.
+- *Not explained, kept so it is recognised:* once (2026-11-12, after the environment had
+  been left and re-entered) C-c C-a said to type a question that was plainly typed
+  *below* the marker. The conversation was idle with no turn started, and asked fine from
+  a reopened pane; the stuck pane was collected before the net REPL could look. An empty
+  draft now logs the pane's last lines, point and whether it is shown to =session.log=
+  (=agent: C-c C-a found no draft=).
   The tty was ruled out: the environment clears =ISIG= on every entry
   (=with-raw-mode (0 nil)=), so C-c reaches it as a byte after a return from the menu.
 
