@@ -660,13 +660,22 @@
             (setf (lol.textview:tv-lines tv) new))
         t))))
 
+(defun your-turn-line-p (line)
+  "Is LINE the your-turn marker — possibly with text typed onto its end?"
+  (let ((n (length +your-turn+)))
+    (and (>= (length line) n) (string= +your-turn+ line :end2 n))))
+
 (defun conversation-draft (tv)
-  "The text after the last your-turn line, and the index where it starts."
+  "The text after the last your-turn line, and the index where it starts. Text typed
+   on the marker line itself (the caret put at its end by a click) counts too: the
+   marker used to be matched as a whole line, so such a draft read as empty and
+   C-c C-a only said to type one."
   (let* ((lines (lol.textview:tv-lines tv))
-         (marker (position +your-turn+ lines :test #'string= :from-end t))
-         (start (if marker (1+ marker) (length lines))))
+         (marker (position-if #'your-turn-line-p lines :from-end t))
+         (start (if marker (1+ marker) (length lines)))
+         (on-marker (if marker (subseq (aref lines marker) (length +your-turn+)) "")))
     (values (string-trim '(#\Space #\Newline #\Tab)
-                         (format nil "~{~a~^~%~}" (coerce (subseq lines start) 'list)))
+                         (format nil "~a~%~{~a~^~%~}" on-marker (coerce (subseq lines start) 'list)))
             start)))
 
 ;;; ===========================================================================
@@ -735,8 +744,10 @@
       ((zerop (length draft))
        (setf *browser-status* "type your question below the last ;; --- your turn line, then C-c C-a"))
       (t
-       (let ((lines (lol.textview:tv-lines (pane-tv pane))))
-         (lol.textview:tv-replace (pane-tv pane) (subseq lines 0 start) (max 0 (1- start)) 0))
+       (let ((kept (subseq (lol.textview:tv-lines (pane-tv pane)) 0 start)))
+         (when (plusp start)                       ; the marker line, without a draft typed onto it
+           (setf (aref kept (1- start)) +your-turn+))
+         (lol.textview:tv-replace (pane-tv pane) kept (max 0 (1- start)) 0))
        (setf *conversation* conv)
        (start-turn-async conv draft draft pane)))))
 

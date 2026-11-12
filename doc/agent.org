@@ -506,7 +506,9 @@ change set. Conversations are Spotter entries, so =Super-Space= finds the one yo
   form below it unreachable. As comments, the conversation reads as a Lisp file, and
   =C-x C-e= / =C-c C-c= work on a proposal where it landed. Markdown is cleaned into
   plain lines.
-- *Asking.* The next question is what you type after the last =;; --- your turn= line;
+- *Asking.* The next question is what you type after the last =;; --- your turn= line
+  (or onto its end: =conversation-draft= takes that too, and the line is put back as it
+  was);
   asking takes it out of the buffer and the turn writes it back as =;; ?= lines. A rule
   between turns names the authority in force.
 - *Read-only while streaming.* Motion still works; edits above are never overwritten.
@@ -935,6 +937,12 @@ reboot; the real =container-run= process ending on =C-g= in the guest ([[#still-
   C-a= took the half-rendered turn's lines as its draft, and the chooser it raised blocked
   every later check. Five later runs passed. Suspect: timing between the approval
   chooser's loop and the tick's refresh of a turn.
+- *"C-c C-a does nothing while a question is typed"* (real, fixed 2026-11-12): the
+  marker was matched as a whole line, so a question typed onto the end of the
+  =;; --- your turn= line (the caret put there by a click) left no marker, the draft read
+  as empty, and C-c C-a only said to type one. =your-turn-line-p= matches the prefix.
+  The tty was ruled out: the environment clears =ISIG= on every entry
+  (=with-raw-mode (0 nil)=), so C-c reaches it as a byte after a return from the menu.
 
 * 15. Still owed
 :PROPERTIES:
