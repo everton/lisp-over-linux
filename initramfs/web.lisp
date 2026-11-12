@@ -183,8 +183,12 @@
   (ignore-errors (web-tab-of (current-pane))))
 
 (defun web-tab-label (tab)
-  (let ((title (web-tab-title tab)))
-    (if (and title (plusp (length title))) title (web-tab-url tab))))
+  "The tab's page title, else its URL, else \"web\": a page Chrome opens on its own
+   (a sign-in popup) can have neither yet, and a tab is never labelled \"\"."
+  (let ((title (web-tab-title tab)) (url (web-tab-url tab)))
+    (cond ((and title (plusp (length title))) title)
+          ((and url (plusp (length url))) url)
+          (t "web"))))
 
 (defmethod present ((s subj-web))
   (let ((tab (subj-web-tab s)))

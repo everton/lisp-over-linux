@@ -446,7 +446,10 @@
                    (subseq t1 (1+ sp))
                    t1))
          ;; pkg:name / pkg::name, one word — not a keyword (:foo), not a URL or path
-         (colon (and (not (find #\Space name)) (not (find #\/ name))
+         ;; :START 1 skips a keyword's colon — and must not pass the end: an empty
+         ;; title (a web tab before Chrome names it) signalled here on every repair,
+         ;; and the environment left after three failed turns.
+         (colon (and (> (length name) 1) (not (find #\Space name)) (not (find #\/ name))
                      (position #\: name :start 1)))
          (end (and colon (position #\: name :start colon :test-not #'char=))))
     (if (and end (< end (length name))) (subseq name end) name)))
