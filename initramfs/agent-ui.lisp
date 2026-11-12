@@ -742,6 +742,18 @@
          (start-turn-async conv (or (turn-prompt failed) (turn-question failed)) (turn-question failed) pane
                            :again t)))
       ((zerop (length draft))
+       ;; Seen once on the laptop (2026-11-12) with a question plainly typed below the
+       ;; marker, and gone when the conversation was opened again; the pane was
+       ;; collected before it could be looked at. Say what this pane held, so the next
+       ;; time leaves evidence.
+       (let* ((tv (pane-tv pane)) (lines (lol.textview:tv-lines tv)))
+         (ignore-errors
+          (session-log-block
+           (format nil "agent: C-c C-a found no draft — conversation ~d, pane ~a, ~d lines, draft from ~d, point ~d:~d, shown ~:[NO~;yes~]"
+                   (conversation-id conv) pane (length lines) start
+                   (lol.textview:tv-point-line tv) (lol.textview:tv-point-col tv)
+                   (member pane (all-panes)))
+           (format nil "~{~s~^~%~}" (coerce (subseq lines (max 0 (- (length lines) 8))) 'list)))))
        (setf *browser-status* "type your question below the last ;; --- your turn line, then C-c C-a"))
       (t
        (let ((kept (subseq (lol.textview:tv-lines (pane-tv pane)) 0 start)))
