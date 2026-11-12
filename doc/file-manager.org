@@ -167,8 +167,14 @@ The file manager asks a lot of questions, so it uses Emacs's answer: a *minibuff
   older =*value-prompt*= modal loop can't redraw what's behind it.
 - *The price.* The answer comes through a callback (=ON-DONE=), not a return value
   — in Lisp, a closure that costs nothing.
-- *Editing.* ←/→, =C-a=/=C-e=, =C-k=, =C-u= clears, =M-Backspace= deletes a word,
-  *Tab completes paths*, Enter answers, Esc or =C-g= cancels, a click anywhere ends it.
+- *Editing.* The line is a one-line text view (=minibuffer-tv=), so the editor's own
+  commands work on it: motion (←/→, =C-a=/=C-e=, =M-f=/=M-b=), selection (Shift-motion,
+  =C-SPC=, =C-x h=, drawn as in the editor), the clipboard's keys (=M-w=, =C-w=, =C-k=,
+  =M-d=, =M-Backspace=, =C-y= then =M-y=; the [[file:clipboard.org::#key-table-wired][key table]]) and undo (=C-_=, =C-x u=). A
+  paste is flattened to one line, a word ends at =/=, =.=, =:=, =?= and the like (an address's
+  or a path's parts), and a *secret* prompt (a Wi-Fi passphrase) never puts anything in
+  the clipboard's history. The prompt's own keys come first: =C-u= clears, *Tab
+  completes paths*, Enter answers, Esc or =C-g= cancels, a click anywhere ends it.
 - *Candidate panel.* =minibuffer-read='s =:candidates= is a function from the text to
   the rows a list above the line shows. =Down= / =C-n= choose one, Tab takes it into
   the line, Enter answers it. The web pane's address prompt uses it to list a
