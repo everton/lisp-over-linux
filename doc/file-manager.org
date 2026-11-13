@@ -173,8 +173,12 @@ The file manager asks a lot of questions, so it uses Emacs's answer: a *minibuff
   =M-d=, =M-Backspace=, =C-y= then =M-y=; the [[file:clipboard.org::#key-table-wired][key table]]) and undo (=C-_=, =C-x u=). A
   paste is flattened to one line, a word ends at =/=, =.=, =:=, =?= and the like (an address's
   or a path's parts), and a *secret* prompt (a Wi-Fi passphrase) never puts anything in
-  the clipboard's history. The prompt's own keys come first: =C-u= clears, *Tab
-  completes paths*, Enter answers, Esc or =C-g= cancels, a click anywhere ends it.
+  the clipboard's history. The mouse works as in text: a press on the line places the
+  caret, a drag selects, a double click selects the word and a triple click the line
+  (each into PRIMARY), the middle button pastes PRIMARY there
+  (=minibuffer-press=, routed by the status line's morph). The prompt's own keys come
+  first: =C-u= clears, *Tab completes paths*, Enter answers, Esc or =C-g= cancels, and
+  a click anywhere off its text ends it.
 - *Candidate panel.* =minibuffer-read='s =:candidates= is a function from the text to
   the rows a list above the line shows. =Down= / =C-n= choose one, Tab takes it into
   the line, Enter answers it. The web pane's address prompt uses it to list a

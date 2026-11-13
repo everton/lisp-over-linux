@@ -493,8 +493,10 @@ Nothing is chosen until you move into the list, so Enter opens what you typed.
 The line itself is edited like any other text here, with the editor's own commands
 (the key table in [[file:clipboard.org::#key-table-wired][clipboard.org]]): select it with =C-x h=, Shift-motion or =C-SPC=,
 copy with =M-w= / =C-Insert=, cut with =C-w=, kill with =C-k= / =M-d= /
-=M-Backspace=, paste with =C-y= / =C-v= / =Shift-Insert= and =M-y=, undo with =C-_=. So
-=C-l C-x h M-w= copies the page's address.
+=M-Backspace=, paste with =C-y= / =C-v= / =Shift-Insert= and =M-y=, undo with =C-_=;
+and with the mouse, drag to select (a double click takes one part of the address, a
+triple click all of it) and middle-click to paste. So =C-l C-x h M-w= copies the
+page's address, and so does =C-l=, a triple click, =M-w=.
 
 So a folder is browsed with Tab: =~/= lists your home, =Doc= =Tab= gives
 =~/Documents/= and lists inside it, =Down= =Tab= enters the chosen sub-folder,
@@ -535,11 +537,12 @@ listed from =/mnt/host=, our mount of the host's root
 container's overlays can add files =/mnt/host= doesn't show — close enough for a
 listing. On the host both run in the same root and nothing is mapped.
 
-Tests: [[file:../poc/url-prompt-test.lisp][poc/url-prompt-test.lisp]] (host, no Chrome, 56 checks: URL rules, the
+Tests: [[file:../poc/url-prompt-test.lisp][poc/url-prompt-test.lisp]] (host, no Chrome, 65 checks: URL rules, the
 history's file, ranking and 0600 mode, the panel by keys, click and Shift-Delete, the
 =/mnt/host= mapping, the line edited with the editor's keys — select, copy, cut, kill,
-paste, undo, a secret prompt copying nothing — and after every step the incrementally
-repaired screen equal to a fresh paint; =LOL_SHOTS=DIR= keeps three screenshots). =check-web.lisp= drives it in
+paste, undo, a secret prompt copying nothing — and by the mouse (a press, a drag into
+PRIMARY, double and triple click, a middle-click paste), and after every step the incrementally
+repaired screen equal to a fresh paint; =LOL_SHOTS=DIR= keeps four screenshots). =check-web.lisp= drives it in
 the guest with real keys ([[#asserted][What is asserted]]).
 
 ** 4.7 Page zoom fills the pane: upscale, then sharpen

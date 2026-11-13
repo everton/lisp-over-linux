@@ -283,8 +283,9 @@ Where each key comes from, since the console delivers them unevenly:
   ([[file:../poc/textview.lisp::defun move-page][=move-page=]]). Host test: [[file:../poc/motion-test.lisp][poc/motion-test.lisp]] (11).
 - *The minibuffer is text too.* A prompt's line (the web pane's address, a rename, a
   search) takes the same keys through [[file:../poc/shell.lisp::defun minibuffer-edit][=minibuffer-edit=]], which runs =clipboard-key=
-  and =tv-key= on a one-line text view; a paste becomes one line, and a secret prompt
-  copies nothing ([[file:file-manager.org::#asking-questions-minibuffer][file-manager.org, Asking questions]]).
+  and =tv-key= on a one-line text view, and the mouse too (drag, double and triple
+  click into PRIMARY, a middle-click paste: =minibuffer-press=); a paste becomes one
+  line, and a secret prompt copies nothing ([[file:file-manager.org::#asking-questions-minibuffer][file-manager.org, Asking questions]]).
 - *Middle click also opens the halo* ([[file:code-browser.org][code-browser.org]]). [[file:../poc/shell.lisp::defun pane-middle-click][=pane-middle-click=]]
   decides by place: in /editable/ text with a PRIMARY to paste, the button pastes;
   anywhere else, or with =SuperL= held, it opens the halo.
