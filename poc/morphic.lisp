@@ -1216,13 +1216,21 @@
     t))
 
 (defmethod lol.morph:handle-event ((m status-line) e)
-  "A press on the minibuffer's ✕ clears its text and keeps it open; any other press
-   is the shell's (it ends the prompt, as a press anywhere does)."
-  (when (and (eq (lol.morph:event-kind e) :down)
-             (progn (setf (hand-press) nil)
-                    (minibuffer-click (status-clear m) (lol.morph:event-x e) (lol.morph:event-y e))))
-    (lol.morph:invalidate m)
-    t))
+  "While a prompt is open: a press on the minibuffer's ✕ clears its text and keeps it
+   open; a press on its text places the caret, and a drag from there selects (double
+   and triple click: the word, the line); the middle button pastes PRIMARY there
+   (MINIBUFFER-PRESS and its neighbours, shell.lisp). Any other press is the shell's
+   (it ends the prompt, as a press anywhere does)."
+  (let ((x (lol.morph:event-x e)) (y (lol.morph:event-y e)))
+    (when (case (lol.morph:event-kind e)
+            (:down (setf (hand-press) nil)
+                   (or (minibuffer-click (status-clear m) x y)
+                       (and *minibuffer* (minibuffer-press x y))))
+            (:drag (minibuffer-drag x y))
+            (:up (minibuffer-release))
+            (:middle (and *minibuffer* (minibuffer-middle x))))
+      (lol.morph:invalidate m)
+      t)))
 
 (defmethod lol.morph:handle-event ((sh shell-morph) e)
   "What reaches the shell itself — a press or a button on the status line, the wheel

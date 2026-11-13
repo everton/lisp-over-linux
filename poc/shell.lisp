@@ -591,7 +591,9 @@
   tv                     ; the line as a one-line LOL.TEXTVIEW, made on the first edit:
                          ; the region, the mark and undo live there, so the editor's own
                          ; commands work on it (MINIBUFFER-KEY). TEXT / POINT stay the truth
-  prefix)                ; :C-X after C-x — the minibuffer's one chord (h, C-x, u)
+  prefix                 ; :C-X after C-x — the minibuffer's one chord (h, C-x, u)
+  geom)                  ; (PX FIRST ROOM CW) as last drawn: where the text starts, its
+                         ; first shown column, how many fit, the cell — for the mouse
 
 ;;; ---- the font: which file, and its size at run time (doc/fonts.org) -------------
 
@@ -2536,6 +2538,7 @@
          (first (max 0 (- pt (1- room))))
          (shown (subseq text first (min (length text) (+ first room))))
          (shown (if (mb-secret mb) (make-string (length shown) :initial-element #\*) shown)))
+    (setf (mb-geom mb) (list px first room cw))     ; for MINIBUFFER-PRESS
     (lol.canvas:fill-rect canvas 0 y w (status-h) *ui-hi*)
     (lol.canvas:fill-rect canvas 0 y w 2 *ui-amber*)
     (lol.canvas:draw-string canvas *bfont* (mb-prompt mb) 10 (status-text-y h) *ui-amber*)
@@ -3616,6 +3619,96 @@
     (setf (mb-text *minibuffer*) "" (mb-point *minibuffer*) 0)
     (minibuffer-edited *minibuffer*)
     t))
+
+;;; The mouse in the minibuffer's line, as in any text: a press places the caret, a
+;;; drag selects, a double click selects the word (an address's part: the minibuffer's
+;;; delimiters), a triple click the line; what is selected goes to PRIMARY, and a middle
+;;; click pastes PRIMARY at the pointer. The status line's morph routes the events
+;;; (poc/morphic.lisp); the press in progress is the hand's, kind :MINIBUFFER.
+
+(defun minibuffer-col-at (x)
+  "The column of the open minibuffer's text nearest X, or NIL when X is off the text
+   (on the prompt, the ✕ or the hint)."
+  (let ((mb *minibuffer*))
+    (when (and mb (mb-geom mb) (not (mb-single-key mb)))
+      (destructuring-bind (px first room cw) (mb-geom mb)
+        (when (<= (- px (floor cw 2)) x (+ px (* room cw)))
+          (max 0 (min (length (mb-text mb)) (+ first (round (- x px) cw)))))))))
+
+(defun minibuffer-selected ()
+  "What a mouse selection in the minibuffer just made: PRIMARY and the history get
+   it, as a drag in text gives them — unless the prompt is a secret."
+  (let ((mb *minibuffer*))
+    (multiple-value-bind (s0 s1) (minibuffer-region mb)
+      (when (and s0 (not (mb-secret mb)))
+        (let ((text (subseq (mb-text mb) s0 s1)))
+          (lol.clipboard:clip-select text)
+          (clip-status "selected" text))))))
+
+(defun minibuffer-press (x y)
+  "A left press at X,Y on the status line while a prompt is open: on its text, place
+   the caret (1st click), select the word (2nd) or the line (3rd) — T; elsewhere NIL."
+  (let ((col (minibuffer-col-at x)) (mb *minibuffer*))
+    (when col
+      (let* ((tv (minibuffer-tv mb))
+             (n (press-count tv x y)))
+        (lol.textview:tv-move-point tv 0 col)
+        (case n
+          (1 (setf (hand-press) (list :minibuffer :origin (cons x y))))
+          (2 (let ((lol.textview:*word-delimiters* *minibuffer-word-delimiters*)
+                   (text (mb-text mb)))
+               ;; the glyph under the pointer: the column left of the nearest gap
+               (let ((c (min col (max 0 (1- (length text))))))
+                 (when (and (plusp (length text))
+                            (not (lol.textview::word-boundary-p (char text c))))
+                   (let ((a c) (b c))
+                     (loop while (and (> a 0) (not (lol.textview::word-boundary-p (char text (1- a))))) do (decf a))
+                     (loop while (and (< b (length text)) (not (lol.textview::word-boundary-p (char text b)))) do (incf b))
+                     (lol.textview:tv-select-span tv 0 a 0 b))))))
+          (3 (lol.textview:tv-select-all tv)))
+        (setf (mb-point mb) (lol.textview:tv-point-col tv))
+        (when (> n 1) (minibuffer-selected))
+        t))))
+
+(defun minibuffer-drag (x y)
+  "The button held since a press on the prompt's text, the pointer at X,Y: past the
+   slop, the selection runs from the press to here."
+  (let ((press (hand-press)) (mb *minibuffer*))
+    (when (and mb (eq (press-kind press) :minibuffer))
+      (let ((origin (getf (rest press) :origin)))
+        (unless (and origin (<= (abs (- x (car origin))) +drag-slop+)
+                     (<= (abs (- y (cdr origin))) +drag-slop+))
+          (setf (getf (rest press) :origin) nil
+                (hand-press) press)
+          (let ((tv (minibuffer-tv mb))
+                (col (or (minibuffer-col-at x)
+                         (if (< x (first (mb-geom mb))) 0 (length (mb-text mb))))))
+            (setf (lol.textview:tv-point-col tv) col (mb-point mb) col)
+            t))))))
+
+(defun minibuffer-release ()
+  "The button came up after a press on the prompt's text: a drag's selection goes to
+   PRIMARY, once, now (as BROWSER-DRAG-END does for text)."
+  (let ((press (hand-press)))
+    (when (eq (press-kind press) :minibuffer)
+      (setf (hand-press) nil)
+      (when (and *minibuffer* (null (getf (rest press) :origin)))   ; it was a drag
+        (minibuffer-selected))
+      t)))
+
+(defun minibuffer-middle (x)
+  "X's middle click on the prompt's text: PRIMARY, made one line, inserted there. T
+   when X was on the text."
+  (let ((col (minibuffer-col-at x)) (mb *minibuffer*))
+    (when col
+      (let ((text (minibuffer-paste-text (primary-selection))))
+        (if (and text (plusp (length text)))
+            (let ((old (mb-text mb)))
+              (setf (mb-text mb) (concatenate 'string (subseq old 0 col) text (subseq old col))
+                    (mb-point mb) (+ col (length text)))
+              (minibuffer-edited mb))
+            (setf *browser-status* "nothing selected to paste")))
+      t)))
 
 ;;; ---- a press, wherever it lands -----------------------------------------------
 ;;; A left press goes to the morph under the pointer (file:../doc/morphic.org::#routing-presses-keys): a tab or

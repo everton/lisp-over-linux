@@ -319,6 +319,47 @@
               (equal (text) "https://x.org/ next")))
 (check "the screen is right after all that" (screen-right-p))
 (keys "esc")
+(format t "~&== ... and with the mouse ==~%")
+(keys "esc")
+(setf (web-tab-url *tab*) "https://example.org/a/b?q=1")
+(keys "C-l")
+(repair)
+(defun col-x (col)
+  "The x of the gap before COL in the prompt's text, as last drawn."
+  (destructuring-bind (px first room cw) (mb-geom *minibuffer*)
+    (declare (ignore room))
+    (+ px (* (- col first) cw))))
+(defparameter *line-y* (- +h+ (floor (status-h) 2)))
+(defun press (col) (ev :down :x (col-x col) :y *line-y*) (repair))
+(defun release (col) (ev :up :x (col-x col) :y *line-y*) (repair))
+(check "a press on the text places the caret there, and keeps the prompt open"
+       (progn (keys "C-a") (repair) (press 8) (release 8)
+              (and *minibuffer* (= (mb-point *minibuffer*) 8)
+                   (null (minibuffer-region *minibuffer*)))))
+(check "a drag selects from the press to the pointer; the release sets PRIMARY"
+       (progn (sleep 0.5) (press 8)        ; not a second click of the run above
+              (ev :drag :x (col-x 19) :y *line-y*) (repair)
+              (release 19)
+              (and (equal (multiple-value-list (minibuffer-region *minibuffer*)) '(8 19))
+                   (equal (lol.clipboard:primary) "example.org"))))
+(check "M-w then copies the dragged selection" (progn (keys "M-w") (equal (clip) "example.org")))
+(check "the drawn selection, and the screen is right" (screen-right-p))
+(shot "dragged")
+(check "a double click selects the address's word under the pointer"
+       (progn (sleep 0.5) (press 10) (release 10) (press 10) (release 10)
+              (equal (multiple-value-list (minibuffer-region *minibuffer*)) '(8 15))))
+(check "a triple click selects the whole line"
+       (progn (press 10) (release 10)
+              (equal (multiple-value-list (minibuffer-region *minibuffer*)) '(0 27))))
+(check "the middle button pastes PRIMARY at the pointer"
+       (progn (sleep 0.5) (lol.clipboard:clip-select "XY")
+              (ev :middle :x (col-x 8) :y *line-y*) (repair)
+              (equal (text) "https://XYexample.org/a/b?q=1")))
+(check "a press off the text (the prompt) still ends the prompt, as before"
+       (progn (ev :down :x 5 :y *line-y*) (ev :up :x 5 :y *line-y*) (repair)
+              (null *minibuffer*)))
+(check "the screen is right after the mouse" (screen-right-p))
+
 (let ((before (lol.clipboard:clip-count)))
   (minibuffer-read "passphrase: " (lambda (x) x) :secret t)
   (type-text "hunter22")
