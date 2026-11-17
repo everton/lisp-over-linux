@@ -160,7 +160,19 @@
 <optgroup label=Roots><option value=c disabled>Carrot<option value=d>Daikon</optgroup></select></p>
 <p><input id=dl list=L style='font-size:20px'><datalist id=L><option value=one><option value=two><option value=three></datalist></p>
 <p><input id=co type=color> <input id=dt type=date style='font-size:20px'></p></body>")
-  (page "three.html" "<!doctype html><title>LoL page three</title><h1>Page three</h1>"))
+  (page "three.html" "<!doctype html><title>LoL page three</title><h1>Page three</h1>")
+  ;; uploads (file:../doc/web-browser.org::#uploads-file-inputs): one file, several
+  ;; narrowed by accept, a folder; each reports what it got in the title
+  (page "up.html" "<!doctype html><title>LoL uploads</title>
+<body style='font:20px sans-serif;margin:30px'>
+<script>function got(i,k){document.title=k+' '+[...i.files].map(f=>(f.webkitRelativePath||f.name)+':'+f.size).join(',')}</script>
+<p><input id=f type=file onchange='got(this,\"one\")'></p>
+<p><input id=m type=file multiple accept='image/*,.txt' onchange='got(this,\"many\")'></p>
+<p><input id=d type=file webkitdirectory onchange='got(this,\"dir\")'></p></body>")
+  (ensure-directories-exist (concatenate 'string *site* "up/"))
+  (loop for (name . text) in '(("notes.txt" . "hello upload") ("a.png" . "aa") ("b.png" . "bbb")
+                               ("c.pdf" . "%PDF"))
+        do (page (concatenate 'string "up/" name) text)))
 
 ;;; ---- calls: the microphone, the camera, the shared screen (file:../doc/web-browser.org::#video-calls-google-meet) ------------------
 ;;; A file: page has no origin, and nothing can be granted to "null", so the call page
@@ -711,6 +723,56 @@ function pixel(x, y){
          (browser-key :return 0)
          (check "... and sets the date"
                 (pump-until (lambda () (equal (js "document.getElementById('dt').value") "2026-10-13"))))
+         ;; ---- uploads: <input type=file> answered from the minibuffer ----
+         (setf *web-upload-dir* nil)
+         (web-navigate (tab) (url "up.html"))
+         (check "the upload page loads" (pump-until (lambda () (equal (title) "LoL uploads"))))
+         (flet ((prompt () (and *minibuffer* (mb-prompt *minibuffer*)))
+                (rows () (and *minibuffer* (mapcar (lambda (c) (getf c :label)) (mb-cands *minibuffer*))))
+                (enter (text) (browser-key #\u 4) (type-string text) (browser-key :return 0) (frame)))
+           (multiple-value-bind (x y) (element-center "f") (browser-click x y))
+           (check "a click on a file input asks in the minibuffer (intercepted chooser)"
+                  (pump-until (lambda () (search "upload a file" (prompt)))))
+           (check "... listing the current folder (~) in the panel"
+                  (and (rows) t))
+           (enter (concatenate 'string *site* "up/notes.txt"))
+           (check "Enter on a file sets the input's files, change fired"
+                  (pump-until (lambda () (equal (title) "one notes.txt:12"))))
+           (check "... and the page reads the file's contents"
+                  (equal (js "document.getElementById('f').files[0].text()") "hello upload"))
+           (multiple-value-bind (x y) (element-center "f") (browser-click x y))
+           (check "the chooser opens again, in the folder of the last upload"
+                  (pump-until (lambda () (search (format nil "in ~aup/" *site*) (or (prompt) "")))))
+           (browser-key #\g 4)
+           (frame)
+           (check "C-g cancels: the input keeps its file"
+                  (and (null *minibuffer*) (pump-until (lambda () (equal (js "document.getElementById('f').files[0].name") "notes.txt")))))
+           (multiple-value-bind (x y) (element-center "m") (browser-click x y))
+           (check "a multiple input asks for files, saying its accept"
+                  (pump-until (lambda () (search "upload files (image/*,.txt)" (or (prompt) "")))))
+           (check "... the panel narrowed by accept (no .pdf)"
+                  (let ((l (rows)))
+                    (and (some (lambda (s) (search "a.png" s)) l) (some (lambda (s) (search "notes.txt" s)) l)
+                         (notany (lambda (s) (search "c.pdf" s)) l))))
+           (enter "*.png")
+           (check "a pattern adds every match"
+                  (search "2 chosen: a.png, b.png" (or (prompt) "")))
+           (enter "notes.txt")
+           (check "a name is taken in the current folder, added"
+                  (search "3 chosen" (or (prompt) "")))
+           (enter "")
+           (check "Enter on an empty line sends them all"
+                  (pump-until (lambda () (equal (title) "many a.png:2,b.png:3,notes.txt:12"))))
+           (multiple-value-bind (x y) (element-center "d") (browser-click x y))
+           (check "a webkitdirectory input asks for a folder"
+                  (pump-until (lambda () (search "upload a folder" (or (prompt) "")))))
+           (enter "")
+           (check "Enter on an empty line uploads the folder it is in"
+                  (pump-until (lambda () (and (search "dir up/" (title)) (search "up/c.pdf:4" (title))))))
+           (check "web-accept-p: extensions, a/*, exact types, none"
+                  (and (web-accept-p "image/*" "x.PNG") (web-accept-p ".pdf, .txt" "a.txt")
+                       (web-accept-p "application/pdf" "r.pdf") (not (web-accept-p "image/*" "r.pdf"))
+                       (not (web-accept-p ".png" "png")) (web-accept-p nil "anything"))))
          (check "web-pick-anchor maps CSS px through the zoom"
                 (let ((tab (%make-web-tab :page-rect (list 10 100 800 600))) (*web-zoom* 2))
                   (equal (multiple-value-list
@@ -812,6 +874,11 @@ function pixel(x, y){
   (check "web-share-take: small rects all fit, nothing left"
          (multiple-value-bind (taken rest) (web-share-take (list (list 0 0 10 10) (list 5 5 20 20)))
            (and (= (length taken) 2) (null rest))))
+  ;; the scratch site, HOME and Chrome profile: ~25 MB a run, and /tmp may be a
+  ;; small tmpfs (a container's)
+  (dolist (d (list *site* (format nil "/tmp/lol-web-test-home-~d/" (sb-posix:getpid))
+                   (format nil "/tmp/lol-web-test-prof-~d/" (sb-posix:getpid))))
+    (ignore-errors (sb-ext:delete-directory d :recursive t)))
   (let ((ok (every #'cdr *results*)))
     (format t "~&===== ~a (~d checks) =====~%" (if ok "ALL PASS" "FAILURES") (length *results*))
     (sb-ext:exit :code (if ok 0 1))))

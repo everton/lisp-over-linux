@@ -685,8 +685,10 @@
    Chrome, and load whatever it was opened for."
   (let ((c *web-chrome*) (s (web-tab-session tab)))
     (cdp-send c "Page.enable" nil :session s)
-    ;; alert()/confirm()/prompt() pause the page until answered (WEB-EVENT)
-    (cdp-send c "Page.setInterceptFileChooserDialog" (jobj "enabled" :false) :session s)
+    ;; <input type=file>: headless Chrome has no dialog to show, so without this a
+    ;; click on one is silently cancelled; with it, Chrome tells us instead
+    ;; (Page.fileChooserOpened) and we ask in the minibuffer (WEB-FILE-CHOOSER-OPENED)
+    (cdp-send c "Page.setInterceptFileChooserDialog" (jobj "enabled" t) :session s)
     ;; the UA string AND its client hints: the string alone blanks Sec-CH-UA, which
     ;; Google's sign-in reads as an automated browser (WEB-UA-METADATA)
     (when *web-ua*
@@ -845,6 +847,10 @@
 (defvar *web-media-asks* '()
   "(tab payload context-id) for every question a page's media script asked, oldest
    first. Filled by WEB-EVENT, answered by WEB-SERVICE (like *WEB-PICKS*).")
+(defvar *web-file-choosers* '()
+  "(tab . plist) for every <input type=file> a page opened, oldest first (the plist:
+   :NODE :MULTIPLE :ACCEPT :FOLDER). Filled by WEB-FILE-CHOOSER-OPENED once the
+   input's attributes are read, asked by WEB-SERVICE (like *WEB-MEDIA-ASKS*).")
 (defvar *web-grants* '()
   "(origin . permission names) granted in THIS Chrome's life — Browser.grantPermissions
    lasts until Chrome exits, and REPLACES an origin's set, so the whole set is sent
@@ -934,6 +940,9 @@
        (web-refresh-history tab))
       ((string= method "Page.javascriptDialogOpening")
        (web-dialog tab params))
+      ;; a click on an <input type=file> (WEB-FILE-CHOOSER-OPENED)
+      ((string= method "Page.fileChooserOpened")
+       (when tab (web-file-chooser-opened tab params)))
       ;; the page script asked for a picker (a <select> was clicked): queued, and
       ;; shown by WEB-SERVICE once this dispatch is over (WEB-PICK)
       ((string= method "Runtime.bindingCalled")
@@ -1010,7 +1019,7 @@
                               (eq *web-chrome-state* :starting) log)
           *web-chrome* nil *web-chrome-state* :failed *web-changed* t)
   ;; grants die with Chrome, and so does a shared screen's page
-  (setf *web-grants* '() *web-share* nil *web-media-asks* '())
+  (setf *web-grants* '() *web-share* nil *web-media-asks* '() *web-file-choosers* '())
     (dolist (tab *web-tabs*)
       (setf (web-tab-state tab) :dead (web-tab-session tab) nil (web-tab-screencasting tab) nil
             (web-tab-open-url tab) (web-tab-url tab)))))
@@ -1253,6 +1262,13 @@
                          (web-ask-media tab payload ctx))
                      (progn (pop *web-media-asks*) (setf *web-changed* t))
                      (return))))
+      ;; a file chooser a page opened, asked about once the minibuffer is free
+      (loop while *web-file-choosers*
+            do (destructuring-bind (tab . ask) (first *web-file-choosers*)
+                 (if (or (not (eq (web-tab-state tab) :live))
+                         (web-upload-ask tab ask))
+                     (progn (pop *web-file-choosers*) (setf *web-changed* t))
+                     (return))))
       ;; the shared screen's changes, into its page
       (web-share-step))
     (web-reap-orphans)
@@ -1306,8 +1322,8 @@
              100)                      ; waiting for a first frame: see WEB-NUDGE
             ;; a shared screen's next update (WEB-SHARE-STEP)
             ((web-share-timeout))
-            ;; a call's question waiting for the minibuffer to be free
-            (*web-media-asks* 100)
+            ;; a call's question or a file chooser waiting for the minibuffer
+            ((or *web-media-asks* *web-file-choosers*) 100)
             ((and vis (web-tab-soft vis) (not (web-tab-capturing vis)))
              ;; a zoomed page showing an upscaled frame: wake when it is due to be
              ;; sharpened (WEB-SHARPEN)
@@ -1841,6 +1857,254 @@ document.addEventListener('mousemove', function(ev){
                                 (web-pick-apply tab ctx id (jobj "value" (string-trim " " text))))
                               :initial (let ((v (jget msg "value"))) (if (stringp v) v ""))
                               :hint "Enter sets it · C-g leaves it"))))))))
+
+;;; ---- uploads: <input type=file> (file:../doc/web-browser.org::#uploads-file-inputs) ----------
+;;; A click on a file input makes a desktop browser open its file dialog. Headless
+;;; Chrome has none, so WEB-TAB-SETUP asks it to INTERCEPT the chooser instead
+;;; (Page.setInterceptFileChooserDialog): the click then becomes an event,
+;;; Page.fileChooserOpened, naming the input by its backendNodeId and saying whether
+;;; it takes one file or several. We ask in the minibuffer, and answer with
+;;; DOM.setFileInputFiles — the input's FileList set, its input and change events
+;;; fired, exactly as if a person had chosen in a dialog. Answering nothing (C-g) is
+;;; a cancelled dialog: the input keeps what it had.
+;;;
+;;; The prompt is a small file dialog: it has a CURRENT FOLDER (where the last upload
+;;; came from, else ~), lists it in the candidate panel, and a name typed without a
+;;; leading / or ~ is taken inside it. Enter on a folder walks into it; Enter on a
+;;; file chooses it. An input with `multiple` keeps asking — each file chosen is added,
+;;; a pattern with * or ? adds every file it matches, and Enter on an empty line sends
+;;; them all. One with `webkitdirectory` wants a FOLDER: Enter on an empty line sends
+;;; the current one. The input's `accept` (image/*, .pdf) narrows the panel, never
+;;; what may be typed: the page checks what it gets anyway.
+;;;
+;;; PATHS. Chrome runs in its container (doc/containers.org), whose root is the
+;;; host's Debian; it shares only /home, /tmp, /dev and /sys with us. The panel already
+;;; lists everything else from Chrome's root (WEB-PATH-CANDIDATES), so what is typed is
+;;; a path as CHROME sees it, and WEB-UPLOAD-PATHS gives the name we check it under.
+
+(defvar *web-upload-dir* nil
+  "The folder the last upload came from, as typed (\"~/Pictures/\"): the next file
+   chooser opens there.")
+
+(defun web-file-chooser-opened (tab params)
+  "Page.fileChooserOpened: read the input's `accept` and `webkitdirectory` (the event
+   carries neither) and queue the question for WEB-SERVICE. Asynchronous — two round
+   trips through callbacks, so the pipe's dispatch never waits."
+  (let ((c *web-chrome*) (s (web-tab-session tab))
+        (node (jget params "backendNodeId"))
+        (multiple (equal (jget params "mode") "selectMultiple")))
+    (flet ((queue (&optional accept folder)
+             (setf *web-file-choosers*
+                   (append *web-file-choosers*
+                           (list (list tab :node node :multiple multiple
+                                            :accept (and (stringp accept) (plusp (length accept)) accept)
+                                            :folder folder)))
+                   *web-changed* t)))
+      (if (not (integerp node))
+          (setf *browser-status* "the page opened a file chooser without its input")
+          (cdp-send c "DOM.resolveNode" (jobj "backendNodeId" node "objectGroup" "lol-upload")
+                    :session s
+                    :callback
+                    (lambda (r)
+                      (let ((obj (jget r "result" "object" "objectId")))
+                        (if (not (stringp obj))
+                            (queue)
+                            (cdp-send c "Runtime.callFunctionOn"
+                                      (jobj "objectId" obj "returnByValue" t
+                                            "functionDeclaration"
+                                            "function(){return [this.accept||'', !!this.webkitdirectory]}")
+                                      :session s
+                                      :callback
+                                      (lambda (r)
+                                        (let ((v (jget r "result" "result" "value")))
+                                          (queue (jget v 0) (eq (jget v 1) t))
+                                          (cdp-send c "Runtime.releaseObjectGroup"
+                                                    (jobj "objectGroup" "lol-upload") :session s))))))))))))
+
+;;; `accept` is a comma-separated list of extensions (.png) and media types
+;;; (image/png, image/*). Extensions we compare as they are; a media type needs the
+;;; file's type, which we guess from its extension with the short table below —
+;;; enough for the panel, and a file it does not know is simply not shown.
+(defparameter +web-media-types+
+  '(("png" . "image/png") ("jpg" . "image/jpeg") ("jpeg" . "image/jpeg") ("gif" . "image/gif")
+    ("webp" . "image/webp") ("svg" . "image/svg+xml") ("bmp" . "image/bmp") ("ico" . "image/x-icon")
+    ("avif" . "image/avif") ("tif" . "image/tiff") ("tiff" . "image/tiff") ("heic" . "image/heic")
+    ("mp4" . "video/mp4") ("webm" . "video/webm") ("mkv" . "video/x-matroska") ("mov" . "video/quicktime")
+    ("ogv" . "video/ogg") ("avi" . "video/x-msvideo")
+    ("mp3" . "audio/mpeg") ("wav" . "audio/wav") ("ogg" . "audio/ogg") ("oga" . "audio/ogg")
+    ("flac" . "audio/flac") ("m4a" . "audio/mp4") ("opus" . "audio/opus") ("aac" . "audio/aac")
+    ("txt" . "text/plain") ("md" . "text/markdown") ("csv" . "text/csv") ("html" . "text/html")
+    ("htm" . "text/html") ("css" . "text/css") ("js" . "text/javascript") ("xml" . "text/xml")
+    ("json" . "application/json") ("pdf" . "application/pdf") ("zip" . "application/zip")
+    ("gz" . "application/gzip") ("tar" . "application/x-tar")
+    ("doc" . "application/msword")
+    ("docx" . "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ("xlsx" . "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ("odt" . "application/vnd.oasis.opendocument.text"))
+  "File extension -> media type, for matching an input's `accept` (WEB-ACCEPT-P).")
+
+(defun web-accept-p (accept name)
+  "Does the file NAME match the input's ACCEPT list? Always true without one."
+  (or (null accept)
+      (let* ((dot (position #\. name :from-end t))
+             (ext (and dot (string-downcase (subseq name (1+ dot)))))
+             (type (and ext (cdr (assoc ext +web-media-types+ :test #'string=)))))
+        (some (lambda (tok)
+                (let ((tok (string-downcase (string-trim " " tok))))
+                  (cond ((zerop (length tok)) nil)
+                        ((char= (char tok 0) #\.) (and ext (string= tok (subseq name dot)) t))
+                        ((and type (> (length tok) 2) (string= "/*" tok :start2 (- (length tok) 2)))
+                         (let ((major (subseq tok 0 (1- (length tok)))))   ; "image/"
+                           (and (>= (length type) (length major)) (string= major type :end2 (length major)))))
+                        (t (equal tok type)))))
+              (split-string-on accept #\,)))))
+
+(defun split-string-on (string char)
+  (loop with start = 0
+        for i = (position char string :start start)
+        collect (subseq string start i)
+        while i do (setf start (1+ i))))
+
+(defun web-glob-p (name) (or (find #\* name) (find #\? name)))
+
+(defun web-glob-match-p (pattern name &optional (p 0) (n 0))
+  "Shell-style: * any run of characters, ? any one; a leading dot must be typed."
+  (cond ((= p (length pattern)) (= n (length name)))
+        ((char= (char pattern p) #\*)
+         (loop for k from n to (length name)
+                 thereis (web-glob-match-p pattern name (1+ p) k)))
+        ((= n (length name)) nil)
+        ((or (char= (char pattern p) #\?) (char= (char pattern p) (char name n)))
+         (web-glob-match-p pattern name (1+ p) (1+ n)))))
+
+(defun web-upload-query (cwd text)
+  "TEXT as a path query: as it is when it starts with / or ~, else inside CWD."
+  (if (and (plusp (length text)) (member (char text 0) '(#\/ #\~)))
+      text
+      (concatenate 'string cwd text)))
+
+(defun web-query-folder (query)
+  "The folder part of a path QUERY, with its slash: \"~/a/\" for \"~/a/b.png\"."
+  (let ((i (position #\/ query :from-end t)))
+    (if i (subseq query 0 (1+ i)) "~/")))
+
+(defun web-upload-paths (query)
+  "A path QUERY (as typed, in Chrome's view) -> (values OURS CHROME): the absolute
+   path we check it under, and the one Chrome is told. See the section's PATHS."
+  (let* ((abs (let ((e (web-expand-path query)))
+                (if (and (> (length e) 1) (char= (char e (1- (length e))) #\/))
+                    (string-right-trim "/" e) e)))
+         (root (web-chrome-root)))
+    (cond ((null root) (values abs abs))
+          ((and (> (length abs) (length root)) (string= root abs :end2 (length root))
+                (char= (char abs (length root)) #\/))
+           (values abs (subseq abs (length root))))   ; /mnt/host/x typed: Chrome's /x
+          ((web-shared-path-p abs) (values abs abs))
+          (t (values (concatenate 'string root abs) abs)))))
+
+(defun web-upload-ask (tab ask &optional chosen cwd (initial ""))
+  "Ask for the file(s) the input ASK (a WEB-FILE-CHOOSERS plist) wants. CHOSEN are
+   the Chrome paths picked so far (a `multiple` input), CWD the prompt's folder.
+   -> NIL when it must wait (the minibuffer is busy), else T."
+  (when *minibuffer* (return-from web-upload-ask nil))
+  (destructuring-bind (&key node multiple accept folder) ask
+    (declare (ignore node))
+    (let ((cwd (or cwd *web-upload-dir* "~/")))
+      (web-asking tab)
+      (minibuffer-read
+       (format nil "~a~@[ (~a)~] in ~a~@[ — ~a~]: "
+               (cond (folder "upload a folder") (multiple "upload files") (t "upload a file"))
+               accept cwd
+               (and chosen (format nil "~d chosen: ~{~a~^, ~}" (length chosen)
+                                   (mapcar #'path-name (last chosen 3)))))
+       (lambda (text) (web-upload-answer tab ask chosen cwd (string-trim " " text)))
+       :initial initial
+       :completer (lambda (text)
+                    (let ((q (web-upload-query cwd (string-trim " " text))))
+                      (if (path-query-p q) (complete-path-query q :home (home-directory)) text)))
+       :candidates (lambda (text)
+                     (let ((q (web-upload-query cwd (string-trim " " text))))
+                       (when (and (path-query-p q) (not (web-glob-p (path-name q))))
+                         (multiple-value-bind (cands title) (web-path-candidates q)
+                           (values (remove-if-not
+                                    (lambda (c)
+                                      (if (equal (getf c :group) "Folders")
+                                          t
+                                          (and (not folder) (web-accept-p accept (getf c :label)))))
+                                    cands)
+                                   title)))))
+       :hint (cond (folder "Enter on a folder goes in · Enter on an empty line sends this one · C-g cancels")
+                   (multiple "Enter adds a file · *.png adds many · Enter on an empty line sends · C-g cancels")
+                   (t "Enter chooses · Tab completes · a folder goes in · C-g cancels"))
+       :sticky t
+       :on-cancel (lambda ()
+                    (web-asking tab nil)
+                    (setf *browser-status* "upload cancelled: the page got no file")))
+      t)))
+
+(defun web-upload-answer (tab ask chosen cwd text)
+  "What was typed (or the row taken) at the upload prompt: send, walk into a folder,
+   add to CHOSEN, or ask again saying why."
+  (destructuring-bind (&key node multiple accept folder) ask
+    (declare (ignore accept))
+    (labels ((again (&key (chosen chosen) (cwd cwd) (initial "") why)
+               (when why (setf *browser-status* why))
+               (web-upload-ask tab ask chosen cwd initial))
+             (send (paths)
+               (setf *web-upload-dir* cwd)
+               (web-upload-send tab node paths)))
+      (let* ((query (web-upload-query cwd text))
+             (here (web-query-folder query)))
+        (cond
+          ;; Enter on an empty line: done
+          ((zerop (length text))
+           (cond (folder (send (list (nth-value 1 (web-upload-paths cwd)))))
+                 (chosen (send chosen))
+                 (t (again :why "choose a file (Enter), or C-g to cancel"))))
+          ;; a pattern: every file in its folder that matches
+          ((web-glob-p (path-name query))
+           (let* ((dir (nth-value 0 (web-upload-paths here)))
+                  (names (sort (loop for e in (ignore-errors (list-directory dir))
+                                     for name = (fentry-name e)
+                                     when (and (eq (followed-type (path-join dir name)) :file)
+                                               (or (char= (char (path-name query) 0) #\.)
+                                                   (not (hidden-name-p name)))
+                                               (web-glob-match-p (path-name query) name))
+                                       collect name)
+                               #'string<))
+                  (paths (mapcar (lambda (n) (nth-value 1 (web-upload-paths (concatenate 'string here n))))
+                                 names)))
+             (cond ((null paths) (again :initial text :why (format nil "no file matches ~a" query)))
+                   (folder (again :why "this input takes a folder"))
+                   (multiple (again :chosen (append chosen paths) :cwd here))
+                   ((null (rest paths)) (setf cwd here) (send paths))
+                   (t (again :initial text
+                             :why (format nil "~a matches ~d files; this input takes one"
+                                          query (length paths)))))))
+          (t
+           (multiple-value-bind (ours chrome) (web-upload-paths query)
+             (case (followed-type ours)
+               (:directory (again :cwd (if (char= (char query (1- (length query))) #\/)
+                                           query (concatenate 'string query "/"))))
+               (:file (cond (folder (again :why "this input takes a folder: Enter on an empty line sends the one you are in"))
+                            (multiple (again :chosen (append chosen (list chrome)) :cwd here))
+                            (t (setf cwd here) (send (list chrome)))))
+               (t (again :initial text :why (format nil "no such file: ~a" query)))))))))))
+
+(defun web-upload-send (tab node paths)
+  "Set the input NODE's files to PATHS (Chrome's view): DOM.setFileInputFiles fires
+   its input and change events as a person's choice would."
+  (web-asking tab nil)
+  (when (and *web-chrome* (web-tab-session tab))
+    (cdp-send *web-chrome* "DOM.setFileInputFiles"
+              (jobj "files" (coerce paths 'vector) "backendNodeId" node)
+              :session (web-tab-session tab)
+              :callback (lambda (r)
+                          (setf *browser-status*
+                                (if (jget r "error")
+                                    (format nil "upload refused: ~a" (jget r "error" "message"))
+                                    (format nil "the page has ~{~a~^, ~}" (mapcar #'path-name paths)))
+                                *web-changed* t)))))
 
 ;;; ---- calls: the microphone, the camera, sharing the screen (file:../doc/web-browser.org::#video-calls-google-meet) ---------------
 ;;; A video call (Google Meet) asks the browser for three things a desktop has and we
