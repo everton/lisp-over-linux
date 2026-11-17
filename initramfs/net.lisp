@@ -360,6 +360,9 @@
 (defvar *net-repl-server* nil "Listening socket while the network REPL is enabled, else NIL.")
 (defvar *net-repl-client* nil "Socket of the currently-connected client, if any.")
 (defvar *net-repl-thread* nil "The background accept/serve thread, if running.")
+(defvar *net-repl-peer* nil
+  "\"10.0.2.2\" — the connected client's address, read once at accept, so the tray
+   (NET-REPL-TRAY-ITEM, every second) never makes a syscall for it.")
 
 (defun net-repl-running-p ()
   "True when the network REPL is currently accepting connections."
@@ -371,7 +374,10 @@
   (handler-case
       (loop
         (let ((client (sb-bsd-sockets:socket-accept *net-repl-server*)))
-          (setf *net-repl-client* client)
+          (setf *net-repl-client* client
+                *net-repl-peer* (ignore-errors
+                                 (format nil "~{~d~^.~}"
+                                         (coerce (sb-bsd-sockets:socket-peername client) 'list))))
           (unwind-protect
                (ignore-errors
                  (let ((stream (sb-bsd-sockets:socket-make-stream
@@ -385,7 +391,7 @@
                           (finish-output stream)
                           (editing-repl stream stream))
                      (ignore-errors (close stream)))))
-            (setf *net-repl-client* nil)
+            (setf *net-repl-client* nil *net-repl-peer* nil)
             (ignore-errors (sb-bsd-sockets:socket-close client)))))
     (serious-condition () nil)))          ; listening socket closed on stop -> end thread
 
@@ -412,8 +418,24 @@
     (ignore-errors (sb-bsd-sockets:socket-shutdown server :direction :io))    ; wake the accept
     (ignore-errors (sb-thread:join-thread thread :timeout 2))                 ; let the thread exit
     (ignore-errors (sb-bsd-sockets:socket-close server))                      ; now release the port
-    (setf *net-repl-server* nil *net-repl-client* nil *net-repl-thread* nil))
+    (setf *net-repl-server* nil *net-repl-client* nil *net-repl-thread* nil
+          *net-repl-peer* nil))
   t)
+
+(defun net-repl-tray-item ()
+  "The tray's REPL field (sysinfo.lisp's TRAY-ITEMS) — nothing while the network REPL
+   is off. It is remote eval with no authentication, so it is never on silently:
+   =REPL :4005= in amber while it listens, =REPL 10.0.2.2= in red while someone is
+   connected (file:../doc/systray.org::#api). Reads only variables."
+  (when (net-repl-running-p)
+    (let ((peer (and *net-repl-client* *net-repl-peer*)))
+      (list :kind :net-repl :tone (if *net-repl-client* :low :warn)
+            :text (cond (peer (format nil "REPL ~a" peer))
+                        (*net-repl-client* "REPL connected")
+                        (t (format nil "REPL :~d"
+                                   (or (ignore-errors
+                                        (nth-value 1 (sb-bsd-sockets:socket-name *net-repl-server*)))
+                                       +net-repl-port+))))))))
 
 (defun toggle-net-repl ()
   "Flip the network REPL on/off. Returns :started or :stopped."

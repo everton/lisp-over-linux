@@ -499,7 +499,9 @@ A listening socket whose stream is bound to =*standard-input*= /
   =refresh-screenshot.sh= and every =check-*.lisp= pass; real hardware has no
   =fw_cfg=) or =lol.netrepl=1= on the kernel cmdline — see
   [[file:../initramfs/net.lisp::defun net-repl-wanted-p][=net-repl-wanted-p=]]. The supervisor menu's =t= toggles it, showing
-  =[RUNNING]= / =[stopped]=.
+  =[RUNNING]= / =[stopped]=. In the environment the tray says so while it is on:
+  =REPL :4005= (amber) listening, =REPL 10.0.2.2= (red) with a client connected
+  ([[file:systray.org::#api][systray.org, The API]]).
 - *An accept thread.* [[file:../initramfs/net.lisp::defun start-net-repl][=start-net-repl=]] / [[file:../initramfs/net.lisp::defun stop-net-repl][=stop-net-repl=]] /
   [[file:../initramfs/net.lisp::defun toggle-net-repl][=toggle-net-repl=]] manage it; the loop is [[file:../initramfs/net.lisp::defun %serve-net-repl][=%serve-net-repl=]].
   =stop-net-repl= must =shutdown= the listening socket and =join= the thread before

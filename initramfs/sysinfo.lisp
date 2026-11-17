@@ -277,6 +277,8 @@
                   (and (fboundp 'recorder-tray-item) (ignore-errors (funcall 'recorder-tray-item)))
                   ;; the screen shared into a call (initramfs/web.lisp, file:../doc/web-browser.org::#video-calls-google-meet)
                   (and (fboundp 'web-call-tray-item) (ignore-errors (funcall 'web-call-tray-item)))
+                  ;; the network REPL (net.lisp): remote eval, so never on silently
+                  (and (fboundp 'net-repl-tray-item) (ignore-errors (funcall 'net-repl-tray-item)))
                   ;; the sound card's volume (initramfs/mixer.lisp, tag #29): nothing
                   ;; without a card
                   (and (fboundp 'sound-tray-item) (ignore-errors (funcall 'sound-tray-item)))

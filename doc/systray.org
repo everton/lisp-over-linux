@@ -177,6 +177,9 @@ zone's rules — a POSIX =TZ= string such as =CET-1CEST,M3.5.0,M10.5.0/3= is a
 single line — rather than the whole database.
 
 * 4. The API
+:PROPERTIES:
+:CUSTOM_ID: api
+:END:
 
 All in =CL-USER=, all safe to call every frame — none of them signals:
 
@@ -199,6 +202,20 @@ them:
 - *Agent cost.* From =agent-ui.lisp=.
 - *Volume.* =VOL 50%= or =VOL mute= (=sound-tray-item= in [[file:../initramfs/mixer.lisp][mixer.lisp]], tag #29;
   nothing without a card, the card read at most every 2 s).
+- *Network REPL.* Nothing while it is off (the default; see
+  [[file:networking.org::#exposing-repl-over-network][networking.org, Exposing the REPL over the network]]). It is remote eval with
+  no authentication, so while it is on it is never silent — two states:
+
+  | State                     | Text             | Tone             |
+  |---------------------------+------------------+------------------|
+  | listening, no one in      | =REPL :4005=     | =:warn= (amber)  |
+  | a client connected        | =REPL 10.0.2.2=  | =:low= (red)     |
+
+  [[file:../initramfs/net.lisp::defun net-repl-tray-item][=net-repl-tray-item=]] reads only variables: the client's address is taken
+  once, at accept (=*net-repl-peer*=). A client arriving or leaving is no event, so
+  the tray changes width between events; the per-second tick ([[file:../poc/morphic.lisp::defun tick-tray][=tick-tray=]])
+  sees its bounds no longer match =tray-width= and has the desk lay the strip out
+  again instead of painting into the old bounds.
 - *Recording.* =REC 01:23 ###...= (the mic's level as a bar), =PAUSED 01:23= or
   =SAVING 42%= (=recorder-tray-item=, [[file:../initramfs/recorder.lisp][recorder.lisp]], [[file:screencast.org::#recorder-pane-tray][screencast.org, The recorder pane and the tray]]).
 

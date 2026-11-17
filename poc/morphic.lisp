@@ -2018,9 +2018,14 @@
 
 (defun tick-tray (canvas)
   "The clock ticked: repaint the tray alone, straight into the screen's CANVAS, and let
-   the world composite what lies over it (PAINT-INTO)."
+   the world composite what lies over it (PAINT-INTO). A tray that grew or shrank
+   (an item came or went with no event: the network REPL's client connected) cannot be
+   painted in its old bounds — the desk lays the strip out again instead."
   (let ((tray (desk-tray)))
     (when (and tray (lol.morph:morph-world tray))
+      (unless (= (third (lol.morph:morph-local-bounds tray)) (tray-width))
+        (environment-changed)
+        (return-from tick-tray nil))
       (paint-into tray canvas
                   (lambda (c)
                     (destructuring-bind (x y w h) (lol.morph:morph-local-bounds tray)
