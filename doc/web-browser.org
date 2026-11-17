@@ -367,6 +367,14 @@ next click asks again.
 | Enter on an empty line            | sends what was added; a =webkitdirectory= input: the folder you are in |
 | =C-g=                             | cancels; the page gets nothing                           |
 
+*The chosen file is previewed.* Once a file's row is chosen (Down / =C-n=), the
+panel shows it beside the list, as the file manager's nav split does: a picture
+fitted to the column, a text file's first lines, an archive's listing, a video's frame
+(made in the background; the panel picks it up when it is ready). A list with files in
+it takes half the screen, so moving between a folder's row and a file's does not make
+the panel jump. It is the address prompt's panel too, so =C-l ~/Pictures/= previews in
+the same way ([[#address-prompt-knows-paths][The address prompt]]).
+
 The input's =accept= (=image/*=, =.pdf=, =application/pdf=) narrows the panel's files
 (=web-accept-p=, media types guessed from the extension by a short table) and is shown
 in the prompt; what is *typed* is never refused, since the page checks what it gets
@@ -566,6 +574,20 @@ isn't resized because you typed into its address bar. =desk-sync= adds, sizes an
 removes it. It isn't an overlay, because the keys stay the minibuffer's. The web
 pane's candidates come from [[file:../initramfs/web.lisp::defun web-address-candidates][=web-address-candidates=]].
 
+*A row can bring a preview.* A candidate's =:preview= is a function of no arguments
+returning a subject (=web-path-candidates= gives each file's row
+=(subj-file path)=). While that row is chosen, the panel splits: the list on the left,
+on the right the subject's =present-preview= in a read-only pane built by
+=open-pane :preview t= — the same pane the nav split shows
+([[file:../poc/shell.lisp::defun minibuffer-preview-pane][=minibuffer-preview-pane=]]). The function is called only for the chosen row, and
+its pane kept while that row stays chosen, so a folder of hundreds of files costs
+nothing until you move. The pane is not a morph of the desk: the panel draws its body
+with the drawer of the body's kind ([[file:../poc/shell.lisp::defun draw-preview-body][=draw-preview-body=]]), so a press over it
+stays the panel's and never reaches a list or text body that expects to be in a
+trail. The panel's signature includes that pane, so a new one — another row, or a
+video whose frame is ready (=forget-minibuffer-preview=, called by
+=initramfs/player.lisp='s preview service) — redraws it.
+
 *The history is ours, not Chrome's.* Chrome's is an SQLite file in the profile, which
 would need an SQLite reader. [[file:../initramfs/web.lisp::defun web-history-note][=web-history-note=]] keeps one plist per URL
 (=:url :title :visits :last=, newest first, at most 2000) in
@@ -592,12 +614,15 @@ listed from =/mnt/host=, our mount of the host's root
 container's overlays can add files =/mnt/host= doesn't show — close enough for a
 listing. On the host both run in the same root and nothing is mapped.
 
-Tests: [[file:../poc/url-prompt-test.lisp][poc/url-prompt-test.lisp]] (host, no Chrome, 65 checks: URL rules, the
+Tests: [[file:../poc/url-prompt-test.lisp][poc/url-prompt-test.lisp]] (host, no Chrome, 75 checks: URL rules, the
 history's file, ranking and 0600 mode, the panel by keys, click and Shift-Delete, the
+chosen file previewed — a text file's lines, a picture's pixels on screen, the panel's
+height held, the pane kept while the row stays chosen, a press on it leaving the prompt
+open, nothing kept once the prompt closes — the
 =/mnt/host= mapping, the line edited with the editor's keys — select, copy, cut, kill,
 paste, undo, a secret prompt copying nothing — and by the mouse (a press, a drag into
 PRIMARY, double and triple click, a middle-click paste), and after every step the incrementally
-repaired screen equal to a fresh paint; =LOL_SHOTS=DIR= keeps four screenshots). =check-web.lisp= drives it in
+repaired screen equal to a fresh paint; =LOL_SHOTS=DIR= keeps six screenshots). =check-web.lisp= drives it in
 the guest with real keys ([[#asserted][What is asserted]]).
 
 ** 4.7 Page zoom fills the pane: upscale, then sharpen
