@@ -127,8 +127,8 @@ default route, writes <code>/etc/resolv.conf</code> and checks the clock through
     <a class="ref" data-ref="initramfs/dhcp.lisp#build-dhcp" href="../../initramfs/dhcp.lisp"><code>build-dhcp</code><span class="loc">initramfs/dhcp.lisp:116</span></a> (the packet, byte by byte),
     <a class="ref" data-ref="initramfs/net.lisp#bring-up-interface" href="../../initramfs/net.lisp"><code>bring-up-interface</code><span class="loc">initramfs/net.lisp:68</span></a> (an <code>ifreq</code> built in a byte vector and
     passed to <code>ioctl</code>).</li>
-  <li>The REPL server: <a class="ref" data-ref="initramfs/net.lisp#start-net-repl" href="../../initramfs/net.lisp"><code>start-net-repl</code><span class="loc">initramfs/net.lisp:392</span></a>,
-    <a class="ref" data-ref="initramfs/net.lisp#%serve-net-repl" href="../../initramfs/net.lisp"><code>%serve-net-repl</code><span class="loc">initramfs/net.lisp:368</span></a>, <a class="ref" data-ref="initramfs/net.lisp#net-repl-wanted-p" href="../../initramfs/net.lisp"><code>net-repl-wanted-p</code><span class="loc">initramfs/net.lisp:450</span></a>.
+  <li>The REPL server: <a class="ref" data-ref="initramfs/net.lisp#start-net-repl" href="../../initramfs/net.lisp"><code>start-net-repl</code><span class="loc">initramfs/net.lisp:398</span></a>,
+    <a class="ref" data-ref="initramfs/net.lisp#%serve-net-repl" href="../../initramfs/net.lisp"><code>%serve-net-repl</code><span class="loc">initramfs/net.lisp:371</span></a>, <a class="ref" data-ref="initramfs/net.lisp#net-repl-wanted-p" href="../../initramfs/net.lisp"><code>net-repl-wanted-p</code><span class="loc">initramfs/net.lisp:472</span></a>.
     The host client is <code>host-client/lol-repl-client.c</code>. The test harness uses the same socket to read the
     guest's state (<a href="verify.html">How to verify things</a>).</li>
   <li>Tutorial from scratch: <a href="../background/learn-networking.org">learn-networking.org</a>.</li>

@@ -2315,6 +2315,10 @@
 ;;;   :text   what the row stands for  :group   a section header ("Folders", "Files")
 ;;;   :match  the typed text to light  :stripe  a colour at the row's left edge
 ;;;   :forget a function: Shift-Delete calls it and the row goes (a history entry)
+;;;   :preview a function of no arguments -> a SUBJECT: while the row is chosen, the
+;;;           panel shows that subject's PRESENT-PREVIEW beside the list (a file's
+;;;           picture or first lines — an upload's file before it is sent). Called
+;;;           only for the chosen row, so a folder of 300 files costs nothing
 ;;; The panel is a morph of the desk's (MINIBUFFER-PANEL, poc/morphic.lisp) that comes
 ;;; and goes with the list; this file only knows the state and how to draw it.
 
@@ -2573,18 +2577,73 @@
                                        :stripe (getf c :stripe)))
        (mb-cands mb)))
 
+(defun minibuffer-previews-p (mb)
+  "Does any of MB's candidates offer a :PREVIEW? Then the panel is tall and split."
+  (some (lambda (c) (getf c :preview)) (mb-cands mb)))
+
 (defun minibuffer-panel-rect (w h)
   "Where the candidate panel goes on a screen W x H — (x y w h), full width, sitting on
    the minibuffer — or NIL when there is nothing to list. Its height fits the rows (a
    section header takes a slot like a row), at most +MINIBUFFER-PANEL-ROWS+ of them and
-   never more than half the screen, plus the header line."
+   never more than half the screen, plus the header line. A list that offers previews
+   (MINIBUFFER-PREVIEWS-P) takes half the screen whatever its length, so moving from a
+   folder's row to a file's does not make the panel jump."
   (let ((mb *minibuffer*))
     (when (and mb (mb-cands mb))
       (let* ((slots (length (lol.widgets:list-layout (minibuffer-panel-rows mb))))
              (room (max 1 (floor (- (floor h 2) +row-h+) +row-h+)))
-             (n (min slots +minibuffer-panel-rows+ room))
+             (n (if (minibuffer-previews-p mb) room (min slots +minibuffer-panel-rows+ room)))
              (ph (+ +row-h+ (* n +row-h+) 4)))
         (list 0 (- h (status-h) ph) w ph)))))
+
+;;; The preview beside the list. A row's :PREVIEW makes a SUBJECT; the panel shows it
+;;; as the nav split shows a selection (PREVIEW-FOR): a read-only pane built by
+;;; OPEN-PANE :PREVIEW T, kept while the same row stays chosen. The pane is not a
+;;; morph of the desk — the panel draws its body itself (DRAW-PREVIEW-BODY), so a
+;;; press there stays the panel's and never reaches a list or text body that thinks it
+;;; is in a trail.
+
+(defvar *minibuffer-preview* nil
+  "(CANDIDATE . PANE): the preview pane last built, and the candidate it is for (EQ —
+   the candidates are made afresh after every edit, so an edit rebuilds it). A variable
+   beside *MINIBUFFER*, as *MINIBUFFER-STICKY* is, not an MB slot.")
+
+(defun minibuffer-preview-pane ()
+  "The read-only pane previewing the chosen candidate, or NIL (no prompt, nothing
+   chosen, a row without :PREVIEW, or a subject that would not present)."
+  (let* ((mb *minibuffer*)
+         (c (and mb (minibuffer-chosen mb)))
+         (make (getf c :preview)))
+    (cond ((null make) (setf *minibuffer-preview* nil))
+          ((eq (car *minibuffer-preview*) c) (cdr *minibuffer-preview*))
+          (t (let ((pane (ignore-errors (open-pane (funcall make) :preview t))))
+               (let ((tv (and pane (pane-tv pane))))
+                 (when tv (setf (lol.textview:tv-focus tv) nil)))   ; a look: no caret
+               (setf *minibuffer-preview* (cons c pane))
+               pane)))))
+
+(defun forget-minibuffer-preview (test)
+  "Drop the cached preview when its subject satisfies TEST, so the next drawing builds
+   it again — a video whose frame has just been made (initramfs/player.lisp). -> T when
+   one was dropped."
+  (let ((pane (cdr *minibuffer-preview*)))
+    (when (and pane (funcall test (pane-subject pane)))
+      (setf *minibuffer-preview* nil)
+      t)))
+
+(defun draw-preview-body (canvas pane x y w h)
+  "Draw PANE's body — the preview's picture — in the rect X Y W H, with the drawer its
+   kind's body morph uses (BODY-CLASS-FOR). A kind that only makes sense live in a trail
+   (a stage, a web page, a terminal) is named rather than drawn."
+  (lol.canvas:with-clip (canvas x y w h)
+    (case (body-class-for pane)
+      (text-body (let ((tv (pane-tv pane)))
+                   (lol.textview:tv-geometry tv x y w h)
+                   (lol.textview:tv-draw canvas tv)))
+      (list-body (draw-list-body canvas pane x y w h))
+      (image-body (draw-image-body canvas pane x y w h))
+      (grid-body (draw-matrix-body canvas pane x y w h))
+      (t (lol.canvas:draw-string canvas *bfont* "(open it to see it)" x (+ y 4) *ui-dim*)))))
 
 (defun draw-minibuffer-panel (canvas x y w h)
   "The candidate panel in the rect X Y W H: an amber rule and a header line (the list's
@@ -2603,12 +2662,29 @@
                             10 ty *ui-amber*)
     (lol.canvas:draw-string canvas *bfont* keys
                             (- (+ x w) 10 (lol.canvas:string-px *bfont* keys)) ty *ui-dim*)
-    (multiple-value-bind (top hits)
-        (lol.widgets:draw-list canvas (+ x 4) (+ y +row-h+ 2) (- w 8) (- h +row-h+ 4) rows
-                               :sel (or (mb-sel mb) -1) :top (mb-top mb)
-                               :follow-sel (and (mb-sel mb) t))
-      (setf (mb-top mb) top)
-      hits)))
+    (let* ((split (minibuffer-previews-p mb))
+           (lw (if split (max 260 (floor (* w 45) 100)) (- w 8)))
+           (by (+ y +row-h+ 2)) (bh (- h +row-h+ 4)))
+      (when split
+        (let* ((sx (+ x 4 lw 12)) (sw (- (+ x w) sx 8))
+               (pane (minibuffer-preview-pane)))
+          (lol.canvas:fill-rect canvas (- sx 6) by 1 bh *ui-rule*)
+          (cond (pane
+                 (lol.canvas:draw-string canvas *bfont*
+                                         (clip-text (view-title (pane-view pane))
+                                                    (max 8 (floor sw (lol.canvas:font-cw *bfont*))))
+                                         sx (+ by 2) *ui-dim*)
+                 (ignore-errors      ; a file that will not draw must not end the prompt
+                  (draw-preview-body canvas pane sx (+ by +row-h+ 4) sw (- bh +row-h+ 4))))
+                (t (lol.canvas:draw-string canvas *bfont*
+                                           (if (minibuffer-chosen mb) "(no preview)" "↓ to choose a file and see it")
+                                           sx (+ by 2) *ui-dim*)))))
+      (multiple-value-bind (top hits)
+          (lol.widgets:draw-list canvas (+ x 4) by lw bh rows
+                                 :sel (or (mb-sel mb) -1) :top (mb-top mb)
+                                 :follow-sel (and (mb-sel mb) t))
+        (setf (mb-top mb) top)
+        hits))))
 
 (defun minibuffer-panel-pick (hits y)
   "A click at Y on the candidate panel whose rows were drawn as HITS: answer that row,

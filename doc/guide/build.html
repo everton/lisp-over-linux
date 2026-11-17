@@ -119,7 +119,7 @@ Three things do not survive a save, and the code handles each one:</p>
     function on <code>sb-ext:*init-hooks*</code> to forget the cache at startup
     (<a class="ref" data-ref="poc/fb.lisp#&quot;pushnew (lambda () (setf *fb* nil))&quot;" data-label="*init-hooks*" href="../../poc/fb.lisp"><code>*init-hooks*</code><span class="loc">poc/fb.lisp:91</span></a>).</li>
   <li><strong>Threads.</strong> The net REPL thread is started at run time by
-    <a class="ref" data-ref="initramfs/net.lisp#start-net-repl" href="../../initramfs/net.lisp"><code>start-net-repl</code><span class="loc">initramfs/net.lisp:392</span></a>, never at build time.</li>
+    <a class="ref" data-ref="initramfs/net.lisp#start-net-repl" href="../../initramfs/net.lisp"><code>start-net-repl</code><span class="loc">initramfs/net.lisp:398</span></a>, never at build time.</li>
   <li><strong>The time zone.</strong> The image has no zoneinfo, so the build bakes in one UTC offset
     (<code>(set-utc-offset …)</code> above; <a href="../systray.org">systray.org</a>).</li>
 </ul>

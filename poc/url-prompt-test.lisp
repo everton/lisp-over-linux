@@ -226,6 +226,53 @@
        (and *minibuffer* (null (cands))))
 (keys "esc")
 
+(format t "~&== the chosen file previewed beside the list ==~%")
+(with-open-file (o (format nil "~a/Downloads/note.txt" *home*) :direction :output :if-exists :supersede)
+  (format o "first line of the note~%second line~%"))
+(with-open-file (o (format nil "~a/Downloads/red.ppm" *home*) :direction :output :if-exists :supersede)
+  (format o "P3 4 4 255~%~{~a ~}~%" (loop repeat 16 append '(255 0 0))))
+(defun red-pixels ()
+  (count-if (lambda (px) (= (logand px #xffffff) #xff0000)) (lol.canvas:canvas-pixels *screen*)))
+(defun panel-h () (fourth (lol.morph:morph-bounds (panel))))
+(setf (web-tab-url *tab*) "about:blank")
+(keys "C-l")
+(type-text "~/Downloads/")
+(check "a folder of files: the panel takes half the screen before anything is chosen"
+       (and (panel) (>= (panel-h) (- (floor +h+ 2) (* 2 +row-h+)))))
+(check "... nothing chosen, nothing previewed; the screen is right"
+       (and (null (minibuffer-preview-pane)) (screen-right-p)))
+(let ((h (panel-h)))
+  (keys "down")
+  (check "choosing note.txt previews it: a read-only text view of the file"
+         (let ((p (minibuffer-preview-pane)))
+           (and p (pane-tv p) (not (lol.textview:tv-focus (pane-tv p)))
+                (equal (subj-file-path (pane-subject p)) (format nil "~a/Downloads/note.txt" *home*))
+                (equal (aref (lol.textview:tv-lines (pane-tv p)) 0) "first line of the note"))))
+  (shot "preview-text")
+  (check "... the panel kept its height; the screen is right"
+         (and (= h (panel-h)) (screen-right-p)))
+  (let ((before (minibuffer-preview-pane)))
+    (keys "down")
+    (check "choosing red.ppm previews the picture (an :image view), drawn in the panel"
+           (let ((p (minibuffer-preview-pane)))
+             (and p (not (eq p before)) (eq (view-kind (pane-view p)) :image)
+                  (> (red-pixels) 400))))
+    (check "the screen is right with the picture" (screen-right-p))
+    (shot "preview-image")
+    (check "the same row chosen again keeps the same preview pane (it is not rebuilt)"
+           (eq (minibuffer-preview-pane) (minibuffer-preview-pane))))
+  (destructuring-bind (x y w ph) (lol.morph:morph-bounds (panel))
+    (ev :down :x (+ x (floor (* w 3) 4)) :y (+ y (floor ph 2))) (repair)
+    (ev :up :x (+ x (floor (* w 3) 4)) :y (+ y (floor ph 2))) (repair))
+  (check "a press on the preview leaves the prompt open and the file chosen"
+         (and *minibuffer* (equal (getf (minibuffer-chosen *minibuffer*) :label) "red.ppm")))
+  (keys "up up")
+  (check "back to the typed text: no preview, the picture gone from the screen"
+         (and (null (minibuffer-preview-pane)) (zerop (red-pixels)) (screen-right-p))))
+(keys "esc")
+(check "the prompt closed: no panel, no preview kept"
+       (and (null (panel)) (null (minibuffer-preview-pane)) (screen-right-p)))
+
 (format t "~&== in the guest, a path outside /home is listed from Chrome's root ==~%")
 ;; Chrome's container has the host's Debian as its root; the environment has it at
 ;; /mnt/host (WEB-CHROME-ROOT). Stand a fake one up in the scratch home.

@@ -235,6 +235,9 @@
     (when ready
       (flet ((ours-p (subject) (and (subj-file-p subject)
                                     (member (subj-file-path subject) ready :test #'equal))))
+        ;; the minibuffer's preview (an upload's file): the desk sees the new pane by
+        ;; the candidate panel's signature
+        (forget-minibuffer-preview #'ours-p)
         (dolist (trail *trails*)
           (dolist (p trail)
             (when (ours-p (pane-preview-subject p))

@@ -443,7 +443,10 @@
                            :text label
                            :group (if dir-p "Folders" "Files")
                            :stripe (and dir-p *ui-accent*)
-                           :match (and (plusp (length partial)) partial)))))
+                           :match (and (plusp (length partial)) partial)
+                           ;; the file beside the list while its row is chosen (shell.lisp,
+                           ;; MINIBUFFER-PREVIEW-PANE) — FULL is the path as we see it
+                           :preview (and (not dir-p) (lambda () (subj-file full)))))))
                rows)
          ;; the folder as you typed it (~ stays ~), like the rows' own text
          (if dir (format nil "files in ~a" (funcall unroot prefix)) "no such folder"))))))

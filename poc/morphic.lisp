@@ -207,7 +207,10 @@
 (defmethod morph-signature ((m minibuffer-panel))
   (let ((mb *minibuffer*))
     (list (lol.morph:morph-local-bounds m)
-          (and mb (list (mb-title mb) (mb-sel mb) (mb-cands mb))))))
+          (and mb (list (mb-title mb) (mb-sel mb) (mb-cands mb)))
+          ;; the preview beside the list: a pane built anew (another row, a video's
+          ;; frame made) is a new picture
+          (and mb (minibuffer-preview-pane)))))
 
 (defmethod lol.morph:handle-event ((m minibuffer-panel) e)
   "A press on a row answers it; the wheel moves the choice. Every press here is the
