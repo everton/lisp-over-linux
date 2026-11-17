@@ -19,7 +19,7 @@ screen ([[#video-calls-google-meet][Video calls: Google Meet, with screen sharin
 
 - *Code.* [[file:../initramfs/web-cdp.lisp][initramfs/web-cdp.lisp]] (the wire),
   [[file:../initramfs/web.lisp][initramfs/web.lisp]] (the pane).
-- *Tests.* [[file:../poc/web-test.lisp][poc/web-test.lisp]] on the host (89 checks, about a
+- *Tests.* [[file:../poc/web-test.lisp][poc/web-test.lisp]] on the host (104 checks, about a
   minute), [[file:../check-web.lisp][check-web.lisp]] in the guest ([[#asserted][What is asserted]]).
 - *Illustrated walk.* [[file:design/browser-and-terminal.html][design/browser-and-terminal.html]] covers this
   pane and the terminal, and reads well in the web pane itself.
@@ -330,6 +330,61 @@ paste from it.
   the minibuffer at once: Enter is OK (with the typed text, for a prompt), =C-g= is
   Cancel.
 - *Find* is the page's own =window.find=, re-run as you type.
+- *Uploads* (=<input type=file>=) are asked in the minibuffer: [[#uploads-file-inputs][Uploads]].
+
+** 4.3½ Uploads: =<input type=file>=
+:PROPERTIES:
+:CUSTOM_ID: uploads-file-inputs
+:END:
+
+*The problem.* A click on a file input makes a desktop browser open its file dialog.
+Headless Chrome has no dialog to open, so by default the click is quietly cancelled
+and the page never hears of a file.
+
+*The mechanism.* Every tab is set up with =Page.setInterceptFileChooserDialog
+{enabled: true}= (=web-tab-setup=). Chrome then turns the click into an event,
+=Page.fileChooserOpened=, carrying the input's =backendNodeId= (a stable handle on a
+DOM node that needs no =DOM.enable=) and its =mode=, =selectSingle= or
+=selectMultiple=. The event says nothing of =accept= or =webkitdirectory=, so
+=web-file-chooser-opened= reads them with =DOM.resolveNode= then
+=Runtime.callFunctionOn=, both answered through callbacks so the pipe's dispatch never
+waits, and queues the question. =web-service= asks it once the minibuffer is free.
+The answer is =DOM.setFileInputFiles {files, backendNodeId}=, which sets the input's
+=FileList= and fires its =input= and =change= events as a person's choice would.
+Answering nothing (=C-g=) is a cancelled dialog: the input keeps what it had, and the
+next click asks again.
+
+*The prompt* is a small file dialog in the minibuffer (=web-upload-ask=):
+
+| What you do                       | What happens                                             |
+|-----------------------------------+----------------------------------------------------------|
+| (it opens)                        | lists its folder: the last upload's, else =~=            |
+| type a name                       | taken inside that folder; a leading =/= or =~= is a path |
+| Down / =C-n=, Tab                 | choose a row, copy it into the line                      |
+| Enter on a folder                 | walks into it                                            |
+| Enter on a file                   | sends it; for a =multiple= input, adds it and asks again  |
+| =*.png= (any =*= or =?=)          | every matching file: added (=multiple=), or sent if one   |
+| Enter on an empty line            | sends what was added; a =webkitdirectory= input: the folder you are in |
+| =C-g=                             | cancels; the page gets nothing                           |
+
+The input's =accept= (=image/*=, =.pdf=, =application/pdf=) narrows the panel's files
+(=web-accept-p=, media types guessed from the extension by a short table) and is shown
+in the prompt; what is *typed* is never refused, since the page checks what it gets
+anyway. A folder upload is the folder's path handed to =DOM.setFileInputFiles=: Chrome
+walks it and fills =webkitRelativePath= itself.
+
+*Paths.* Chrome runs in its container ([[file:containers.org][containers.org]]), whose root is the host's
+Debian and which shares only =/home=, =/tmp=, =/dev= and =/sys= with us. The prompt
+lists everything else from =/mnt/host= (=web-path-candidates=, as the address prompt
+does), so a typed path is a path as *Chrome* sees it; =web-upload-paths= gives the
+name it is checked under on our side. A file that exists only in the initramfs cannot
+be uploaded: Chrome cannot see it.
+
+Tests: =poc/web-test.lisp= (15 upload checks, against the host's Chrome): the click
+asking, a file sent and its contents read by the page, the next prompt in the last
+folder, =C-g= keeping the old file, a =multiple= input narrowed by =accept=, a
+pattern, a relative name, the empty line sending three files, a =webkitdirectory=
+input getting a whole folder, and =web-accept-p=.
 
 ** 4.4 Pickers: the popups the screencast cannot see
 :PROPERTIES:
@@ -413,7 +468,7 @@ blind.
   left alone.
 - *=input.list=* reads =null= to the page's own JavaScript while a datalist input
   has focus.
-- *=<input type=file>=* is a different mechanism (a file chooser dialog, [[#limits-next][Limits, and what is next]]).
+- *=<input type=file>=* is a different mechanism: Chrome's file chooser, intercepted ([[#uploads-file-inputs][Uploads]]).
 
 Tests: =poc/web-test.lisp= (18 picker checks: entries, groups, disabled and current
 option, position, the select not =:open=, a choice running =onchange=, Esc changing
@@ -1082,8 +1137,10 @@ what the eye sees.
   MPlayer (=play-video=, [[file:screencast.org][screencast.org]]).
 - *Pickers* are ours for =<select>=, colour, date/time and =<datalist>= ([[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]]), but not
   inside a cross-site iframe, where our page script never runs.
-- *No file upload dialog.* =<input type=file>= opens nothing yet. The next step is
-  =Page.setInterceptFileChooserDialog= plus a file-manager prompt.
+- *Uploads* by drag and drop are not offered: a file dragged from the file manager
+  onto a page is refused (a page's own drop zone would need =Input.dispatchDragEvent=
+  with the file). A drop zone that also has a file input (most do) works through
+  [[#uploads-file-inputs][Uploads]].
 - *No per-link right-click menu.* The right button shows the page's commands, not the
   link under the pointer. "Open in new tab" is =SuperL-click=.
 - *Frame rate* is bounded by one decode and one blit per frame in Lisp; heavy pages
