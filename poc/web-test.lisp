@@ -161,6 +161,7 @@
 <p><input id=dl list=L style='font-size:20px'><datalist id=L><option value=one><option value=two><option value=three></datalist></p>
 <p><input id=co type=color> <input id=dt type=date style='font-size:20px'></p></body>")
   (page "three.html" "<!doctype html><title>LoL page three</title><h1>Page three</h1>")
+  (page "insp.html" "<!doctype html><title>LoL inspect</title><body style='font:20px sans-serif;margin:30px'><h1 id=x>Inspect me</h1><p>a paragraph</p></body>")
   ;; uploads (file:../doc/web-browser.org::#uploads-file-inputs): one file, several
   ;; narrowed by accept, a folder; each reports what it got in the title
   (page "up.html" "<!doctype html><title>LoL uploads</title>
@@ -272,6 +273,121 @@ function pixel(x, y){
   (web-loop-service *canvas* nil)
   (lol.morph:world-repair *world* *canvas*)
   (when *web-chrome* (cdp-wait-readable *web-chrome* 20)))
+
+;;; ---- the inspector: DevTools beside the page (file:../doc/web-browser.org::#inspector-devtools) ----
+
+(defun dt () (web-tab-devtools (tab)))
+(defun dt-js (expr) (cdp-eval *web-chrome* (web-tab-session (dt)) expr :timeout 20))
+(defun rect-center (r) (values (+ (first r) (floor (third r) 2)) (+ (second r) (floor (fourth r) 2))))
+
+(defun inspector-checks ()
+  (web-navigate (tab) (url "insp.html"))
+  (check "the inspector's page loads" (pump-until (lambda () (equal (title) "LoL inspect"))))
+  (browser-key :f12 0)
+  (check "F12 opens DevTools: its own target, attached, streaming beside the page"
+         (pump-until (lambda () (and (dt) (eq (web-tab-state (dt)) :live)
+                                     (web-tab-screencasting (dt)) (web-tab-frame-px (dt))))
+                     20))
+  (destructuring-bind (ax ay aw ah) (web-tab-area-rect (tab))
+    (declare (ignore ah))
+    (destructuring-bind (px py pw ph) (web-tab-page-rect (tab))
+      (declare (ignore ph))
+      (destructuring-bind (dx dy dw dh) (web-tab-page-rect (dt))
+        (declare (ignore dh))
+        (check "the page area is split: page on the left, DevTools on the right"
+               (and (= px ax) (= py dy ay) (> dx (+ px pw)) (= (+ dx dw) (+ ax aw))
+                    (< (abs (- dw (* aw *web-devtools-share*))) 10))))))
+  (check "... and the page is laid out at its narrower width"
+         (pump-until (lambda () (= (js "innerWidth") (third (web-tab-page-rect (tab)))))))
+  (check "DevTools is undocked and draws its own menus (+web-devtools-js+)"
+         (equal (pump-until (lambda () (dt-js "window.__lolDevtools.then(m => m.DockController.DockController.instance().dockSide() + ' ' + m.ContextMenu.ContextMenu.useSoftMenu)")))
+                "undocked true"))
+  (flet ((fits (tb) (and (web-tab-frame-px tb)
+                         (= (web-tab-frame-w tb) (third (web-tab-page-rect tb)))
+                         (= (web-tab-frame-h tb) (fourth (web-tab-page-rect tb))))))
+    (check "both frames fill their rects (DevTools' window sized to it, not scaled down)"
+           (pump-until (lambda () (and (fits (tab)) (fits (dt)))) 10)))
+  (let ((n (web-tab-frames (tab))))
+    (js "document.body.style.background='#cfc'; 1")
+    (check "the page keeps streaming while DevTools is open"
+           (pump-until (lambda () (> (web-tab-frames (tab)) n)))))
+  ;; what the loop does with new frames (WEB-LOOP-SERVICE): paint them in
+  (pump-until (lambda () nil) 1) (web-present-frame *canvas*)
+  (write-ppm (format nil "~a/web-devtools.ppm" *out*))
+  ;; the console, typed into with our keys: DevTools has the keys since it opened
+  (dt-js "window.__lolDevtools.then(m => m.ViewManager.ViewManager.instance().showView('console')).then(() => 1)")
+  (pump-until (lambda () nil) 0.5)
+  (check "DevTools has the keys once it opens" (web-tab-devtools-focus (tab)))
+  (type-string "document.title='set from devtools'")
+  (browser-key :return 0)
+  (check "keys typed reach DevTools' console, which runs them in the page"
+         (pump-until (lambda () (equal (title) "set from devtools"))))
+  (check "... and the page's frames still fill its rect afterwards (WEB-HEAL-STREAM)"
+         (pump-until (lambda () (and (= (web-tab-frame-w (tab)) (third (web-tab-page-rect (tab))))
+                                     (= (web-tab-frame-h (tab)) (fourth (web-tab-page-rect (tab))))
+                                     (equal (jget (web-tab-meta (tab)) "deviceWidth")
+                                            (third (web-tab-page-rect (tab))))))
+                     5))
+  ;; a right-click over DevTools is its own menu, not the environment's
+  (multiple-value-bind (x y) (rect-center (web-tab-page-rect (dt)))
+    (setf *browser-status* nil)
+    (lol.morph:world-dispatch *world* (lol.morph:make-event :kind :right :x x :y y))
+    ;; ours would have said "no menus on this backend": the host test has no chooser
+    (check "a right-click over DevTools opens its own menu, not ours"
+           (and (not (equal *browser-status* "no menus on this backend"))
+                (pump-until (lambda () (dt-js "!!document.querySelector('.soft-context-menu-glass-pane, .glass-pane')"))))))
+  (browser-key :escape 0)
+  ;; C-S-c: pick an element in the page; a click on it selects it in DevTools
+  (browser-key #\c 5)
+  ;; the mode is on once DevTools says so (its action's toggled state): a click
+  ;; sooner is an ordinary click
+  (pump-until (lambda () (eq t (dt-js "window.__lolDevtools.then(m => m.ActionRegistry.ActionRegistry.instance().getAction('elements.toggle-element-search').toggled())"))))
+  ;; the pointer moves over it first, as a hand does: the overlay picks what is hovered
+  (multiple-value-bind (x y) (element-center "x")
+    (web-hover x y)
+    (pump-until (lambda () nil) 0.3)
+    (browser-click x y))
+  (let ((picked (pump-until (lambda () (let ((v (dt-js "Promise.all([import('./ui/legacy/legacy.js'), import('./core/sdk/sdk.js')]).then(([u, s]) => { const n = u.Context.Context.instance().flavor(s.DOMModel.DOMNode); return n ? n.nodeName() + '#' + n.getAttribute('id') : null })")))
+                                          (and (equal v "H1#x") v)))
+                          5)))
+    (check "C-S-c then a click on the page selects that element in DevTools" picked))
+  (check "... and a click on the page gives the keys back to it"
+         (not (web-tab-devtools-focus (tab))))
+  ;; DevTools' copies land in our clipboard, its links in a new tab of ours
+  (dt-js "import('./core/host/host.js').then(h => { h.InspectorFrontendHost.InspectorFrontendHostInstance.copyText('h1#x'); return 1 })")
+  (check "DevTools' Copy lands in our clipboard"
+         (pump-until (lambda () (equal (lol.clipboard:clip-yank) "h1#x"))))
+  (let ((n (length *web-tabs*)) (was (tab)))
+    (dt-js (format nil "import('./core/host/host.js').then(h => { h.InspectorFrontendHost.InspectorFrontendHostInstance.openInNewTab(~a); return 1 })"
+                   (js-string (url "two.html"))))
+    (check "a link DevTools opens becomes a web tab of ours, in the background"
+           (and (pump-until (lambda () (= (length *web-tabs*) (1+ n))))
+                (eq (tab) was))))
+  (check "no page DevTools opens for itself became a tab (its device-mode frame)"
+         (notany (lambda (tb) (eql 0 (search "devtools:" (web-tab-url tb)))) *web-tabs*))
+  ;; C-S-d: below the page; the bar dragged
+  (browser-key #\d 5)
+  (frame)
+  (check "C-S-d puts DevTools below the page"
+         (destructuring-bind (px py pw ph) (web-tab-page-rect (tab))
+           (destructuring-bind (dx dy dw dh) (web-tab-page-rect (dt))
+             (declare (ignore dh))
+             (and (= px dx) (= pw dw) (> dy (+ py ph))))))
+  (browser-key #\d 5)
+  (destructuring-bind (ax ay aw ah) (web-tab-area-rect (tab))
+    (web-drag-split (tab) (+ ax (floor aw 4)) (+ ay (floor ah 2))))
+  (frame)
+  (check "dragging the bar a quarter in gives DevTools three quarters"
+         (< (abs (- (third (web-tab-page-rect (dt))) (* 3/4 (third (web-tab-area-rect (tab)))))) 10))
+  (setf *web-devtools-share* 1/2)
+  (let ((target (web-tab-target (dt))))
+    (browser-key :f12 0)
+    (check "F12 again closes DevTools: its target gone, the page whole again"
+           (and (null (dt))
+                (pump-until (lambda ()
+                              (notany (lambda (ti) (equal (jget ti "targetId") target))
+                                      (jget (cdp-call *web-chrome* "Target.getTargets") "targetInfos"))))
+                (progn (frame) (equal (web-tab-page-rect (tab)) (web-tab-area-rect (tab))))))))
 
 (defun loading-checks ()
   (let* ((port (serve-slow-page 2)))
@@ -821,6 +937,7 @@ function pixel(x, y){
                        (out (web-upscale 2 2 src 5 3)))
                   (and (= (aref out 0) 0) (= (aref out 4) #xFF0000)
                        (= (ldb (byte 8 16) (aref out 2)) 128))))
+         (inspector-checks)
          (loading-checks)
          (call-checks)
          ;; numbers worth writing down

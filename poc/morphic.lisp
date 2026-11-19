@@ -1014,7 +1014,11 @@
              t)
       ;; a menu or the halo: an overlay, whose going repairs what it covered; what its
       ;; command changed, the morphs' signatures find
-      (:right (context-menu-at (pane-target p x y) wx wy) t)
+      ;; — except over a web page's DevTools, whose own menus are drawn in its frames
+      ;; (initramfs/web.lisp, WEB-RIGHT-PRESS; that file loads later)
+      (:right (unless (and (fboundp 'web-right-press) (funcall 'web-right-press p x y))
+                (context-menu-at (pane-target p x y) wx wy))
+              t)
       (:middle (pane-middle-click p x y wx wy (lol.canvas:super-p state)) t)
       ;; a drag extends the selection the press started; it redraws only if it did
       (:drag (when (browser-drag x y) (damage-body (pane-body p))) t)

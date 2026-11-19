@@ -115,6 +115,14 @@
 
 (defvar *web-quality* 80 "JPEG quality Chrome encodes screencast frames at (0-100).")
 
+(defvar *web-devtools-dock* :right
+  "Where DevTools sits in a web pane (F12, file:../doc/web-browser.org::#inspector-devtools): :RIGHT of
+   the page or at its :BOTTOM. C-S-d switches.")
+
+(defvar *web-devtools-share* 1/2
+  "The part of a web pane's page area DevTools takes, across (:RIGHT) or down (:BOTTOM).
+   Dragging the bar between the two sets it.")
+
 (defvar *web-launcher* nil
   "A function of ARGV returning the argv that actually starts it — how Chrome gets
    into a container in the guest. NIL picks one (WEB-LAUNCH-PREFIX).")
@@ -152,7 +160,20 @@
   (progress-at 0)         ; internal-real-time the strip was last painted on its own
   (progress-ms 0)         ; ... and the clock in ms it was drawn for: the bar's place
   (bar-rects '())         ; ((:back x0 x1) (:forward …) (:reload …) (:address …))
-  bar-y)                  ; (y0 . y1) of the toolbar
+  bar-y                   ; (y0 . y1) of the toolbar
+  ;; the inspector (file:../doc/web-browser.org::#inspector-devtools): DevTools is a WEB-TAB too — its
+  ;; own Chrome target, streamed and driven like a page — that hangs off the tab it
+  ;; inspects and is drawn beside it in the same pane. It is never in *WEB-TABS*.
+  devtools                ; the DevTools tab inspecting this page, or NIL
+  inspects                ; on a DevTools tab: the page tab it inspects
+  devtools-focus          ; T when keys go to DevTools rather than to the page
+  area-rect               ; (x y w h) of the whole page area, before DevTools split it
+  split-rect              ; (x y w h) of the bar between the page and DevTools
+  (healed-at 0)           ; internal-real-time its stream was last re-sized (WEB-HEAL-STREAM)
+  heal-due                ; ... and T when its last frame said it should be again
+  (got-at 0)              ; internal-real-time the last screencast frame ARRIVED
+  window                  ; on a DevTools tab: its own window's id, once it has one
+  (window-asked-at 0))    ; ... and when we last asked Chrome for it
 
 (defstruct (subj-web (:constructor subj-web (tab))) tab)
 
@@ -745,6 +766,7 @@
    without the shell knowing web tabs exist."
   (dolist (tab *web-tabs*)
     (unless (web-tab-referenced-p tab)
+      (web-devtools-close tab)                 ; its DevTools goes with it
       (when (and *web-chrome* (web-tab-target tab) (eq (web-tab-state tab) :live))
         (ignore-errors (cdp-send *web-chrome* "Target.closeTarget"
                                  (jobj "targetId" (web-tab-target tab)))))
@@ -829,11 +851,15 @@
 
 ;;; ---- events: what Chrome tells us ---------------------------------------------
 
+(defun web-all-tabs ()
+  "Every tab we are attached to or opening: *WEB-TABS* and their DevTools."
+  (append *web-tabs* (remove nil (mapcar #'web-tab-devtools *web-tabs*))))
+
 (defun web-tab-by-session (session)
-  (and session (find session *web-tabs* :key #'web-tab-session :test #'equal)))
+  (and session (find session (web-all-tabs) :key #'web-tab-session :test #'equal)))
 
 (defun web-tab-by-target (tid)
-  (and tid (find tid *web-tabs* :key #'web-tab-target :test #'equal)))
+  (and tid (find tid (web-all-tabs) :key #'web-tab-target :test #'equal)))
 
 ;; (before WEB-EVENT and WEB-SERVICE, their first users; the pickers section is below)
 (defvar *web-picks* '()
@@ -845,6 +871,13 @@
 (defparameter +web-cursor-binding+ "__lolCursor"
   "The binding a page reports the cursor its element under the pointer asks for
    through (WEB-CURSOR-SETUP, file:../doc/web-browser.org::#pointer-s-shape-follows).")
+(defparameter +web-devtools-copy-binding+ "__lolCopy"
+  "DevTools' \"Copy …\" commands hand their text to us through this binding.")
+(defparameter +web-devtools-open-binding+ "__lolOpen"
+  "DevTools' links (a request's URL, a source file's) open a web tab through this one.")
+(defvar *web-open-links* '()
+  "URLs DevTools asked to open (WEB-DEVTOOLS-OPEN-LINK), opened by WEB-SERVICE once the
+   dispatch that brought them is over.")
 (defparameter +web-media-binding+ "__lolMedia"
   "The binding the calls' page script reports through (\"calls\" below, file:../doc/web-browser.org::#video-calls-google-meet).")
 (defvar *web-media-asks* '()
@@ -880,7 +913,9 @@
          (web-send tab "Page.screencastFrameAck" (jobj "sessionId" (jget params "sessionId")))
          (setf (web-tab-pending tab) (jget params "data")
                (web-tab-meta tab) (jget params "metadata"))
+         (web-heal-stream tab)
          (incf (web-tab-frames tab))
+         (setf (web-tab-got-at tab) (get-internal-real-time))
          ;; FRAME LATENCY: input sent -> the first frame after it arrives. What the
          ;; doc's measurements report (plus the decode, WEB-TAB-LAST-FRAME-MS).
          (let ((t0 (shiftf (web-tab-input-at tab) nil)))
@@ -904,6 +939,13 @@
        (let ((ti (jget params "targetInfo")))
          (when (and (equal (jget ti "type") "page")
                     (jget ti "openerId")
+                    ;; ... but not a page DevTools opens for itself (its device-mode
+                    ;; frame, devtools://…/device_mode_emulation_frame.html, has the
+                    ;; DevTools page as its opener): that one became a phantom web tab
+                    (not (find (jget ti "openerId") *web-tabs*
+                               :key (lambda (tb) (let ((dt (web-tab-devtools tb))) (and dt (web-tab-target dt))))
+                               :test #'equal))
+                    (not (eql 0 (search "devtools:" (or (jget ti "url") ""))))
                     (zerop *web-creating*)
                     (eq *web-chrome-state* :ready)
                     (not (web-tab-by-target (jget ti "targetId"))))
@@ -911,9 +953,13 @@
       ;; window.close(), or Chrome closing the page itself
       ((string= method "Target.targetDestroyed")
        (let ((tb (web-tab-by-target (jget params "targetId"))))
-         (when (and tb (eq (web-tab-state tb) :live))
-           (setf (web-tab-state tb) :dead (web-tab-status tb) "the page closed itself"
-                 *web-changed* t))))
+         (cond ((null tb))
+               ;; DevTools went (its page closed, or Chrome closed it): the pane is
+               ;; the page's alone again
+               ((web-tab-inspects tb) (web-devtools-forget (web-tab-inspects tb)))
+               ((eq (web-tab-state tb) :live)
+                (setf (web-tab-state tb) :dead (web-tab-status tb) "the page closed itself"
+                      *web-changed* t)))))
       ((string= method "Inspector.targetCrashed")
        (when tab
          (setf (web-tab-state tab) :crashed (web-tab-status tab) "the page crashed — r reloads it"
@@ -957,7 +1003,12 @@
                 (setf *web-media-asks* (append *web-media-asks* (list entry))))
                ;; the cursor under the pointer changed (WEB-CURSOR): drawn at once
                ((equal (jget params "name") +web-cursor-binding+)
-                (web-cursor tab (jget params "payload")))))))))
+                (web-cursor tab (jget params "payload")))
+               ;; DevTools copied something, or opened a link (WEB-DEVTOOLS-SETUP)
+               ((equal (jget params "name") +web-devtools-copy-binding+)
+                (web-devtools-copied (jget params "payload")))
+               ((equal (jget params "name") +web-devtools-open-binding+)
+                (setf *web-open-links* (append *web-open-links* (list (jget params "payload")))))))))))
 
 (defun web-browser-event (method params)
   "Events that belong to the browser rather than to a tab: downloads."
@@ -1025,7 +1076,8 @@
   (setf *web-grants* '() *web-share* nil *web-media-asks* '() *web-file-choosers* '())
     (dolist (tab *web-tabs*)
       (setf (web-tab-state tab) :dead (web-tab-session tab) nil (web-tab-screencasting tab) nil
-            (web-tab-open-url tab) (web-tab-url tab)))))
+            (web-tab-open-url tab) (web-tab-url tab)
+            (web-tab-devtools tab) nil (web-tab-devtools-focus tab) nil))))
 
 (defun web-activate (tab)
   "Make TAB Chrome's foreground page. Without a window Chrome still keeps ONE page in
@@ -1035,7 +1087,8 @@
    against the host's Chrome 148 on 2026-10-16: a second tab opened, the wheel on
    the first hung; after Target.activateTarget it scrolled 100 px. Called whenever
    a tab starts streaming, which is whenever it comes on screen."
-  (when (and *web-chrome* (web-tab-target tab))
+  ;; never DevTools: its window would come in front of the page's (WEB-DEVTOOLS-FIT-WINDOW)
+  (when (and *web-chrome* (web-tab-target tab) (not (web-tab-inspects tab)))
     (ignore-errors (cdp-send *web-chrome* "Target.activateTarget"
                              (jobj "targetId" (web-tab-target tab))))))
 
@@ -1071,6 +1124,9 @@
                      (jobj "width" (floor w z) "height" (floor h z)
                            "deviceScaleFactor" z "mobile" :false
                            "screenWidth" (floor sw z) "screenHeight" (floor sh z))))
+         ;; DevTools, undocked, is a WINDOW of its own, and its frames are the whole
+         ;; window, whatever the viewport says: so the window is sized too
+         (when (web-tab-inspects tab) (web-devtools-fit-window tab (floor w z) (floor h z)))
          ;; THE STREAM, restarted at the new size: maxWidth/maxHeight cap the frame
          (when (web-tab-screencasting tab) (web-send tab "Page.stopScreencast"))
          (unless (web-tab-screencasting tab) (web-activate tab))
@@ -1245,18 +1301,29 @@
       (loop for tid = (pop *web-adopt*) while tid
             do (unless (web-tab-by-target tid) (web-adopt-target tid) (setf *web-changed* t)))
       (web-collect-tabs)
-      (let ((vis (web-visible-tab)))
+      (let* ((vis (web-visible-tab)) (shown (web-shown-tabs vis)))
+        ;; a page streams while its pane is on screen, and so does its DevTools,
+        ;; which is drawn in the same pane
         (dolist (tab *web-tabs*)
           (when (eq (web-tab-state tab) :live)
-            (web-sync-screencast tab (eq tab vis))))
-        (when vis (web-nudge vis) (web-sharpen vis))
-        (when (and vis (web-decode-pending vis)) (setf frame t))
+            (web-sync-screencast tab (eq tab vis)))
+          (let ((dt (web-tab-devtools tab)))
+            (when (and dt (eq (web-tab-state dt) :live))
+              (web-sync-screencast dt (eq tab vis)))))
+        (dolist (tb shown)
+          (web-heal-due tb)
+          (web-keep-streaming tb)
+          (when (web-tab-inspects tb) (web-devtools-find-window tb))
+          (web-nudge tb) (web-sharpen tb)
+          (when (web-decode-pending tb) (setf frame t)))
         ;; a picker the page asked for, shown now that no dispatch is running
         (loop for (tab payload ctx) = (pop *web-picks*)
               while tab
-              do (when (and (eq tab vis) (eq (web-tab-state tab) :live))
+              do (when (and (member tab shown) (eq (web-tab-state tab) :live))
                    (web-pick tab payload ctx)
                    (setf *web-changed* t))))
+      ;; links DevTools opened, each a tab of ours (WEB-DEVTOOLS-OPEN-LINK)
+      (loop for url = (pop *web-open-links*) while url do (web-devtools-open-link url))
       ;; a call's questions, from ANY tab (a call goes on in the background); one
       ;; that must wait for the minibuffer stays first in line
       (loop while *web-media-asks*
@@ -1316,12 +1383,19 @@
 
 (defun web-timeout-1 (vis)
   "WEB-TIMEOUT for everything but the loading strip."
-  (if (and vis (eq (web-tab-state vis) :live)
-           (or (/= (web-tab-want-w vis) (web-tab-sent-w vis))
-               (/= (web-tab-want-h vis) (web-tab-sent-h vis))
-               (not (web-tab-screencasting vis))))
+  (if (some (lambda (tb)
+              (and (eq (web-tab-state tb) :live)
+                   (or (/= (web-tab-want-w tb) (web-tab-sent-w tb))
+                       (/= (web-tab-want-h tb) (web-tab-sent-h tb))
+                       (not (web-tab-screencasting tb)))))
+            (web-shown-tabs vis))
       10
-      (cond ((and vis (eq (web-tab-state vis) :live) (null (web-tab-frame-px vis)))
+      (cond ((some (lambda (tb) (and (eq (web-tab-state tb) :live)
+                                     (or (null (web-tab-frame-px tb))
+                                         (web-tab-heal-due tb)         ; WEB-HEAL-DUE
+                                         (and (web-tab-inspects tb)    ; WEB-DEVTOOLS-FIND-WINDOW
+                                              (null (web-tab-window tb))))))
+                   (web-shown-tabs vis))
              100)                      ; waiting for a first frame: see WEB-NUDGE
             ;; a shared screen's next update (WEB-SHARE-STEP)
             ((web-share-timeout))
@@ -1333,6 +1407,7 @@
              (max 1 (- +web-sharpen-ms+
                        (round (* 1000 (- (get-internal-real-time) (web-tab-frame-at vis)))
                               internal-time-units-per-second))))
+            ((and vis (web-tab-devtools vis)) 500)   ; DevTools open: WEB-KEEP-STREAMING
             (t -1))))
 
 ;;; ---- reaping: PID 1's duty to Chrome's orphans --------------------------------
@@ -1427,7 +1502,8 @@
     (+ x w)))
 
 (defun draw-web-body (canvas pane x y w h)
-  "Render a :WEB view: the toolbar, then the page's newest frame, scaled 1:1."
+  "Render a :WEB view: the toolbar, then the page's newest frame, scaled 1:1 — and,
+   when DevTools is open, its frame beside the page's, the bar between them."
   (let* ((tab (web-tab-of pane))
          (bh (web-bar-h))
          (cw (lol.canvas:font-cw *bfont*))
@@ -1458,23 +1534,59 @@
     (let ((sh (web-progress-h)))
       (setf (web-tab-progress-rect tab) (list x (+ y bh) w sh))
       (draw-web-progress canvas tab))
-    ;; --- the page ---
-    (let* ((py (+ y bh (web-progress-h))) (ph (- h bh (web-progress-h))))
-      (setf (web-tab-page-rect tab) (list x py w ph)
-            (web-tab-want-w tab) w (web-tab-want-h tab) ph)
-      (if (web-tab-frame-px tab)
-          (web-blit canvas tab)
-          (progn
-            (lol.canvas:fill-rect canvas x py w ph !#FFFFFF)
-            (lol.canvas:draw-string canvas *bfont* (web-placeholder tab) (+ x 12) (+ py 12)
-                                    !#606060)))
+    ;; --- the page, and DevTools beside it when it is open ---
+    (let* ((ay (+ y bh (web-progress-h))) (ah (- h bh (web-progress-h))))
+      (setf (web-tab-area-rect tab) (list x ay w ah))
+      (destructuring-bind ((px py pw ph) &optional dev bar) (web-split-area tab x ay w ah)
+        (setf (web-tab-page-rect tab) (list px py pw ph)
+              (web-tab-want-w tab) pw (web-tab-want-h tab) ph
+              (web-tab-split-rect tab) bar)
+        (flet ((show (tb placeholder)
+                 (destructuring-bind (rx ry rw rh) (web-tab-page-rect tb)
+                   (if (web-tab-frame-px tb)
+                       (web-blit canvas tb)
+                       (progn
+                         (lol.canvas:fill-rect canvas rx ry rw rh !#FFFFFF)
+                         (lol.canvas:draw-string canvas *bfont* placeholder (+ rx 12) (+ ry 12)
+                                                 !#606060))))))
+          (show tab (web-placeholder tab))
+          (when dev
+            (let ((dt (web-tab-devtools tab)))
+              (setf (web-tab-page-rect dt) dev
+                    (web-tab-want-w dt) (third dev) (web-tab-want-h dt) (fourth dev))
+              (show dt (if (eq (web-tab-state dt) :live) "starting DevTools ..." "opening DevTools ...")))
+            ;; the bar between them: drag it to share the area otherwise (WEB-DRAG)
+            (destructuring-bind (bx by bw bhh) bar
+              (lol.canvas:fill-rect canvas bx by bw bhh *ui-panel*)
+              (if (eq *web-devtools-dock* :right)
+                  (lol.canvas:fill-rect canvas (+ bx (floor bw 2)) by 1 bhh *ui-rule*)
+                  (lol.canvas:fill-rect canvas bx (+ by (floor bhh 2)) bw 1 *ui-rule*))))))
+      (setf x (first (web-tab-page-rect tab)) w (third (web-tab-page-rect tab)))
       ;; a status for this tab (an error, a crash) sits over the page's foot
       (let ((msg (or (web-tab-status tab)
-                     (and (member *web-chrome-state* '(:failed)) *web-error*))))
+                     (and (member *web-chrome-state* '(:failed)) *web-error*)))
+            (py ay) (ph (fourth (web-tab-page-rect tab))))
         (when msg
           (lol.canvas:fill-rect canvas x (- (+ py ph) +bar-h+) w +bar-h+ *ui-hi*)  ; font-sized strip
           (lol.canvas:draw-string canvas *bfont* (clip-text msg (max 4 (floor (- w 12) cw)))
                                   (+ x 6) (+ (- (+ py ph) +bar-h+) (text-dy +bar-h+)) *ui-amber*))))))
+
+(defparameter +web-split-bar+ 6 "The bar between a page and its DevTools, in pixels.")
+
+(defun web-split-area (tab x y w h)
+  "The page area X Y W H shared between TAB's page and its DevTools, if open ->
+   ((page rect) devtools-rect bar-rect), or ((page rect)) alone. Each side keeps at
+   least a fifth of the area, so neither can be dragged out of sight."
+  (if (null (web-tab-devtools tab))
+      (list (list x y w h))
+      (let ((g +web-split-bar+))
+        (if (eq *web-devtools-dock* :right)
+            (let* ((dw (max (floor w 5) (min (- w (floor w 5)) (round (* w *web-devtools-share*)))))
+                   (pw (max 1 (- w dw g))))
+              (list (list x y pw h) (list (+ x pw g) y (- w pw g) h) (list (+ x pw) y g h)))
+            (let* ((dh (max (floor h 5) (min (- h (floor h 5)) (round (* h *web-devtools-share*)))))
+                   (ph (max 1 (- h dh g))))
+              (list (list x y w ph) (list x (+ y ph g) w (- h ph g)) (list x (+ y ph) w g)))))))
 
 (defmethod subject-signature ((s subj-web) pane)
   "What a web pane draws beyond the page's frame (which the service paints itself):
@@ -1482,10 +1594,13 @@
    the status over the page's foot. When one of these changes the desk draws the pane
    again (poc/morphic.lisp)."
   (declare (ignore pane))
-  (let ((tab (subj-web-tab s)))
+  (let* ((tab (subj-web-tab s)) (dt (web-tab-devtools tab)))
     (list (web-tab-url tab) (web-tab-loading tab) (web-tab-state tab) (web-tab-status tab)
           (web-can-go-p tab -1) (web-can-go-p tab 1) *web-chrome-state* *web-error*
-          (null (web-tab-frame-px tab)))))
+          (null (web-tab-frame-px tab))
+          ;; DevTools: open or not, where, how big, and its placeholder or frame
+          (and dt (list (web-tab-state dt) (null (web-tab-frame-px dt))
+                        *web-devtools-dock* *web-devtools-share*)))))
 
 (defun web-placeholder (tab)
   "What an empty page area says while there is no frame yet."
@@ -1518,12 +1633,15 @@
       (when (< rows h) (lol.canvas:fill-rect canvas x (+ y rows) cols (- h rows) !#FFFFFF)))))
 
 (defparameter +web-selection-js+
-  "(function(){var a=document.activeElement;
+  "(function(){var r=document,a=r.activeElement;
+     while(a&&a.shadowRoot&&a.shadowRoot.activeElement){r=a.shadowRoot;a=r.activeElement;}
      if(a&&(a.tagName=='TEXTAREA'||a.tagName=='INPUT')&&typeof a.selectionStart=='number')
        return a.value.substring(a.selectionStart,a.selectionEnd);
-     return String(window.getSelection());})()"
+     return String(r.getSelection?r.getSelection():window.getSelection());})()"
   "The page's selected text: the selection inside a focused text field (which
-   getSelection() does not see), else the document's.")
+   getSelection() does not see), else the document's — or the shadow root's, when the
+   focus is inside one: DevTools is built of web components, and its editors' text
+   is selected in a shadow root that document.getSelection() does not reach.")
 
 ;;; ---- pickers: the popups headless Chrome draws where we cannot see them ---------
 ;;; A <select>'s list of options is not part of the PAGE. Chrome draws it as a
@@ -2108,6 +2226,273 @@ document.addEventListener('mousemove', function(ev){
                                     (format nil "upload refused: ~a" (jget r "error" "message"))
                                     (format nil "the page has ~{~a~^, ~}" (mapcar #'path-name paths)))
                                 *web-changed* t)))))
+
+;;; ---- the inspector: Chrome's own DevTools, beside the page (file:../doc/web-browser.org::#inspector-devtools) ----
+;;; Chrome can open its DevTools for a page with no window and no debugging port:
+;;; Target.openDevTools (measured on Chrome 148, --headless=new) answers with a new
+;;; target whose page IS the DevTools frontend (devtools://devtools/bundled/
+;;; devtools_app.html), already connected to the page through Chrome's own embedder
+;;; channel. To us it is one more page: we attach to it, stream it and send it input
+;;; exactly as we do a web page, and draw it in the same pane, beside the page it
+;;; inspects (WEB-SPLIT-AREA). Both stream at once: the frontend lives in a window of
+;;; its own, so it never takes the page's place as its window's foreground page
+;;; (WEB-ACTIVATE explains why that would matter).
+;;;
+;;; The frontend expects to be inside a desktop Chrome, so three things are set from
+;;; a script it runs (+WEB-DEVTOOLS-JS+), once its main view exists:
+;;;   - UNDOCKED. It opens docked, leaving blank the part of its window where a
+;;;     desktop Chrome draws the page over it; undocked it fills its window, and the
+;;;     page is drawn by us instead.
+;;;   - SOFT MENUS. A right-click asks the embedder for a native menu, which headless
+;;;     Chrome never draws; the frontend's own in-page menus are drawn in its frames.
+;;;   - COPY and OPEN. "Copy as cURL" and friends hand their text to the embedder's
+;;;     copyText, and a link to openInNewTab: both are pointed at our bindings, so
+;;;     the text lands in OUR clipboard and the link in a new web tab.
+;;; These reach into the frontend's modules (ui/legacy/legacy.js), which are not an
+;;; API: a later Chrome may move them, and then DevTools opens docked, with native
+;;; menus — usable, but half blank. The script tries for 20 s and gives up quietly.
+
+(defparameter +web-devtools-js+
+  "(function(){
+ if (window.__lolDevtools) return;
+ var hook = function () {
+   var H = window.InspectorFrontendHost; if (!H) return;
+   H.copyText = function (t) { if (window.__lolCopy) window.__lolCopy(String(t == null ? '' : t)); };
+   H.openInNewTab = function (u) { if (window.__lolOpen) window.__lolOpen(String(u)); };
+ };
+ var ready, tries = 0;
+ window.__lolDevtools = new Promise(function (r) { ready = r; });
+ var go = function () {
+   import('./ui/legacy/legacy.js').then(function (m) {
+     var I = m.InspectorView.InspectorView;
+     if (!(I.maybeGetInspectorViewInstance && I.maybeGetInspectorViewInstance())) {
+       if (++tries < 400) setTimeout(go, 50); return; }
+     m.ContextMenu.ContextMenu.useSoftMenu = true;
+     m.DockController.DockController.instance().setDockSide('undocked');
+     hook(); ready(m);
+   }, function () { if (++tries < 400) setTimeout(go, 50); });
+ };
+ go();
+})()"
+  "Run in the DevTools frontend: undock it, use its own menus, and hand copies and
+   links to us — once its main view exists (see the section's comment).")
+
+(defun web-in-rect-p (rect x y)
+  (and rect (destructuring-bind (rx ry rw rh) rect
+              (and (<= rx x (+ rx rw -1)) (<= ry y (+ ry rh -1))))))
+
+(defun web-tab-at (tab x y)
+  "What is at X,Y of TAB's pane: its DevTools when that is open there, else TAB."
+  (let ((dt (web-tab-devtools tab)))
+    (if (and dt (web-in-rect-p (web-tab-page-rect dt) x y)) dt tab)))
+
+(defun web-shown-tabs (vis)
+  "The tabs drawn in the pane on screen: VIS's page, and its DevTools when open."
+  (and vis (cons vis (let ((dt (web-tab-devtools vis))) (and dt (list dt))))))
+
+(defun web-inspect (tab &key search)
+  "F12: open DevTools beside TAB's page, or close it. SEARCH (C-S-c): open it if
+   needed and start picking an element in the page — the hover card is drawn in the
+   page's own frames, a click selects the element in DevTools."
+  (let ((dt (web-tab-devtools tab)))
+    (cond ((not (and *web-chrome* (eq (web-tab-state tab) :live) (web-tab-target tab)))
+           (setf *browser-status* "no page to inspect yet"))
+          ((and dt (not search)) (web-devtools-close tab))
+          (dt (setf (web-tab-devtools-focus tab) t)
+              (web-devtools-action dt "elements.toggle-element-search"))
+          (t (web-devtools-open tab search)))
+    (setf *web-changed* t)))
+
+(defun web-devtools-open (tab search)
+  "Ask Chrome for DevTools on TAB, attach to it, set it up (WEB-DEVTOOLS-SETUP)."
+  (let ((dt (%make-web-tab :url "devtools" :state :creating :inspects tab))
+        (c *web-chrome*))
+    (setf (web-tab-devtools tab) dt (web-tab-devtools-focus tab) t)
+    (cdp-send c "Target.openDevTools" (jobj "targetId" (web-tab-target tab))
+              :callback
+              (lambda (r)
+                (let ((tid (jget r "result" "targetId")))
+                  (cond
+                    ;; closed (F12 again, the tab gone) before Chrome answered
+                    ((not (eq (web-tab-devtools tab) dt))
+                     (when tid (cdp-send c "Target.closeTarget" (jobj "targetId" tid))))
+                    ((null tid)
+                     (web-devtools-forget tab)
+                     (setf *browser-status* (format nil "Chrome would not open DevTools: ~a"
+                                                    (jget r "error" "message"))))
+                    (t
+                     (setf (web-tab-target dt) tid)
+                     (cdp-send c "Target.attachToTarget" (jobj "targetId" tid "flatten" t)
+                               :callback
+                               (lambda (r)
+                                 (let ((sid (jget r "result" "sessionId")))
+                                   (cond ((null sid) (web-devtools-close tab))
+                                         (t (setf (web-tab-session dt) sid (web-tab-state dt) :live
+                                                  *web-changed* t)
+                                            (web-devtools-setup dt search)))))))))))))
+
+(defun web-devtools-setup (dt search)
+  "A freshly attached DevTools: the bindings and +WEB-DEVTOOLS-JS+ for this document
+   and any it reloads into (Alt-R reloads the frontend), the pointer's shapes as on a
+   page, and with SEARCH the element picker started."
+  (let ((c *web-chrome*) (s (web-tab-session dt)))
+    (cdp-send c "Page.enable" nil :session s)
+    (cdp-send c "Runtime.enable" nil :session s)       ; for Runtime.bindingCalled
+    (dolist (b (list +web-devtools-copy-binding+ +web-devtools-open-binding+ +web-cursor-binding+))
+      (cdp-send c "Runtime.addBinding" (jobj "name" b) :session s))
+    (dolist (js (list +web-devtools-js+ +web-cursor-js+))
+      (cdp-send c "Page.addScriptToEvaluateOnNewDocument" (jobj "source" js) :session s)
+      (cdp-send c "Runtime.evaluate" (jobj "expression" js) :session s))
+    (setf (web-tab-sent-w dt) 0 (web-tab-screencasting dt) nil)
+    (when search (web-devtools-action dt "elements.toggle-element-search"))))
+
+(defun web-heal-stream (tab)
+  "A frame of TAB came at the wrong size: say again what size we want. Only for a page
+   with DevTools open, and DevTools itself. The frontend sets and clears device
+   emulation through its own session as it works (opening the console was enough,
+   measured on Chrome 148), and that resets the size of the view the screencast
+   records to its window's (1280 x 713), while the page's layout keeps OUR viewport:
+   innerWidth stays right, but each frame is then the whole window shrunk into the
+   pane — the page at half size. A frame says how big the view was (its metadata's
+   deviceWidth/Height): when that is not what we asked for, the size is sent again
+   and the stream restarted (WEB-SYNC-SCREENCAST), at most once a second (WEB-HEAL-DUE),
+   so a frame from before a resize cannot set off a loop."
+  (when (and (or (web-tab-devtools tab) (web-tab-inspects tab))
+             (plusp (web-tab-sent-w tab)))
+    (let ((dw (jget (web-tab-meta tab) "deviceWidth")) (dh (jget (web-tab-meta tab) "deviceHeight"))
+          (z (web-tab-sent-zoom tab)))
+      (setf (web-tab-heal-due tab)
+            (and (realp dw) (realp dh)
+                 (or (> (abs (- dw (/ (web-tab-sent-w tab) z))) (+ 2 z))
+                     (> (abs (- dh (/ (web-tab-sent-h tab) z))) (+ 2 z))))))))
+
+(defun web-heal-due (tab)
+  "WEB-SERVICE's half of WEB-HEAL-STREAM: re-size TAB's stream when its last frame was
+   the wrong size and a second has passed since the last time. Run each turn, not
+   when a frame comes, because a still page sends no more frames."
+  (when (and (web-tab-heal-due tab)
+             (> (- (get-internal-real-time) (web-tab-healed-at tab)) internal-time-units-per-second))
+    (setf (web-tab-heal-due tab) nil
+          (web-tab-healed-at tab) (get-internal-real-time)
+          (web-tab-sent-w tab) 0)))
+
+(defparameter +web-keepalive-ms+ 2000
+  "With DevTools open, how long the page may send no frame before its stream is
+   restarted (WEB-KEEP-STREAMING).")
+
+(defun web-keep-streaming (tab)
+  "TAB's page has DevTools open and has sent no frame for +WEB-KEEPALIVE-MS+: restart
+   its stream (WEB-SYNC-SCREENCAST), which brings frames back. In about one test run
+   in six, with DevTools open, a page stopped sending frames although it was visible,
+   kept rendering (requestAnimationFrame fired) and changed; stopping and starting
+   the screencast always revived it. Why it stops is not known — see
+   file:../doc/web-browser.org::#inspector-devtools for what was ruled out — so this
+   is a safety net: on a still page it costs a frame every two seconds, and only
+   while DevTools is open."
+  (when (and (web-tab-devtools tab) (eq (web-tab-state tab) :live) (web-tab-screencasting tab)
+             (plusp (web-tab-sent-w tab))
+             (> (- (get-internal-real-time) (max (web-tab-got-at tab) (web-tab-cast-at tab)))
+                (* +web-keepalive-ms+ (/ internal-time-units-per-second 1000))))
+    (setf (web-tab-sent-w tab) 0)))
+
+(defun web-devtools-find-window (dt)
+  "Until DevTools has a window of its own (it is undocked by +WEB-DEVTOOLS-JS+, once
+   its view is ready: a moment after it opens), ask Chrome for it every 250 ms; once
+   found, size it and stream it afresh (WEB-SYNC-SCREENCAST sizes it from then on)."
+  (when (and (null (web-tab-window dt)) (eq (web-tab-state dt) :live) *web-chrome*
+             (> (- (get-internal-real-time) (web-tab-window-asked-at dt))
+                (floor internal-time-units-per-second 4)))
+    (setf (web-tab-window-asked-at dt) (get-internal-real-time))
+    (cdp-send *web-chrome* "Browser.getWindowForTarget" (jobj "targetId" (web-tab-target dt))
+              :callback (lambda (r)
+                          (let ((wid (jget r "result" "windowId")))
+                            (when (and wid (null (web-tab-window dt)))
+                              (setf (web-tab-window dt) wid
+                                    (web-tab-sent-w dt) 0 *web-changed* t)))))))
+
+(defun web-devtools-fit-window (dt w h)
+  "Size DevTools' window to W x H (WEB-SYNC-SCREENCAST, as it sizes a page's viewport).
+   Docked — until +WEB-DEVTOOLS-JS+ has run — it has no window of its own (Chrome
+   answers \"Browser window not found\") and lives inside the page's, so a screencast
+   of it was that whole window, the page's part blank. Undocked it is a 1280 x 800
+   window (measured, Chrome 148): our viewport covered a corner of it and every frame
+   came scaled down to fit, DevTools at half size. WEB-DEVTOOLS-FIND-WINDOW learns its
+   id once it exists; until then this does nothing."
+  (let ((wid (web-tab-window dt)))
+    (when (and wid *web-chrome*)
+      ;; placed clear of the page's window (at 10,10, the screen's size), never over it
+      (cdp-send *web-chrome* "Browser.setWindowBounds"
+                (jobj "windowId" wid
+                      "bounds" (jobj "left" 20000 "top" 0
+                                     "width" (max 100 w) "height" (max 100 h)))))))
+
+(defun web-devtools-action (dt id)
+  "Run DevTools' action ID (what its own key bindings run), once its view is ready."
+  (web-send dt "Runtime.evaluate"
+            (jobj "expression"
+                  (format nil "(function f(n){ if (window.__lolDevtools) window.__lolDevtools.then(function (m) { m.ActionRegistry.ActionRegistry.instance().getAction(~a).execute(); }); else if (n < 100) setTimeout(function () { f(n + 1); }, 50); })(0)"
+                          (js-string id)))))
+
+(defun web-devtools-forget (tab)
+  "TAB has no DevTools any more: the pane is the page's alone, and so are the keys."
+  (when (web-tab-devtools tab)
+    (setf (web-tab-devtools tab) nil (web-tab-devtools-focus tab) nil
+          (web-tab-split-rect tab) nil *web-changed* t)))
+
+(defun web-devtools-close (tab)
+  "Close TAB's DevTools: its target, then the split."
+  (let ((dt (web-tab-devtools tab)))
+    (when dt
+      (web-devtools-forget tab)
+      (when (and *web-chrome* (web-tab-target dt))
+        (ignore-errors (cdp-send *web-chrome* "Target.closeTarget"
+                                 (jobj "targetId" (web-tab-target dt))))))))
+
+(defun web-devtools-dock ()
+  "C-S-d: DevTools to the right of the page, or below it."
+  (setf *web-devtools-dock* (if (eq *web-devtools-dock* :right) :bottom :right)
+        *web-changed* t
+        *browser-status* (format nil "DevTools ~:[below~;on the right~]" (eq *web-devtools-dock* :right))))
+
+(defun web-drag-split (tab x y)
+  "The bar between TAB's page and its DevTools dragged to X,Y (pane coordinates)."
+  (let ((area (web-tab-area-rect tab)))
+    (when area
+      (destructuring-bind (ax ay aw ah) area
+        (let ((share (if (eq *web-devtools-dock* :right)
+                         (/ (- (+ ax aw) x) (max 1 aw))
+                         (/ (- (+ ay ah) y) (max 1 ah)))))
+          (setf *web-devtools-share* (max 1/5 (min 4/5 share))
+                *web-changed* t))))))
+
+(defun web-right-press (pane x y)
+  "A right-click at X,Y of web PANE. Over DevTools it is DevTools' own (its menus are
+   drawn in its frames, +WEB-DEVTOOLS-JS+) -> T; over the page it is not ours to
+   take -> NIL, and the environment's menu opens as on any pane."
+  (let* ((tab (web-tab-of pane)) (dt (and tab (web-tab-at tab x y))))
+    (when (and dt (not (eq dt tab)))
+      (setf (web-tab-devtools-focus tab) t)
+      (multiple-value-bind (cx cy) (web-page-point dt x y)
+        (when cx
+          (web-mouse dt "mousePressed" cx cy :button "right" :buttons 2 :count 1)
+          (web-mouse dt "mouseReleased" cx cy :button "right" :count 1)))
+      t)))
+
+(defun web-devtools-copied (text)
+  "DevTools copied TEXT (a selector, a request as cURL): into our clipboard."
+  (when (and (stringp text) (plusp (length text)))
+    (copy-to-clipboard text)
+    (setf *browser-status* (format nil "copied ~a" (clip-text (substitute #\Space #\Newline text) 60))
+          *web-changed* t)))
+
+(defun web-devtools-open-link (url)
+  "DevTools opened URL in a new tab: one of ours, in the background as Chrome does.
+   Called by WEB-SERVICE once the dispatch that brought the URL is over, as the
+   pickers' and the calls' questions are: opening a trail is not an event handler's
+   business."
+  (when (and (stringp url) (plusp (length url)))
+    (web-new-tab url :focus nil)
+    (setf *browser-status* (format nil "opened ~a in a new tab" url) *web-changed* t)))
 
 ;;; ---- calls: the microphone, the camera, sharing the screen (file:../doc/web-browser.org::#video-calls-google-meet) ---------------
 ;;; A video call (Google Meet) asks the browser for three things a desktop has and we
@@ -2742,7 +3127,16 @@ function share(a){
            (:address (web-prompt-address tab)))))
       ((member (web-tab-state tab) '(:dead :crashed))
        (web-revive tab))
+      ;; the bar between the page and DevTools: held, it is dragged (WEB-DRAG)
+      ((web-in-rect-p (web-tab-split-rect tab) x y)
+       (when (fb-var "*BUTTON-DOWN*")
+         (setf (hand-press) (list :web :tab tab :split t))))
       (t
+       ;; the page, or its DevTools: the half clicked takes the keys from now on
+       (let ((part (web-tab-at tab x y)))
+         (when (web-tab-devtools tab)
+           (setf (web-tab-devtools-focus tab) (not (eq part tab))))
+         (setf tab part))
        (multiple-value-bind (cx cy) (web-page-point tab x y)
          (when cx
            ;; the click count — 2 for a double click, 3 and up for more, as Chrome wants
@@ -2763,6 +3157,10 @@ function share(a){
   "The button is held and the pointer moved: a drag in the page (selecting text,
    moving a slider). -> NIL: the page answers with a frame, not us with a redraw."
   (let ((tab (getf (web-press) :tab)))
+    (when (and tab (getf (web-press) :split))
+      (multiple-value-bind (px py) (screen-to-pane (current-pane) x y)
+        (web-drag-split tab px py))
+      (setf tab nil))
     (when tab
       (when (web-tab-page-rect tab)
         (destructuring-bind (px py pw ph) (web-tab-page-rect tab)
@@ -2775,7 +3173,7 @@ function share(a){
   "The button came up: finish the click — and, as X does, a drag that selected text
    puts it in PRIMARY (lol.clipboard:clip-select), for a middle-click elsewhere."
   (let ((p (take-web-press)))
-    (when p
+    (when (and p (not (getf p :split)))      ; the bar between page and DevTools: done
      (destructuring-bind (&key tab cx cy count mods) p
       (multiple-value-bind (rx ry) (multiple-value-call #'web-page-point tab
                                      (screen-to-pane (current-pane) (or (fb-var "*CURSOR-X*") -1)
@@ -2798,8 +3196,10 @@ function share(a){
   (when (and (web-visible-tab) (web-press)) (return-from web-hover nil))
   (let ((tab (web-visible-tab)))
     (multiple-value-bind (cx cy) (if tab
-                                     (multiple-value-call #'web-page-point tab
-                                       (screen-to-pane (current-pane) x y))
+                                     (multiple-value-bind (px py) (screen-to-pane (current-pane) x y)
+                                       ;; the page or its DevTools, whichever is under it
+                                       (setf tab (web-tab-at tab px py))
+                                       (web-page-point tab px py))
                                      (values nil nil))
       (let ((on (and cx tab)))
         ;; the pointer's shape: the page's while over it (its answer to this move
@@ -2822,9 +3222,11 @@ function share(a){
    One notch (+WHEEL-LINES+ lines) is 100 CSS pixels, Chrome's own step on Linux."
   (let ((tab (web-visible-tab)))
     (when tab
-      (multiple-value-bind (cx cy) (multiple-value-call #'web-page-point tab
-                                     (screen-to-pane (current-pane) (or (fb-var "*CURSOR-X*") 0)
-                                                     (or (fb-var "*CURSOR-Y*") 0)))
+      (multiple-value-bind (cx cy)
+          (multiple-value-bind (px py) (screen-to-pane (current-pane) (or (fb-var "*CURSOR-X*") 0)
+                                                       (or (fb-var "*CURSOR-Y*") 0))
+            (setf tab (web-tab-at tab px py))        ; the page or its DevTools
+            (web-page-point tab px py))
         (unless cx (setf cx 10.0 cy 10.0))
         (web-mouse tab "mouseWheel" cx cy :dy (round (* lines 100) (max 1 +wheel-lines+)))))))
 
@@ -2850,7 +3252,8 @@ function share(a){
     ;; F4 opens a <select> or a date's picker on Windows and Linux; the page script
     ;; (+WEB-PICKER-JS+) listens for it
     (:f4 "F4" "F4" 115 nil)
-    (:f10 "F10" "F10" 121 nil))
+    (:f10 "F10" "F10" 121 nil)
+    (:f12 "F12" "F12" 123 nil))
   "(KEY dom-key dom-code virtual-keycode text) for the keys that are not characters.")
 
 (defun web-char-code-name (ch)
@@ -2970,14 +3373,30 @@ function share(a){
      C-r        reload               Esc (loading)     stop
      C-f        find in the page     C-c / C-x / C-v   copy / cut / paste, via OUR clipboard
      C-+ C-- C-0  zoom               Shift-Insert / Ctrl-Insert  paste / copy (X style)
-     Shift-F10 / Menu  the environment's menu"
+     Shift-F10 / Menu  the environment's menu
+     F12 / C-S-i  DevTools, beside the page   C-S-c  pick an element to inspect
+     C-S-d        DevTools to the right or below"
   (let* ((tab (web-tab-of pane))
-         (ctrl (logbitp 2 state)) (meta (logbitp 3 state)) (shift (logbitp 0 state)))
+         (ctrl (logbitp 2 state)) (meta (logbitp 3 state)) (shift (logbitp 0 state))
+         (dt (web-tab-devtools tab))
+         ;; DevTools has the keys when it was the half last clicked (or just opened)
+         (dev (and dt (web-tab-devtools-focus tab) (eq (web-tab-state dt) :live) dt)))
     (cond
-      ((and (eq key :f10) shift) (keyboard-context-menu))
+      ;; the inspector (file:../doc/web-browser.org::#inspector-devtools). C-S-i reaches the console as Tab
+      ;; (Ctrl-I is byte 9) with Ctrl and Shift from the evdev; C-S-c as C-c + Shift.
+      ((or (eq key :f12) (and ctrl shift (member key '(#\i #\I :tab))))
+       (web-inspect tab))
+      ((and ctrl shift (member key '(#\c #\C))) (web-inspect tab :search t))
+      ((and ctrl shift dt (member key '(#\d #\D))) (web-devtools-dock))
+      ((and (eq key :f10) shift) (if dev (web-dispatch-key dev key state) (keyboard-context-menu)))
       ((member (web-tab-state tab) '(:dead :crashed))
        (when (member key '(#\r :return)) (web-revive tab)))
       ((and ctrl (member key '(#\l #\L))) (web-prompt-address tab))
+      ;; DevTools focused: the zoom and our clipboard as for a page, and every other
+      ;; key its own (Esc its drawer, C-f its search, C-r reloading the page)
+      ((and dev (not (and ctrl (member key '(#\+ #\= #\_ #\- #\0 #\c #\C #\x #\X #\v #\V :insert))))
+            (not (and shift (eq key :insert))))
+       (web-dispatch-key dev key state))
       ((and meta (eq key :left)) (web-go tab -1))
       ((and meta (eq key :right)) (web-go tab 1))
       ((and ctrl (member key '(#\r #\R))) (web-reload tab))
@@ -2986,11 +3405,11 @@ function share(a){
       ((and ctrl (member key '(#\+ #\=))) (web-zoom 1))
       ((and ctrl (member key '(#\_ #\-))) (web-zoom -1))
       ((and ctrl (eql key #\0)) (web-zoom 0))
-      ((and ctrl (member key '(#\c #\C))) (web-copy tab) (web-dispatch-key tab key state))
-      ((and ctrl (member key '(#\x #\X))) (web-copy tab t))
-      ((and ctrl (member key '(#\v #\V))) (web-paste tab))
-      ((and shift (eq key :insert)) (web-paste tab))
-      ((and ctrl (eq key :insert)) (web-copy tab))
+      ((and ctrl (member key '(#\c #\C))) (web-copy (or dev tab)) (web-dispatch-key (or dev tab) key state))
+      ((and ctrl (member key '(#\x #\X))) (web-copy (or dev tab) t))
+      ((and ctrl (member key '(#\v #\V))) (web-paste (or dev tab)))
+      ((and shift (eq key :insert)) (web-paste (or dev tab)))
+      ((and ctrl (eq key :insert)) (web-copy (or dev tab)))
       (t (web-dispatch-key tab key state))))
   nil)
 
@@ -3009,6 +3428,11 @@ function share(a){
                          :action (lambda () (web-reload tab)))
            (make-command :label "Find in page..." :key "C-f" :surfaces '(:menu)
                          :action (lambda () (web-find tab)))
+           (make-command :label (if (web-tab-devtools tab) "Close DevTools" "Inspect (DevTools)")
+                         :key "F12" :surfaces '(:menu :halo)
+                         :action (lambda () (web-inspect tab)))
+           (make-command :label "Inspect an element" :key "C-S-c" :surfaces '(:menu)
+                         :action (lambda () (web-inspect tab :search t)))
            (make-command :label "Copy page URL" :surfaces '(:menu :halo)
                          :action (lambda () (copy-to-clipboard (web-tab-url tab))))
            (make-command :label "Duplicate tab" :surfaces '(:menu)
@@ -3024,7 +3448,7 @@ function share(a){
 (defmethod subject-hints ((s subj-web) pane)
   (declare (ignore pane))
   '(("C-l" . "address") ("SuperL-left/right" . "back/fwd") ("C-r" . "reload")
-    ("C-f" . "find") ("C-c/C-v" . "copy/paste") ("SuperL-b" . "new tab")))
+    ("C-f" . "find") ("C-c/C-v" . "copy/paste") ("F12" . "devtools") ("SuperL-b" . "new tab")))
 
 (defun web-open (&optional url)
   "SuperL-b, the Spotter, a command: a new web tab, with the address prompt open when
@@ -3101,8 +3525,10 @@ function share(a){
    just that rect; in a window it copies just that rect. The economy the systray and
    the pointer already use, so a scrolling page costs a JPEG decode and one rectangle,
    not a repaint. With no world (a host test), it is sent straight away."
-  (let ((tab (web-visible-tab)))
-    (when (and tab (web-tab-page-rect tab) (web-tab-frame-px tab))
+  (let ((tabs (remove-if-not (lambda (tb) (and (web-tab-page-rect tb) (web-tab-frame-px tb)))
+                             ;; the page and, beside it, its DevTools
+                             (web-shown-tabs (web-visible-tab)))))
+    (dolist (tab tabs)
       (if (and (fboundp 'pane-painted) (boundp '*world*) (symbol-value '*world*))
           (funcall 'pane-painted (current-pane) canvas
                    (lambda (c) (web-blit c tab) (list (web-tab-page-rect tab))))
@@ -3142,7 +3568,9 @@ function share(a){
     (let ((c (shiftf *web-chrome* nil)))
       (setf *web-chrome-state* :off)
       (ignore-errors (chrome-close c)))
-    (dolist (tab *web-tabs*) (setf (web-tab-state tab) :dead (web-tab-session tab) nil))
+    (dolist (tab *web-tabs*)
+      (setf (web-tab-state tab) :dead (web-tab-session tab) nil
+            (web-tab-devtools tab) nil (web-tab-devtools-focus tab) nil))
     (web-reap-orphans)))
 
 ;;; The browser's event loop (fb-browser.lisp) learns about us here, and only here:
