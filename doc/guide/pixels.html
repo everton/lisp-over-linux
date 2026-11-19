@@ -75,7 +75,7 @@ pixel itself into a Lisp vector and copies that vector to the screen. Input arri
     column beside it — and what is IN a pane, its body, is a morph of its own (a list, a text view, a grid, a stage, a
     page, a terminal: <a class="ref" data-ref="poc/shell.lisp#pane-body" href="../../poc/shell.lisp"><code>pane-body</code><span class="loc">poc/shell.lisp:143</span></a>). A key in a text view redraws the lines it changed, nothing else;
     what else changed is found by each morph's signature
-    (<a class="ref" data-ref="poc/morphic.lisp#desk-sync" href="../../poc/morphic.lisp"><code>desk-sync</code><span class="loc">poc/morphic.lisp:1532</span></a>).</li>
+    (<a class="ref" data-ref="poc/morphic.lisp#desk-sync" href="../../poc/morphic.lisp"><code>desk-sync</code><span class="loc">poc/morphic.lisp:1536</span></a>).</li>
   <li><a class="ref" data-ref="poc/canvas.lisp#make-canvas" href="../../poc/canvas.lisp"><code>make-canvas</code><span class="loc">poc/canvas.lisp:79</span></a>,
     <a class="ref" data-ref="poc/canvas.lisp#draw-string" href="../../poc/canvas.lisp"><code>draw-string</code><span class="loc">poc/canvas.lisp:506</span></a>: for each character, paint the pixels the glyph
     covers, blended over what is there (a TrueType glyph rasterised by <code>poc/ttf.lisp</code> and cached per size; or, for the fallback font, the bits that are on). <a class="ref" data-ref="poc/canvas.lisp#load-font" href="../../poc/canvas.lisp"><code>load-font</code><span class="loc">poc/canvas.lisp:460</span></a> reads

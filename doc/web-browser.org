@@ -15,12 +15,13 @@ distribution, driven over the DevTools protocol, and drawn by our Lisp.
 
 *Status: built* (kernel tag #26 or later; the camera needs #32). Pickers for
 =<select>=, colour and date ([[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]]), video calls with camera, microphone and a shared
-screen ([[#video-calls-google-meet][Video calls: Google Meet, with screen sharing]]). Tested against Chrome 148.
+screen ([[#video-calls-google-meet][Video calls: Google Meet, with screen sharing]]), and Chrome's own DevTools beside the page
+([[#inspector-devtools][The inspector: Chrome's DevTools, beside the page]]). Tested against Chrome 148.
 
 - *Code.* [[file:../initramfs/web-cdp.lisp][initramfs/web-cdp.lisp]] (the wire),
   [[file:../initramfs/web.lisp][initramfs/web.lisp]] (the pane).
-- *Tests.* [[file:../poc/web-test.lisp][poc/web-test.lisp]] on the host (104 checks, about a
-  minute), [[file:../check-web.lisp][check-web.lisp]] in the guest ([[#asserted][What is asserted]]).
+- *Tests.* [[file:../poc/web-test.lisp][poc/web-test.lisp]] on the host (123 checks, about two
+  minutes), [[file:../check-web.lisp][check-web.lisp]] in the guest ([[#asserted][What is asserted]]).
 - *Illustrated walk.* [[file:design/browser-and-terminal.html][design/browser-and-terminal.html]] covers this
   pane and the terminal, and reads well in the web pane itself.
 
@@ -137,6 +138,7 @@ reload (stop while loading) and the address; clicking the address edits it.
 | =C-Insert= / =S-Insert=                          | copy / paste, X style                                                                                                 |
 | =C-+= / =C--= / =C-0=                            | zoom in, out, back to 100% ([[#page-zoom-fills-pane][Page zoom fills the pane: upscale, then sharpen]])                                                                                     |
 | =Shift-F10=, the Menu key, right click           | the environment's menu for the page                                                                                   |
+| =F12= / =C-S-i=, =C-S-c=                         | Chrome's DevTools beside the page; pick an element ([[#inspector-devtools][The inspector: Chrome's DevTools, beside the page]])                                                     |
 | =SuperL-click= on a link                         | open it in a new tab (Ctrl-click opens it behind)                                                                     |
 | a click (or Space, Alt-Down, F4) on a =<select>= | our list of its options ([[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]])                                                                                        |
 | a click on a colour input, Alt-Down on a date    | the minibuffer asks for the value ([[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]])                                                                              |
@@ -927,6 +929,125 @@ patch redefines it.
 heading's characters, the arrow over the blank end of that heading's line and on the
 toolbar, and a lost report recovered by leaving the page and coming back.
 
+** 4.11 The inspector: Chrome's DevTools, beside the page
+:PROPERTIES:
+:CUSTOM_ID: inspector-devtools
+:END:
+
+=F12= (or =C-S-i=) opens Chrome's own DevTools inside the web pane, next to the page
+it inspects: Elements, Styles, Console, Sources, Network, Performance, all of it, with
+the page still live beside it. =F12= again closes it.
+
+| Key / action               | Does                                                                                |
+|----------------------------+-------------------------------------------------------------------------------------|
+| =F12=, =C-S-i=             | open or close DevTools beside the page                                              |
+| =C-S-c=                    | open DevTools if needed, then pick an element: hover the page, click to select it   |
+| =C-S-d=                    | DevTools to the right of the page, or below it                                      |
+| drag the bar between them  | share the pane otherwise (each side keeps at least a fifth)                         |
+| a click in either half     | that half takes the keys from then on (DevTools has them when it opens)             |
+| right click over DevTools  | DevTools' own menu ("Copy selector", "Edit as HTML" …); over the page, ours         |
+| =C-c= / =C-v= in DevTools  | through our clipboard, as on a page; DevTools' "Copy …" commands land there too      |
+
+With DevTools focused every key is DevTools' own (=Esc= its drawer, =C-f= its search,
+=C-r= reloading the page), except =C-l=, the zoom keys and copy/paste, which act as
+they do on a page. A link DevTools opens ("Open in new tab" on a request) becomes a
+web tab of ours, in the background.
+
+*How: no port, one more page.* Chrome can open DevTools for a page without a window
+and without a debugging port: =Target.openDevTools= (Chrome 148, =--headless=new=)
+answers with a new target whose page /is/ the DevTools frontend
+(=devtools://devtools/bundled/devtools_app.html=), already connected to the page
+through Chrome's own embedder channel. To us it is one more page, a [[file:../initramfs/web.lisp::defstruct (web-tab][=web-tab=]] that
+hangs off the tab it inspects (=web-tab-devtools=, never in =*web-tabs*=): we attach
+to it, stream it and send it input exactly as we do a page ([[#tabs-sessions-frames][Tabs, sessions, and frames]]),
+and [[file:../initramfs/web.lisp::defun draw-web-body][=draw-web-body=]] draws both in the one pane, split by [[file:../initramfs/web.lisp::defun web-split-area][=web-split-area=]].
+Both stream while the pane is on screen; a click, the wheel and the pointer's shape go
+to the half under the pointer ([[file:../initramfs/web.lisp::defun web-tab-at][=web-tab-at=]]).
+
+*The frontend expects a desktop Chrome around it.* A script we run in it,
+[[file:../initramfs/web.lisp::defparameter +web-devtools-js+][=+web-devtools-js+=]], waits for its main view to exist and then sets three things:
+
+- /Undocked./ It opens docked: it reserves the part of its window where a desktop
+  Chrome draws the page /over/ it, and tells Chrome the page's place
+  (=setInspectedPageBounds=), and Chrome resizes the page's view to fit. In a test the
+  page's frames came at 150 × 700 until DevTools was undocked. Undocked, DevTools
+  fills its own window and the page has its own back.
+- /Its own menus./ A right-click asks the embedder for a native menu, which headless
+  Chrome never draws: nothing happened. With =ContextMenu.useSoftMenu= the frontend
+  draws its menus itself, in its frames.
+- /Copy and open./ The embedder's =copyText= and =openInNewTab= are pointed at two
+  bindings of ours (=__lolCopy=, =__lolOpen=; how a binding works: [[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]]), so
+  "Copy as cURL" fills our clipboard and a link opens a web tab of ours.
+
+These reach into the frontend's own modules (=ui/legacy/legacy.js=), which aren't an
+API. A later Chrome may move them; DevTools then opens docked with native menus, half
+blank but working. The script tries for 20 s and gives up quietly.
+
+*Pitfalls, each found by =web-test= and fixed:*
+
+- *DevTools at half size.* Undocked, DevTools is a 1280 × 800 window of its own, and
+  its screencast frame is the whole /window/, whatever viewport we emulate: our
+  628 × 700 viewport sat in a corner, and every frame came shrunk to fit. So its window
+  is sized too, every time its viewport is ([[file:../initramfs/web.lisp::defun web-devtools-fit-window][=web-devtools-fit-window=]], from
+  =web-sync-screencast=). Docked it has no window (=Browser.getWindowForTarget=:
+  "Browser window not found"), so [[file:../initramfs/web.lisp::defun web-devtools-find-window][=web-devtools-find-window=]] asks every 250 ms
+  until it does. A one-shot "the frontend is ready" callback was tried first and
+  fired too early in about one run in four (the frontend's first document is replaced
+  as it loads).
+- *The page at half size.* The frontend sets and clears device emulation through its
+  own session as it works. That resets the view the page's screencast records to its
+  window's size (1280 × 713) while the page's layout keeps our viewport: =innerWidth=
+  stays right, but each frame is the whole window shrunk into the pane. A frame's
+  metadata says the view's size (=deviceWidth=, =deviceHeight=); when that isn't what
+  we asked for, [[file:../initramfs/web.lisp::defun web-heal-stream][=web-heal-stream=]] marks the stream, and [[file:../initramfs/web.lisp::defun web-heal-due][=web-heal-due=]] (each turn,
+  since a still page sends no more frames) sends the size again and restarts the
+  stream, at most once a second. Only for a page with DevTools open and DevTools
+  itself.
+- *A page that stops streaming.* With DevTools open, in about one test run in six,
+  the page sent no frame for 15 s although it changed. When that happened the page was
+  visible (=document.visibilityState=), kept rendering (=requestAnimationFrame=
+  fired) and was streaming at the right size; stopping and starting its screencast
+  always brought the frames back. The cause is not known. Ruled out: screencast flow
+  control across restarts (a probe left frames un-acked and restarted: no stall);
+  DevTools' window covering the page's (the stall came back after DevTools stopped
+  being activated and its window was moved clear, two changes that stay because they
+  are right anyway: [[file:../initramfs/web.lisp::defun web-activate][=web-activate=]] skips DevTools, and its window sits at x 20000); 16
+  open–close cycles in an isolated probe did not reproduce it. So it is caught
+  instead: while DevTools is open, a page that has sent no frame for 2 s gets its
+  stream restarted ([[file:../initramfs/web.lisp::defun web-keep-streaming][=web-keep-streaming=]]). On a still page that costs about a frame
+  every two seconds, only while DevTools is open. (Not seen in the 10 runs since the
+  phantom tab below was fixed. That tab, adopted, took the focus, and a page that is
+  not on screen stops streaming by design, so it may well have been the cause; the
+  net stays until that is shown.)
+- *A phantom tab.* DevTools opens a page of its own,
+  =devtools://devtools/bundled/device_mode_emulation_frame.html=, whose opener is the
+  DevTools page. A page with an opener is how a popup is recognised and adopted as a
+  new web tab ([[#tabs-sessions-frames][Tabs, sessions, and frames]]), so in some runs that frame became a tab of its
+  own, and the next tab opened afterwards had none of our page scripts (no pickers,
+  calls refused): =web-test='s calls failed in about one run in four, only when the
+  inspector checks ran before them. A page whose opener is a DevTools target, or
+  whose URL is =devtools:=, is never adopted now.
+- *Picking needs the mode on, and a hover.* In pick mode (=C-S-c=) Chrome selects the
+  element the pointer last /hovered/: a click with no move before it selected
+  nothing, and so did a click sent before the mode was on (DevTools turns it on
+  through its own session, a moment after the key). A hand is slower than both; the
+  test waits for the mode and moves first.
+
+*Not done:* DevTools' file dialogs ("Add folder to workspace", "Load profile") go to
+the embedder and are not answered; choosing a dock side in DevTools' own ⋮ menu
+docks it again (=F12= twice undocks it); its device toolbar (=C-S-m=) emulates
+devices through the same Emulation domain as our viewport, and the two fight. The
+zoom keys (=C-+=) zoom DevTools with the page.
+
+=web-test= checks 19 things: the page loading; =F12= opening it beside the page and the page laid out
+narrower; undocked with its own menus; both frames the size of their rects; the page
+still streaming; keys typed into its console running in the page; the page's frames
+healed afterwards; a right-click being DevTools' menu, not ours; =C-S-c= plus a click
+selecting that element in DevTools; a click on the page taking the keys back;
+=copyText= into our clipboard; =openInNewTab= opening a background tab; no
+DevTools page becoming a tab; =C-S-d=
+below; the bar dragged; =F12= again closing its target.
+
 * 5. The event loop: services
 :PROPERTIES:
 :CUSTOM_ID: event-loop-services
@@ -1099,11 +1220,11 @@ through the shell's own entry points (a press through the world to the page's pa
 - *Tabs and addresses.* The wheel, a =target=_blank= link becoming a new tab with its
   own title and frame, closing that tab closing its Chrome page, =C-l= and typed
   addresses, =WEB-URL-FOR='s rules.
-- *Everything in [[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]]–[[#pointer-s-shape-follows][The pointer's shape follows the page]].* Pickers (18 checks, with =*CHOOSER*= bound to a function
+- *Everything in [[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]]–[[#inspector-devtools][The inspector: Chrome's DevTools, beside the page]].* Pickers (18 checks, with =*CHOOSER*= bound to a function
   that records what it was offered and answers, since the host has no modal loop),
-  the user agent, zoom, calls, the loading strip, the pointer's shape; plus [[#pipe-socket][The pipe, not a socket]]'s
-  write guard.
-- *Output.* PPMs of three states in =poc/out/=.
+  the user agent, zoom, calls, the loading strip, the pointer's shape, the inspector
+  (19); plus [[#pipe-socket][The pipe, not a socket]]'s write guard.
+- *Output.* PPMs of four states in =poc/out/= (=web-devtools.ppm= is the inspector).
 - *Ruled out:* a =file://= page's =download= attribute is ignored by Chrome (a file
   URL is an opaque origin, so Chrome navigates to the file), which is why the test's
   download link is a =data:= URL.
@@ -1166,6 +1287,8 @@ what the eye sees.
   onto a page is refused (a page's own drop zone would need =Input.dispatchDragEvent=
   with the file). A drop zone that also has a file input (most do) works through
   [[#uploads-file-inputs][Uploads]].
+- *The inspector* ([[#inspector-devtools][The inspector: Chrome's DevTools, beside the page]]) is Chrome's DevTools in the pane. Its file dialogs and its
+  device toolbar don't work, and it is not in the guest test (=check-web.lisp=) yet.
 - *No per-link right-click menu.* The right button shows the page's commands, not the
   link under the pointer. "Open in new tab" is =SuperL-click=.
 - *Frame rate* is bounded by one decode and one blit per frame in Lisp; heavy pages

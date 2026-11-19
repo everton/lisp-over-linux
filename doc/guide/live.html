@@ -124,7 +124,7 @@ cannot take PID 1 down.</p>
     (<a class="ref" data-ref="initramfs/model.lisp#restart-frame" href="../../initramfs/model.lisp"><code>restart-frame</code><span class="loc">initramfs/model.lisp:1008</span></a>). Why only some locals can be set, and the SBCL
     setter that faults on one kind: <a href="../inspector-history.org">inspector-history.org</a>, “Set a local in a debugger frame — and re-enter it”.</li>
   <li>The stage arms the same handler around every simulation tick
-    (<a class="ref" data-ref="poc/morphic.lisp#step-stage-pane" href="../../poc/morphic.lisp"><code>step-stage-pane</code><span class="loc">poc/morphic.lisp:1924</span></a>), so a collision with no method opens the
+    (<a class="ref" data-ref="poc/morphic.lisp#step-stage-pane" href="../../poc/morphic.lisp"><code>step-stage-pane</code><span class="loc">poc/morphic.lisp:1928</span></a>), so a collision with no method opens the
     debugger with the stage's own restarts (<code>define-method</code> drops a method template into the Workspace).</li>
 </ul>
 <div class="ruled-out">Several comments and two docs said the debugger is entered through <code>*debugger-hook*</code>.
