@@ -175,6 +175,16 @@
   window                  ; on a DevTools tab: its own window's id, once it has one
   (window-asked-at 0))    ; ... and when we last asked Chrome for it
 
+;;; A tab printed whole is a trap: FRAME-PX is the page's pixels (a million words),
+;;; and a page with DevTools open points at it (DEVTOOLS) while it points back
+;;; (INSPECTS), so the default printer never finishes — at the net REPL it would hold
+;;; the environment's thread while it ran out of memory. So a tab prints as its
+;;; state, its address and its role.
+(defmethod print-object ((tab web-tab) stream)
+  (print-unreadable-object (tab stream :type t :identity t)
+    (format stream "~(~a~)~:[~; devtools~] ~s"
+            (web-tab-state tab) (web-tab-inspects tab) (web-tab-url tab))))
+
 (defstruct (subj-web (:constructor subj-web (tab))) tab)
 
 (defvar *web-tabs* '() "Every WEB-TAB we hold, live or not.")

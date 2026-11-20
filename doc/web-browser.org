@@ -1026,12 +1026,20 @@ blank but working. The script tries for 20 s and gives up quietly.
   own, and the next tab opened afterwards had none of our page scripts (no pickers,
   calls refused): =web-test='s calls failed in about one run in four, only when the
   inspector checks ran before them. A page whose opener is a DevTools target, or
-  whose URL is =devtools:=, is never adopted now.
+  whose URL is =devtools:=, is never adopted now. The same failure (every =calls:=
+  check, and the zoomed page's sharpening) was seen once more in five runs after
+  that, and not in the four that followed; its cause is not found.
 - *Picking needs the mode on, and a hover.* In pick mode (=C-S-c=) Chrome selects the
   element the pointer last /hovered/: a click with no move before it selected
   nothing, and so did a click sent before the mode was on (DevTools turns it on
   through its own session, a moment after the key). A hand is slower than both; the
   test waits for the mode and moves first.
+- *A tab printed whole never finishes.* A =web-tab= holds its page's pixels
+  (=frame-px=, a million words), and a page with DevTools open points at its
+  DevTools tab (=devtools=) while that points back (=inspects=), so the default
+  structure printer recursed through the pair, a frame at each level: =(web-visible-tab)=
+  at a REPL wrote 7 GB before anyone stopped it. A tab prints as
+  =#<WEB-TAB live devtools "devtools://…">= now (its =print-object=).
 
 *Not done:* DevTools' file dialogs ("Add folder to workspace", "Load profile") go to
 the embedder and are not answered; choosing a dock side in DevTools' own ⋮ menu
