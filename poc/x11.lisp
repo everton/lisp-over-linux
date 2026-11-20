@@ -25,7 +25,7 @@
   (:export #:open-display #:close-display #:display-w #:display-h
            #:present #:next-event #:event-kind #:event-x #:event-y
            #:event-detail #:event-w #:event-h #:event-state
-           #:decode-key))
+           #:decode-key #:display-fd))
 
 (in-package :lol.x11)
 
@@ -233,7 +233,15 @@
              (#xff51 :left)      (#xff52 :up)
              (#xff53 :right)     (#xff54 :down)
              (#xff55 :page-up)   (#xff56 :page-down)
-             (t nil)))))))
+             (#xff63 :insert)
+             ;; F1 .. F12 are one run of keysyms, #xffbe .. #xffc9 (F12 opens a web
+             ;; page's DevTools, file:../doc/web-browser.org::#inspector-devtools)
+             (t (and (<= #xffbe k #xffc9)
+                     (intern (format nil "F~d" (- k #xffbd)) :keyword)))))))))
+
+(defun display-fd (d)
+  "The file descriptor of D's socket, for a loop that polls it beside other fds."
+  (sb-bsd-sockets:socket-file-descriptor (display-socket d)))
 
 (defun close-display (d)
   (ignore-errors (sb-bsd-sockets:socket-close (display-socket d))))

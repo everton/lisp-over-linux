@@ -24,6 +24,16 @@
 ;;;; A host test loads this file as a library (CL-USER::*RUN-BROWSER-LIBRARY* bound
 ;;;; first): then no display is opened, and HOST-CYCLE can be turned with any event
 ;;;; source and presenter (poc/x11-test.lisp).
+;;;;
+;;;; The web pane works here too (SuperL-b, or the Spotter's "web"): web.lisp starts
+;;;; the host's /usr/bin/google-chrome directly, headless, and its pipe wakes this loop
+;;;; as it wakes the guest's — the services of fb-browser.lisp (*FB-SERVICES*). So a
+;;;; page and its DevTools (F12, file:../doc/web-browser.org::#inspector-devtools) can be
+;;;; tried by hand without booting anything. Its Chrome profile is
+;;;; ~/.lol/web/chrome-host, not the environment's ~/.lol/web/chrome: a Chrome that
+;;;; died with the environment leaves a lock naming another host, and the two are never
+;;;; meant to share one. LOL_WEB_PROFILE=DIR picks another; LOL_HOST_SIZE=WxH sizes the
+;;;; window (1000x720 by default — DevTools wants more).
 
 (require :sb-bsd-sockets) (require :sb-introspect) (require :sb-posix)
 
@@ -37,8 +47,10 @@
       ;; everything else is loaded AND source-captured, so it is all browsable. The
       ;; list is render-frame.lisp's *STACK* (the guest's LISP_SOURCES minus what
       ;; wants hardware) plus x11.lisp, fb.lisp and fb-browser.lisp (for the debugger
-      ;; and the cheatsheet); keep the two in step.
-      (dolist (m '("../initramfs/sbcl-source.lisp" "../initramfs/model.lisp"
+      ;; and the cheatsheet) and the web pane (lol-home.lisp for its files, then
+      ;; web-cdp.lisp and web.lisp AFTER fb-browser.lisp, so it registers its
+      ;; service); keep the two in step.
+      (dolist (m '("../initramfs/lol-home.lisp" "../initramfs/sbcl-source.lisp" "../initramfs/model.lisp"
                    "../initramfs/present.lisp" "../initramfs/tour.lisp"
                    "../initramfs/examples.lisp" "../initramfs/stage.lisp"
                    "ttf.lisp" "canvas.lisp" "x11.lisp" "textview.lisp" "widgets.lisp" "morph.lisp"
@@ -52,7 +64,8 @@
                    "../initramfs/agent-wire.lisp" "../initramfs/agent.lisp"
                    "../initramfs/agent-ui.lisp" "terminal-pane.lisp" "morphic.lisp"
                    "overlays.lisp" "../initramfs/framebuffer.lisp" "../initramfs/meminfo.lisp"
-                   "../initramfs/fb-browser.lisp"))
+                   "../initramfs/fb-browser.lisp"
+                   "../initramfs/web-cdp.lisp" "../initramfs/web.lisp"))
         (load-recording (f m))))))
 
 (in-package :cl-user)
@@ -102,39 +115,68 @@
 
 (defun host-cycle ()
   "One turn of the X11 host's loop (installed as *WORLD-CYCLE*, so an overlay that waits
-   turns it too): repair and present; wait for an X event or the earliest step
-   deadline; route what came, and whatever else is already pending; step. -> :QUIT
-   when the display went away or the environment asked to end."
+   turns it too): repair and present; wait for an X event, a service's fd or the
+   earliest deadline (a step's, a service's); route what came, and whatever else is
+   already pending; run the services (a web page's frames, the terminals: what
+   fb-browser.lisp's FB-CYCLE does with *FB-SERVICES*); step. -> :QUIT when the display
+   went away or the environment asked to end."
   (when (lol.morph:world-repair *world* *host-canvas*)
     ;; X takes the whole canvas (PutImage in bands): on the host that is cheap enough
     ;; not to send rects
     (funcall *host-present* *host-canvas*))
-  (let ((e (funcall *host-next-event* (lol.morph:world-step-timeout *world*))))
+  (let ((e (funcall *host-next-event*
+                    (apply #'earliest-timeout (lol.morph:world-step-timeout *world*)
+                           (fb-service-call :timeout)))))
     (loop while e
           do (when (eq e :closed) (return-from host-cycle :quit))
              (dolist (we (x11-world-events e))
                (when (or (eq :quit (lol.morph:world-dispatch *world* we)) *world-quit*)
-                 (return-from host-cycle :quit)))
+                 (return-from host-cycle :quit))
+               ;; a bare move: a web page under the pointer hears it (its hover, the
+               ;; element DevTools' picker lights) unless an overlay has the pointer
+               (when (and (eq (lol.morph:event-kind we) :move) (not (top-overlay)))
+                 (fb-service-call :motion (lol.morph:event-x we) (lol.morph:event-y we))))
              (setf e (funcall *host-next-event* 0))))
+  ;; a frame is painted where its pane is (PAINT-INTO) and sent by the next repair;
+  ;; what else a service changed, the desk finds by the morphs' signatures
+  (when (member :redraw (fb-service-call :run *host-canvas* (lol.morph:world-damaged-p *world*)))
+    (environment-changed))
   (lol.morph:world-step *world*)
   nil)
 
+(sb-alien:define-alien-routine ("poll" %host-poll) sb-alien:int
+  (fds (sb-alien:* sb-alien:unsigned-char)) (nfds sb-alien:unsigned-long) (timeout sb-alien:int))
+
+(defun host-poll (fds timeout-ms)
+  "poll(2) FDS for input (POLLIN) for at most TIMEOUT-MS (-1: no limit). -> the fds
+   that are readable or hung up, NIL when the time ran out. Each pollfd is 8 octets:
+   int fd, short events, short revents."
+  (let* ((n (length fds))
+         (buf (make-array (* 8 (max n 1)) :element-type '(unsigned-byte 8) :initial-element 0)))
+    (loop for fd in fds for o from 0 by 8
+          do (setf (sb-sys:sap-ref-32 (sb-sys:vector-sap buf) o) fd
+                   (aref buf (+ o 4)) 1))                     ; POLLIN
+    (sb-sys:with-pinned-objects (buf)
+      (%host-poll (sb-sys:vector-sap buf) n timeout-ms))
+    (loop for fd in fds for o from 0 by 8
+          unless (zerop (logand (aref buf (+ o 6)) #b11001))  ; POLLIN POLLHUP POLLERR
+            collect fd)))
+
 (defun x11-next-event-fn (d)
-  "*HOST-NEXT-EVENT* over display D. lol.x11 can only block or not, so a wait with a
-   deadline (something steps) polls every few ms — the host's dev loop, not the guest's
-   poll(2)."
-  (lambda (wait-ms)
-    (flet ((one (wait)
-             (let ((e (lol.x11:next-event d :wait wait)))
-               (cond (e e) (wait :closed) (t nil)))))
-      (cond ((minusp wait-ms) (one t))
-            ((zerop wait-ms) (one nil))
-            (t (let ((deadline (+ (get-internal-real-time)
-                                  (round (* wait-ms internal-time-units-per-second) 1000))))
-                 (loop (let ((e (one nil)))
-                         (when e (return e))
-                         (when (>= (get-internal-real-time) deadline) (return nil))
-                         (sleep 0.005)))))))))
+  "*HOST-NEXT-EVENT* over display D: the next X event; NIL when WAIT-MS ran out first
+   or a service's fd (Chrome's pipe, a terminal's pty: FB-SERVICE-FDS) became
+   readable, so the turn runs the services; :CLOSED when the display went away. One
+   poll(2) over the X socket and those fds, as the guest's loop polls its devices —
+   idle costs nothing. lol.x11's stream may hold an event already read off the
+   socket, so it is asked first."
+  (let ((xfd (lol.x11:display-fd d)))
+    (lambda (wait-ms)
+      (or (lol.x11:next-event d :wait nil)
+          (let ((ready (and (/= wait-ms 0) (host-poll (cons xfd (fb-service-fds)) wait-ms))))
+            (cond ((not (member xfd ready)) nil)
+                  ;; readable, yet no whole event in the stream: the server hung up
+                  ((lol.x11:next-event d :wait nil))
+                  (t :closed)))))))
 
 (defun install-host-backend (w h)
   "The world, the overlays' hooks and the loop for a W x H host screen."
@@ -156,8 +198,15 @@
                                        (make-pathname :directory
                                                       (pathname-directory *load-truename*)))
                       :fallbacks (host-symbol-fonts)))
-  (let* ((w 1000) (h 720)
+  (let* ((size (let ((s (sb-ext:posix-getenv "LOL_HOST_SIZE")))
+                 (and s (let ((x (position #\x s)))
+                          (and x (list (parse-integer s :end x :junk-allowed t)
+                                       (parse-integer s :start (1+ x) :junk-allowed t)))))))
+         (w (or (first size) 1000)) (h (or (second size) 720))
          (d (lol.x11:open-display w h :title "lol - code browser")))
+    ;; the web pane's own Chrome profile (see the header)
+    (setf *web-profile* (or (sb-ext:posix-getenv "LOL_WEB_PROFILE")
+                            (lol-path "web/chrome-host") "/tmp/lol-web/chrome-host"))
     (open-environment (find-package :cl-user))           ; browser + Workspace tabs
     (format t "~&Code browser open. up/down move · Enter drill · Backspace back · SuperL-q quits (q is back).~%")
     (format t "Try: drill DRAW-ALIEN for its source, back out, drill a class, inspect a value.~%")
@@ -169,5 +218,6 @@
     (unwind-protect
          (loop until (or (eq :quit (host-cycle)) *world-quit*))
       (setf *world-cycle* nil)
+      (web-shutdown)                    ; Chrome closed, its profile flushed
       (lol.x11:close-display d)))
   (format t "~&bye.~%"))
