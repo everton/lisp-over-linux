@@ -92,7 +92,7 @@ pixel itself into a Lisp vector and copies that vector to the screen. Input arri
   <li><a class="ref" data-ref="poc/fb.lisp#blit-fb" href="../../poc/fb.lisp"><code>blit-fb</code><span class="loc">poc/fb.lisp:104</span></a> pins the pixel vector (so the GC cannot move it during the
     syscall) and issues one <code>pwrite</code> for a full frame. <a class="ref" data-ref="poc/fb.lisp#with-graphics-console" href="../../poc/fb.lisp"><code>with-graphics-console</code><span class="loc">poc/fb.lisp:41</span></a>
     puts the VT in <code>KD_GRAPHICS</code> so the kernel console stops drawing over us.</li>
-  <li><a class="ref" data-ref="poc/x11.lisp#present" href="../../poc/x11.lisp"><code>present</code><span class="loc">poc/x11.lisp:243</span></a> is the host twin: the X11 wire protocol over a Unix socket,
+  <li><a class="ref" data-ref="poc/x11.lisp#present" href="../../poc/x11.lisp"><code>present</code><span class="loc">poc/x11.lisp:251</span></a> is the host twin: the X11 wire protocol over a Unix socket,
     written in Lisp. It is deliberately <em>not</em> in the image.</li>
   <li>The pointer is not part of the frame. <a class="ref" data-ref="initramfs/fb-browser.lisp#put-cursor" href="../../initramfs/fb-browser.lisp"><code>put-cursor</code><span class="loc">initramfs/fb-browser.lisp:1353</span></a> composites
     it on top, and <a class="ref" data-ref="initramfs/fb-browser.lisp#move-cursor" href="../../initramfs/fb-browser.lisp"><code>move-cursor</code><span class="loc">initramfs/fb-browser.lisp:1419</span></a> repairs only the old and new

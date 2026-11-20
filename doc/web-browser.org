@@ -1039,6 +1039,21 @@ docks it again (=F12= twice undocks it); its device toolbar (=C-S-m=) emulates
 devices through the same Emulation domain as our viewport, and the two fight. The
 zoom keys (=C-+=) zoom DevTools with the page.
 
+*Trying it on the host.* The X11 runner opens the web pane too, against the host's
+own Chrome, so DevTools can be used by hand without booting the image:
+
+#+begin_src sh
+LOL_HOST_SIZE=1600x1000 sbcl --script poc/run-browser.lisp
+#+end_src
+
+then =SuperL-b= (or the Spotter's =web= rows) for a page, =C-l= for an address,
+=F12=. Its Chrome profile is =~/.lol/web/chrome-host=, not the environment's
+=~/.lol/web/chrome=: a Chrome that died with the environment leaves a profile lock
+naming another host, so the two never share one (=LOL_WEB_PROFILE= picks another).
+The window's default 1000 × 720 leaves DevTools 500 pixels, hence =LOL_HOST_SIZE=.
+Where the host differs: a desktop window manager may take =SuperL= keys for itself,
+and the pointer keeps X's arrow (the page's CSS cursor is the guest's alone).
+
 =web-test= checks 19 things: the page loading; =F12= opening it beside the page and the page laid out
 narrower; undocked with its own menus; both frames the size of their rects; the page
 still streaming; keys typed into its console running in the page; the page's frames
@@ -1069,7 +1084,8 @@ When only the page's pixels changed, =:run= copies the new frame into the canvas
 sends just the page rectangle to the screen — the same economy as the pointer and
 the systray clock. A scrolling page costs one JPEG decode and one rectangle, not a
 full repaint. The input poll (=poll-input-once=) gives the services' fds the slots its
-devices leave free.
+devices leave free. The host's X11 loop ([[file:../poc/run-browser.lisp::defun host-cycle][=host-cycle=]]) calls the same services, its
+poll over the X socket and their fds, so the web pane runs in that window too.
 
 - *The first frame is nudged.* Starting a screencast usually makes the page repaint.
   In about one run in twenty it didn't, and the pane stayed white, so a tab still

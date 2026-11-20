@@ -262,18 +262,28 @@ repairs it, and the next present sends the canvas.
 The client above only moves bytes; what turns X events into the environment is
 [[file:../poc/run-browser.lisp][=poc/run-browser.lisp=]]'s loop, which has the same shape as the guest's
 ([[file:morphic.org::#backends][morphic.org, Backends]]). One turn, [[file:../poc/run-browser.lisp::defun host-cycle][=host-cycle=]], repairs what the world says is damaged and
-presents the canvas, waits for an X event — or for the earliest step deadline, when
-something steps (a running stage) — turns what came into the world's events
+presents the canvas, waits for an X event — or for the earliest deadline, when
+something steps (a running stage), or for a service's fd (Chrome's pipe, a terminal's
+pty: =fb-browser.lisp='s =*fb-services*=) — turns what came into the world's events
 ([[file:../poc/run-browser.lisp::defun x11-world-events][=x11-world-events=]]: a key, the buttons, Button1Mask motion as a drag, buttons 4/5 as
 the wheel, an =Expose= as damage of just the exposed rect), lets the world route them,
-and steps. It is installed as =*world-cycle*=, as the guest installs =fb-cycle=, so
+runs the services as the guest's loop does (a bare move goes to their =:motion=: a
+web page's hover), and steps. It is installed as =*world-cycle*=, as the guest installs =fb-cycle=, so
 every overlay that waits for an answer — a menu, the halo, the value prompt, the
 clipboard manager, the debugger — waits by turning *this* loop. The runner also loads =fb-browser.lisp= for the debugger and the cheatsheet it defines;
 nothing in that file touches =/dev/fb0= until =run-browser-fb=, which the host never
 calls.
 
-- *Deadlines poll.* lol.x11 can only block on the socket or not, so a wait with a
-  deadline polls every few milliseconds — a dev loop, not the guest's =poll(2)=.
+- *One =poll(2)=.* The wait ([[file:../poc/run-browser.lisp::defun x11-next-event-fn][=x11-next-event-fn=]]) first asks lol.x11's stream,
+  which may hold an event already read off the socket, then polls the X socket
+  (=display-fd=) and the services' fds until the deadline. A readable socket with no
+  whole event in the stream is the server hanging up. Idle costs nothing, as in the
+  guest. (It used to poll every few milliseconds while a deadline was pending,
+  because lol.x11 alone can only block on the socket or not; a web page's pipe made
+  the real poll necessary.)
+- *Keys.* =decode-key= names F1–F12 (=:f1= … =:f12=, X's keysyms =#xffbe= …
+  =#xffc9=) and Insert, as the guest's console decoder does: =F12= is DevTools on a
+  web page, and a terminal gets its escape sequence.
 - *Tested without a display.* The X specifics are three functions
   (=*host-next-event*=, =*host-present*=, =*host-decode*=), so
   [[file:../poc/x11-test.lisp][poc/x11-test.lisp]] turns the very same cycle with a script of lol.x11's own =EVENT=
