@@ -41,6 +41,7 @@
   (ensure-directories-exist *power-supply-root*))
 
 (setf *battery-cache-seconds* 0)        ; every call re-reads
+(setf *thermal-root* "/nonexistent/thermal/") ; the tray tests must not see this machine's heat
 
 ;;; 1. No supplies at all (QEMU, a desktop): no battery, tray shows only the clock.
 (use-tree "empty")
@@ -148,6 +149,32 @@
                                                 :output s)))))
   (set-utc-offset zone)
   (check (format nil "matches host `date` (zone ~a)" zone) (clock-string ut) want))
+
+;;; 11. The temperature: the package zone wins; shown only when hot.
+(defun fake-zone (tree n type milli)
+  (let ((dir (merge-pathnames (format nil "~a/thermal_zone~d/" tree n) *scratch*)))
+    (ensure-directories-exist dir)
+    (with-open-file (s (merge-pathnames "type" dir) :direction :output :if-exists :supersede)
+      (format s "~a~%" type))
+    (with-open-file (s (merge-pathnames "temp" dir) :direction :output :if-exists :supersede)
+      (format s "~d~%" milli))))
+(fake-zone "th" 0 "iwlwifi_1" 39000)
+(fake-zone "th" 1 "x86_pkg_temp" 46000)
+(setf *thermal-root* (namestring (merge-pathnames "th/" *scratch*)))
+(check "the package zone, not the hotter-sounding first one"
+       (thermal-status :fresh t) '(:celsius 46 :zone "x86_pkg_temp"))
+(check "46 °C: no tray item" (thermal-tray-item) nil)
+(fake-zone "th" 1 "x86_pkg_temp" 78400)
+(check "78 °C: amber" (getf (thermal-tray-item) :tone) :warn)
+(check "its text" (getf (thermal-tray-item) :text) "CPU 78°C")
+(fake-zone "th" 1 "x86_pkg_temp" 95000)
+(check "95 °C: red" (getf (thermal-tray-item) :tone) :low)
+(fake-zone "th2" 0 "acpitz" 51000)
+(fake-zone "th2" 1 "INT3400" 72000)
+(setf *thermal-root* (namestring (merge-pathnames "th2/" *scratch*)))
+(check "no package zone: the hottest" (getf (thermal-status) :celsius) 72)
+(setf *thermal-root* "/nonexistent/thermal/")
+(check "no zones: NIL, no error" (thermal-status) nil)
 
 (sb-ext:delete-directory *scratch* :recursive t)
 (format t "~%~:[all checks passed~;~:*~d FAILED~]~%"

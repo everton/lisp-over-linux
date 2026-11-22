@@ -29,6 +29,7 @@ fields separated by =" | "=.
 | 1 | battery       | a script parsing =acpi -b=                         | =battery-string=                    |
 | 2 | Wi-Fi SSID    | =iwgetid -r=, else =Not connected!=                | =network-tray-item=                 |
 | 3 | date and time | =%d= with =*time-modeline-string*= = ="%F %T"=     | =clock-string=                      |
+| — | CPU temperature, only when hot | — (ours)                          | =thermal-tray-item= ([[#temperature][The temperature]]) |
 | 4 | tray icons    | =%T= — the stumptray module's placeholder          | the shell's icons (clipboard first) |
 
 The clock reads =2026-10-02 09:01:52= — ISO date, 24-hour time, seconds. The
@@ -125,10 +126,11 @@ path is tested on the host against fake sysfs trees:
 
 A PC keeps time while off in the *RTC*: the battery-backed "CMOS clock", a
 MC146818-compatible chip at I/O ports =0x70/0x71=. Usually =hwclock= or an RTC
-driver copies it into the kernel's clock at boot. We have neither:
-=# CONFIG_RTC_CLASS is not set=, so there's no =/dev/rtc= and no =rtc-cmos=
-driver. The clock is right anyway, because x86 reads the chip *itself*, very
-early:
+driver copies it into the kernel's clock at boot. Until tag #34 we had neither
+(=RTC_CLASS= off: no =/dev/rtc=, no =rtc-cmos= driver), and the clock was right
+anyway, because x86 reads the chip *itself*, very early — which is still what sets
+it (since #35 =rtc-cmos= is there too, for its wake alarm, and =RTC_HCTOSYS= reads
+the same chip again):
 
 1. =timekeeping_init()= ([[file:../linux/kernel/time/timekeeping.c][=kernel/time/timekeeping.c=]]) calls
    =read_persistent_wall_and_boot_offset()=, which calls =read_persistent_clock64()=;
@@ -137,8 +139,8 @@ early:
    through =mc146818_get_time()= — library code that =config X86= =select=s
    (=RTC_MC146818_LIB=y= in our =.config=, independent of =RTC_CLASS=).
 
-Without =RTC_CLASS= the kernel can't *write* the time back or let userspace read
-the chip. That's fine for a machine that only displays the time. (Setting the
+Nothing here *writes* the time back to the chip: =RTC_SYSTOHC= is off (tag #35),
+since the chip is the host's and Debian keeps it. (Setting the
 system clock from the network is SNTP's job: [[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]].)
 
 ** UTC or local?
@@ -176,7 +178,28 @@ image built in winter is an hour off all summer, until rebuilt or
 zone's rules — a POSIX =TZ= string such as =CET-1CEST,M3.5.0,M10.5.0/3= is a
 single line — rather than the whole database.
 
-* 4. The API
+* 4. The temperature
+:PROPERTIES:
+:CUSTOM_ID: temperature
+:END:
+
+The kernel's *thermal class* — the same kind of sysfs class as =power_supply= —
+lists one directory per sensor, =/sys/class/thermal/thermal_zoneN/=, each with a
+=type= and a =temp= in millidegrees Celsius. On the XPS 13 there are two:
+
+| Zone            | =type=         | Where it comes from                                   |
+|-----------------+----------------+-------------------------------------------------------|
+| =thermal_zone0= | =iwlwifi_1=    | the Wi-Fi card's own sensor (=IWLWIFI=)               |
+| =thermal_zone1= | =x86_pkg_temp= | the CPU package's sensor (=X86_PKG_TEMP_THERMAL=)     |
+
+=HWMON= is off, so there are no per-core readings and no fan speed — none of which
+the tray needs. [[file:../initramfs/sysinfo.lisp::defun thermal-status][=thermal-status=]] takes =x86_pkg_temp= when it exists (the package
+is what heats up when the Lisp works), else the hottest zone, cached like the
+battery. [[file:../initramfs/sysinfo.lisp::defun thermal-tray-item][=thermal-tray-item=]] says =CPU 78°C= only from =*temp-show*= (70 °C) —
+a laptop at rest sits near 45 — amber, and red from =*temp-hot*= (90 °C; the
+i7-1065G7 throttles at 100).
+
+* 5. The API
 :PROPERTIES:
 :CUSTOM_ID: api
 :END:
@@ -219,7 +242,7 @@ them:
 - *Recording.* =REC 01:23 ###...= (the mic's level as a bar), =PAUSED 01:23= or
   =SAVING 42%= (=recorder-tray-item=, [[file:../initramfs/recorder.lisp][recorder.lisp]], [[file:screencast.org::#recorder-pane-tray][screencast.org, The recorder pane and the tray]]).
 
-* 5. Drawing it: one strip, repainted by itself
+* 6. Drawing it: one strip, repainted by itself
 :PROPERTIES:
 :CUSTOM_ID: drawing-strip-repainted-itself
 :END:

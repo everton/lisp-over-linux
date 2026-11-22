@@ -250,6 +250,51 @@
 ;;; The tray
 ;;; ------------------------------------------------------------------------
 
+;;; ---- the temperature --------------------------------------------------------------
+;;; The kernel's thermal class: /sys/class/thermal/thermal_zoneN/{type,temp}, temp in
+;;; millidegrees Celsius. On the XPS 13 there are two zones — "x86_pkg_temp", the CPU
+;;; package's own sensor (X86_PKG_TEMP_THERMAL), and "iwlwifi_1", the Wi-Fi card — and
+;;; no hwmon (HWMON is off), so no per-core or fan readings. The package is what heats
+;;; up when the Lisp works, so it is the one shown; a machine without it gets the
+;;; hottest zone. The tray shows it only once it is worth a glance (*TEMP-SHOW*, 70 °C)
+;;; — a laptop at rest sits near 45 — amber from there, red from *TEMP-HOT* (90 °C;
+;;; the i7-1065G7 throttles at 100). file:../doc/systray.org::#temperature
+
+(defvar *thermal-root* "/sys/class/thermal/" "Where the thermal zones are; a test repoints it.")
+(defvar *temp-show* 70 "Degrees Celsius from which the tray shows the temperature.")
+(defvar *temp-hot* 90 "Degrees Celsius from which it is shown red.")
+(defvar *thermal-cache* nil "(TIME ROOT . PLIST): as *BATTERY-CACHE*.")
+
+(defun read-thermal-status ()
+  (let ((zones (loop for dir in (ignore-errors
+                                 (directory (merge-pathnames "thermal_zone*/" *thermal-root*)
+                                            :resolve-symlinks nil))
+                     for type = (sysfs-string dir "type")
+                     for milli = (sysfs-integer dir "temp")
+                     when (and type milli) collect (cons type milli))))
+    (when zones
+      (let ((z (or (assoc "x86_pkg_temp" zones :test #'string=)
+                   (first (sort (copy-list zones) #'> :key #'cdr)))))
+        (list :celsius (round (cdr z) 1000) :zone (car z))))))
+
+(defun thermal-status (&key fresh)
+  "The CPU's temperature: (:celsius 52 :zone \"x86_pkg_temp\"), or NIL with no zone.
+   Cached for *BATTERY-CACHE-SECONDS*, like the battery. Never signals."
+  (let ((now (get-internal-real-time)) (c *thermal-cache*))
+    (if (and (not fresh) c (equal (second c) *thermal-root*)
+             (< (- now (first c)) (* *battery-cache-seconds* internal-time-units-per-second)))
+        (cddr c)
+        (let ((th (ignore-errors (read-thermal-status))))
+          (setf *thermal-cache* (list* now *thermal-root* th))
+          th))))
+
+(defun thermal-tray-item ()
+  "The tray's temperature, when it is hot enough to say: \"CPU 78°C\"."
+  (let* ((th (thermal-status)) (c (getf th :celsius)))
+    (when (and c (>= c *temp-show*))
+      (list :kind :thermal :text (format nil "CPU ~d°C" c)
+            :tone (if (>= c *temp-hot*) :low :warn) :data th))))
+
 (defun tray-items ()
   "What the tray shows, LEFT TO RIGHT, in the host mode line's order: a list
    of plists, each with :KIND and :TEXT, e.g.
@@ -282,5 +327,7 @@
                   ;; the sound card's volume (initramfs/mixer.lisp, tag #29): nothing
                   ;; without a card
                   (and (fboundp 'sound-tray-item) (ignore-errors (funcall 'sound-tray-item)))
+                  ;; the CPU, only when it is hot (above)
+                  (ignore-errors (thermal-tray-item))
                   (let ((c (ignore-errors (clock-string))))
                     (and c (list :kind :clock :text c)))))))
