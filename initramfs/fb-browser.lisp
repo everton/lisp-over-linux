@@ -288,7 +288,9 @@
                                      :phys (getf b :phys) :sysfs (getf b :sysfs)
                                      :ev (or (getf b :ev) 0) :prop (or (getf b :prop) 0)
                                      :rel (or (getf b :rel) 0) :abs (or (getf b :abs) 0)
-                                     :brightness-keys (getf b :brightness-keys))
+                                     :sw (or (getf b :sw) 0)
+                                     :brightness-keys (getf b :brightness-keys)
+                                     :power-keys (getf b :power-keys))
                                out))
                        (setf b '())))
               (loop for line = (read-line s nil nil) do
@@ -307,9 +309,14 @@
                              (subseq line p (or (position #\Space line :start p)
                                                 (length line)))))))
                   ((search "PROP=" line) (setf (getf b :prop) (low-word line "PROP=")))
-                  ;; KEY_BRIGHTNESSUP (225) is bit 33 of the FOURTH word from the end
+                  ;; KEY_BRIGHTNESSUP (225) is bit 33 of the FOURTH word from the end;
+                  ;; KEY_POWER (116) and KEY_SLEEP (142) mark the ACPI buttons
                   ((search "KEY=" line)
-                   (setf (getf b :brightness-keys) (bitmap-bit (after line "KEY=") 225)))
+                   (setf (getf b :brightness-keys) (bitmap-bit (after line "KEY=") 225)
+                         (getf b :power-keys) (or (bitmap-bit (after line "KEY=") 116)
+                                                  (bitmap-bit (after line "KEY=") 142))))
+                  ;; SW_LID is bit 0 of 'B: SW=' (the lid switch, tag #35)
+                  ((search "SW=" line)   (setf (getf b :sw)   (low-word line "SW=")))
                   ((search "EV=" line)   (setf (getf b :ev)   (low-word line "EV=")))
                   ((search "REL=" line)  (setf (getf b :rel)  (low-word line "REL=")))
                   ((search "ABS=" line)  (setf (getf b :abs)  (low-word line "ABS="))))))))))
@@ -433,6 +440,9 @@
      :HOTKEYS  EV_KEY, no EV_REP, and KEY_BRIGHTNESSUP among its keys — a laptop's
                hotkey device ('Dell WMI hotkeys', tag #34), read like a keyboard
                for the keys it alone reports; the Power Button has no such key
+     :BUTTON   EV_KEY, no EV_REP, and KEY_POWER or KEY_SLEEP — the ACPI 'Power
+               Button' / 'Sleep Button' (power.lisp acts on them; tag #35)
+     :SWITCH   EV_SW with SW_LID — the ACPI 'Lid Switch' (power.lisp; tag #35)
 
    POINTING IS ASKED OF THE AXIS, NOT THE EVENT TYPE. 'Has EV_REL' was the old rule,
    and a USB keyboard's 'Consumer Control' node passes it: it has EV_REL for a
@@ -448,11 +458,14 @@
            (if (or (logbitp 0 prop) (logbitp 2 prop)) :pad :tablet))
           ((and (logbitp 1 ev) (logbitp 20 ev)) :keyboard)
           ((and (logbitp 1 ev) (getf dev :brightness-keys)) :hotkeys)
+          ((and (logbitp 1 ev) (getf dev :power-keys)) :button)
+          ((and (logbitp 5 ev) (logbitp 0 (or (getf dev :sw) 0))) :switch)
           (t nil))))
 
 (defun key-reader-kind-p (kind)
-  "Is a device of KIND read for keys (READ-KEYBOARDS)? Keyboards and hotkey devices."
-  (member kind '(:keyboard :hotkeys)))
+  "Is a device of KIND read for keys (READ-KEYBOARDS)? Keyboards, hotkey devices, and
+   the ACPI buttons and lid switch (tag #35), whose few records take the same path."
+  (member kind '(:keyboard :hotkeys :button :switch)))
 
 (defun open-evdev (path)
   "Open an evdev node non-blocking: (values FD NIL), or (values NIL ERRNO) on
@@ -534,6 +547,9 @@
     ;; The brightness keys (F6 / F7 on the XPS 13) come from Dell's WMI hotkey
     ;; driver's own evdev (tag #34) — a :HOTKEYS device, below — and send no byte
     ;; either; BACKLIGHT.LISP asks lol-rootd to change the panel's PWM.
+    ;; The ACPI Power and Sleep buttons (tag #35): no tty byte; POWER.LISP decides.
+    ((and (= val 1) (= code 116)) :power-key)                           ; KEY_POWER
+    ((and (= val 1) (= code 142)) :sleep-key)                           ; KEY_SLEEP
     ((and (plusp val) (= code 225)) :brightness-up)                     ; KEY_BRIGHTNESSUP
     ((and (plusp val) (= code 224)) :brightness-down)                   ; KEY_BRIGHTNESSDOWN
     ;; Caps Lock, when the host's layouts include br (keyboard-layout.lisp): its keymap
@@ -649,9 +665,14 @@
         (let ((type (logior (sb-alien:deref e 16) (ash (sb-alien:deref e 17) 8)))
               (code (logior (sb-alien:deref e 18) (ash (sb-alien:deref e 19) 8)))
               (val  (logior (sb-alien:deref e 20) (ash (sb-alien:deref e 21) 8))))
-          (when (= type 1)                               ; EV_KEY: :menu, a char, or NIL
-            (let ((r (note-modifier-key code val)))
-              (when r (setf menu r)))))))))
+          (cond
+            ((= type 1)                                  ; EV_KEY: :menu, a char, or NIL
+             (let ((r (note-modifier-key code val)))
+               (when r (setf menu r))))
+            ;; EV_SW, SW_LID: the lid closed (1) or opened (0) — the ACPI lid switch
+            ;; (tag #35), which POWER.LISP turns into a suspend
+            ((and (= type 5) (= code 0))
+             (setf menu (if (plusp val) :lid-closed :lid-open)))))))))
 
 (defun abs-to-screen (val lo hi res)
   "Map an absolute reading in LO..HI onto 0..RES-1."
@@ -1366,6 +1387,10 @@
    on repairing the CANVAS, and the whole frame is presented when the screen comes
    back.")
 (defvar *pointer-active-at* 0 "Internal-real-time of the last mouse activity.")
+(defvar *input-active-at* (get-internal-real-time)
+  "Internal-real-time of the last input of any kind — a key, a click, a move. The
+   idle timers read it: the screensaver and blanking (lock.lisp), idle suspend
+   (power.lisp).")
 
 (defun ms-since (time)
   "Milliseconds elapsed since internal-real-time TIME."
@@ -1616,6 +1641,12 @@
               ((eq ev :layout-toggle)
                (when (and (boundp '*layouts-enabled*) (symbol-value '*layouts-enabled*))
                  (setf *browser-status* (funcall 'toggle-layout))))
+              ;; the lid, the power and sleep buttons (power.lisp): what happens is
+              ;; decided there — usually a lock, then a suspend once it is drawn
+              ((member ev '(:lid-closed :lid-open :power-key :sleep-key))
+               (when (fboundp 'power-event)
+                 (let ((msg (ignore-errors (funcall 'power-event ev))))
+                   (when (stringp msg) (setf *browser-status* msg)))))
               ((member ev '(:brightness-up :brightness-down))
                (when (fboundp 'brightness-key)
                  (setf *browser-status* (ignore-errors (funcall 'brightness-key ev)))))
@@ -1711,6 +1742,7 @@
                              (funcall 'agent-ui-timeout) -1)
                          (fb-service-call :timeout))
                   (fb-service-fds))
+      (when (or kb ms kev) (setf *input-active-at* (get-internal-real-time)))
       (let ((ox *cursor-x*) (oy *cursor-y*)
             (was-hidden (and ms (pointer-activity))))
         ;; what happened, as events, routed by the world: keys to the focus (or the
@@ -2504,13 +2536,14 @@
      ("Super-e"            "a Workspace (S-e: a new one)")
      ("Super-m"            "the module index: every definition")
      ("Super-l"            "the CL-USER package, flat")
+     ("Super-S-l"          "lock the screen (your Debian password)")
      ("Super-h"            "the clipboard history")
      ("Super-f"            "the file manager (home)")
      ("Super-b"            "a web page (Chrome, doc/web-browser)")
      ("Super-n"            "the network: links, DNS, Wi-Fi")
      ("Super-Enter"        "a terminal (a shell)")
      ("Super-?"            "this cheatsheet")
-     ("Super-q"            "leave: console or shut down"))
+     ("Super-q"            "leave: console, shut down, suspend"))
     ("Tabs  (Super)"
      ("Super-1..9"         "jump to tab N")
      ("Super-S-1..9"       "move this tab to slot N")

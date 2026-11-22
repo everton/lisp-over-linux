@@ -3343,6 +3343,9 @@
           (when (fboundp 'recorder-key)               ; r record/pause/resume, S-r stop
             (funcall 'recorder-key (or (eql key #\R) (lol.canvas:shift-p state))))
           nil)
+         ((and (member key '(#\l #\L))                ; S-l: lock the screen (lock.lisp)
+               (or (eql key #\L) (lol.canvas:shift-p state)) (fboundp 'lock-screen))
+          (funcall 'lock-screen) nil)
          ((member key '(#\l #\L))                                              ; the CL-USER package
           (new-trail (find-package :cl-user)) nil)
          ((member key '(#\h #\H)) (open-clipboard-manager) nil)               ; clipboard history
@@ -4595,8 +4598,14 @@
                           (when new
                             (list (menu-entry (format nil "Install the new build and restart (~a)"
                                                       (funcall 'build-label new))
-                                              :update-restart :key "5" :group "leave"))))
+                                              :update-restart :key "5" :group "leave")))
+                          ;; suspend to idle (power.lisp): the lock first, then sleep
+                          (when (and (fboundp 'request-suspend) (fboundp 'rootd-pid) (funcall 'rootd-pid))
+                            (list (menu-entry "Suspend" :suspend :key "6" :group "leave"))))
                          x y)))
+        (when (and e (eq (getf e :action) :suspend))
+          (setf *browser-status* (funcall 'request-suspend "leave menu"))
+          (return-from leave-menu nil))
         (when (and e (or (member (getf e :action) '(:console))
                          (unsaved-files-resolved-p x y))
                    (or (not (eq (getf e :action) :update-restart))

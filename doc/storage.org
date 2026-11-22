@@ -34,7 +34,7 @@ The process tree:
 | PID | Program      | Runs as                           | Why                                                                                    |
 |-----+--------------+-----------------------------------+----------------------------------------------------------------------------------------|
 | 1   | =/sbin/lisp= | the user + 5 capabilities         | the whole environment                                                                  |
-| ~28 | =lol-rootd=  | root (real uid the user's, [[#lol-rootd-process-stays][=lol-rootd=: the one process that stays root]])    | chown hotplugged devices; remount ro at exit; clock, NM profiles, new build on request |
+| ~28 | =lol-rootd=  | root (real uid the user's, [[#lol-rootd-process-stays][=lol-rootd=: the one process that stays root]])    | chown hotplugged devices; remount ro at exit; clock, NM profiles, new build, brightness, suspend, password check on request |
 | any | =lol-ct=     | the user; inside: no capabilities | a container run ([[file:containers.org][containers.org]]), only while one runs                                  |
 
 * 2. The kernel half (tag #25)
@@ -297,7 +297,8 @@ then =reboot: Power down=, and =dumpe2fs -h test-disk.img= afterwards says
 
 ** Requests: one signal each
 
-Each request is one signal, never a message to parse:
+Each request is one signal, never a message to parse — with one exception, the
+password check (45), which is why it has its own section below:
 
 | Signal  | Request                                    | Handler / details                                                         |
 |---------+--------------------------------------------+---------------------------------------------------------------------------|
@@ -306,6 +307,8 @@ Each request is one signal, never a message to parse:
 | 41      | copy the host's NetworkManager profiles    | [[file:../initramfs/preinit.c::static void do_nmimport][=do_nmimport=]]; [[file:networking.org::#supplicant-host-s-wpa][networking.org, The supplicant: the host's =wpa_supplicant=, driven from Lisp]]                             |
 | 42      | install a new build into =/boot/lisp/=     | [[file:../initramfs/preinit.c::static void do_install][=do_install=]]; below                                                     |
 | 43      | set the panel's brightness (tag #34)       | [[file:../initramfs/preinit.c::static void do_backlight][=do_backlight=]]; [[file:kernel-config.org::#brightness-keys-new-tag][kernel-config.org, Brightness keys]] |
+| 44      | suspend to idle (tag #35)                  | [[file:../initramfs/preinit.c::static void do_suspend][=do_suspend=]]; [[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]] |
+| 45      | is this the user's password? (the lock)    | [[file:../initramfs/preinit.c::static void do_auth][=do_auth=]]; [[#password-check][The password check (signal 45)]] |
 
 - *Clock (40).* Queued with =sigqueue(2)=, whose one-word payload is the new time
   in Unix milliseconds; anything before 2026 is refused. PID 1 has no
@@ -316,8 +319,12 @@ Each request is one signal, never a message to parse:
   (=-1= only asks). =lol-rootd= maps the GPU's PCI BAR, which nobody else may: a
   process that can map it can make the GPU read and write any memory. So the user
   gets a number, not the BAR. Refused unless the PCH is one whose PWM registers we
-  know; floored at 1 %. The answer is one line in =/tmp/lol-backlight.status=,
-  written as the user.
+  know; floored at 1 % — exactly 0 is accepted, for the idle blanking
+  ([[file:../initramfs/lock.lisp][=lock.lisp=]]), which lights it again at the first key. The answer is one
+  line in =/tmp/lol-backlight.status=, written as the user.
+- *Suspend (44).* The payload is a wake alarm in seconds (0: none). It writes
+  =freeze= to =/sys/power/state= — root's — and that write returns after the wake;
+  the answer, =ok SLEPT_MS=, goes to =/tmp/lol-suspend.status=.
 
 *** Installing a build (signal 42, tag #31)
 
@@ -340,6 +347,50 @@ group; a signature check would need a key the user holds anyway. And since tag #
 route. So the line that holds is the one around PID 1 itself. A container gets no
 capabilities and can't signal =lol-rootd= (it's in another pid namespace), so a
 program in the terminal can stage a build but only the environment can install it.
+
+*** The password check (signal 45)
+:PROPERTIES:
+:CUSTOM_ID: password-check
+:END:
+
+The screen lock ([[file:../initramfs/lock.lisp][=lock.lisp=]]) unlocks with the user's own Debian password.
+Its hash is in the host's =/etc/shadow=, =root:shadow 0640=: the user's Lisp cannot
+read it, and nothing here could check it anyway — Debian hashes with yescrypt
+(=ENCRYPT_METHOD YESCRYPT= in the host's =/etc/login.defs=), which no libc in the
+image implements. Debian's own helper does it: =/usr/sbin/unix_chkpwd=, the program
+every Debian screen locker runs through PAM — password on stdin, exit 0 for right.
+
+- *The one request that carries data.* A password does not fit in a signal's one
+  word. The Lisp makes a FIFO, =/tmp/lol-auth= (0600, its own), sends signal 45 and
+  writes the password into it. =lol-rootd= opens it non-blocking with =O_NOFOLLOW=,
+  checks that it is a FIFO the user owns that no one else may open, reads at most
+  512 bytes (=unix_chkpwd='s =MAXPASS=) and never parses them: they go unread to
+  =unix_chkpwd='s stdin, and its exit status is all it looks at. Its copy is wiped
+  with =explicit_bzero=.
+- *In the host's world, with the least it needs.* A child of =lol-rootd= makes a
+  private mount namespace, binds =/dev= and =/proc= onto =/mnt/host='s (recursively:
+  =/dev= has =/dev/pts= and =/dev/shm= under it), =chroot=s into =/mnt/host=, and
+  becomes the user with the host's group =shadow= — exactly what Debian's
+  setgid-shadow =unix_chkpwd= is when a locker runs it. (=/mnt/host= is =nosuid=, so
+  the file's own setgid bit is ignored; the group is set instead. =lol-rootd= has no
+  supplementary groups to leak: the kernel starts PID 1 with none, and it forks
+  before preinit takes the user's.) =unix_chkpwd= only checks the password of the user
+  it runs as, so nobody else's can be asked about.
+- *Slow when wrong.* A wrong password costs 2 s before the answer, on top of
+  whatever =unix_chkpwd= takes. The answer — =ok=, =fail= or =error: …= — is one line
+  in =/tmp/lol-auth.status=, written as the user; a failed step of the way in says
+  which (=error: entering the host's root: bind /dev failed=).
+- *Tested* by =poc/lock-test.lisp=, which runs the real =do_auth=
+  ([[file:../poc/rootd-auth-harness.c][=poc/rootd-auth-harness.c=]]) under =unshare -rm= against a fake host root and a
+  stand-in =unix_chkpwd= ([[file:../poc/fake-chkpwd.c][=poc/fake-chkpwd.c=]]): right, wrong, a symlink planted at the
+  FIFO's path, a plain file there. The real =unix_chkpwd= against the real shadow
+  needs the laptop.
+
+*What the lock covers.* The screen and every key and click: the lock is the desk's
+=*modal-owner*= ([[file:../poc/morphic.lisp][=poc/morphic.lisp=]]), which takes every event and stays on top of
+any overlay opened while it is up. Not covered: the volume, brightness and layout
+keys (acted on before any overlay, as they should be), the network REPL if it was
+switched on, and the disk itself, which Debian reads whenever it is booted.
 
 * 7. Logging
 

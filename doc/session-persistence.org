@@ -329,6 +329,7 @@ read-only) → =reboot(RB_POWER_OFF)=. [[file:../poc/shell.lisp::defun leave-men
 | 3   | Shut down without saving                   | —                                       |
 | 4   | Save and restart                           | Restart (nothing is kept)               |
 | 5   | Install the new build and restart (when one is waiting; [[file:sbcl-init.org][sbcl-init.org]]) | same |
+| 6   | Suspend (the lock first; [[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]]) | — (no =lol-rootd=)                      |
 
 - *The console comes first,* so a reflexive Return is the step you can come back
   from.

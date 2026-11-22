@@ -542,8 +542,9 @@ Every keyboard and every pointer is open at once, each an =input-dev= in
 =*input-devices*= ([[file:../initramfs/fb-browser.lisp::defun rescan-input-devices][=rescan-input-devices=]]):
 
 - *Classified per device* ([[file:../initramfs/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]): =:mouse=, =:pad=, =:tablet=,
-  =:keyboard= or =:hotkeys=. A device that's none of these (power button, lid switch, PC speaker) is
-  listed but not opened.
+  =:keyboard=, =:hotkeys=, =:button= or =:switch= (the last two since tag #35:
+  [[#lid-power-buttons][The lid and the power buttons]]). A device that's none of these (a PC speaker, a headphone
+  jack's switches) is listed but not opened.
 - *One poll over all.* [[file:../initramfs/fb-browser.lisp::defun poll-input-once][=poll-input-once=]] lays out one =pollfd= per device after the
   tty's and the hotplug watch's ([[#waiting-many-things-once][Waiting on many things at once: =poll(2)=]]), marks each device with records, and
   [[file:../initramfs/fb-browser.lisp::defun read-pointers][=read-pointers=]] / [[file:../initramfs/fb-browser.lisp::defun read-keyboards][=read-keyboards=]] drain exactly those. Loops still call
@@ -603,6 +604,34 @@ says =ENODEV=; ignore that and the loop spins at 100 % CPU. So =POLLHUP= / =POLL
 - *Housekeeping never returns from =fbb-wait=.* A hotplug wake isn't what the caller
   asked about, and "nothing ready" would read as "a deadline fired"; so =fbb-wait=
   handles it and polls again for the rest of the caller's timeout.
+
+** The lid and the power buttons
+:PROPERTIES:
+:CUSTOM_ID: lid-power-buttons
+:END:
+
+ACPI's button driver (=ACPI_BUTTON=, on since tag #19) makes three evdevs on a laptop,
+which until tag #35 nothing opened. On the XPS 13:
+
+| Name           | Bitmaps                         | What it says                         |
+|----------------+---------------------------------+--------------------------------------|
+| "Lid Switch"   | =EV=21= =SW=1=                  | =EV_SW=, =SW_LID=: 1 closed, 0 open  |
+| "Power Button" | =EV=3= =KEY=8000 10000000000000 0= | =KEY_POWER= (116; and =KEY_WAKEUP=) |
+| "Sleep Button" | =EV=3= =KEY=4000 0 0=           | =KEY_SLEEP= (142)                    |
+
+- *A switch is a state, not a key.* =EV_SW= (type 5) records carry the switch's
+  new position; =SW_LID= is code 0. [[file:../initramfs/fb-browser.lisp::defun read-keyboard-evdev][=read-keyboard-evdev=]] turns them into =:lid-closed= /
+  =:lid-open=. A headphone jack also has an =EV_SW= evdev — its bits are
+  =SW_HEADPHONE_INSERT= and friends, not =SW_LID= — so the rule asks for bit 0 of
+  =SW== ([[file:../initramfs/fb-browser.lisp::defun scan-input-devices][=scan-input-devices=]] keeps that word now).
+- *The buttons are keyboards without autorepeat.* Their =KEY== bitmaps hold one or two
+  keys, which is what =:button= asks for ([[#finding-device-without-udev][Finding the device without udev]] reads the
+  bitmap: bit 116 is bit 52 of the second word from the end).
+- *Both are read like keyboards* (=key-reader-kind-p=), through the same drain; what
+  they mean is [[file:../initramfs/power.lisp][=power.lisp=]]'s: the lid closing locks the screen and, a turn later,
+  suspends (=:lid-action= in =~/.lol/settings=: =:suspend=, =:lock= or =:nothing=);
+  the sleep key suspends; the power button opens the leave menu.
+  [[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]] has the kernel half.
 
 ** Pointer speed
 

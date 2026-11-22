@@ -1486,6 +1486,12 @@
           ((and holder *trails*)
            (setf *active* (tiled-index))))))
 
+(defvar *modal-owner* nil
+  "An overlay that has the input and the top of the screen even when others open
+   after it — the screen lock (initramfs/lock.lisp). HANDLE-EVENT gives it every
+   event; OPEN-OVERLAY puts it back on top of a newcomer. NIL: the topmost overlay
+   has the input, as usual.")
+
 (defmethod lol.morph:handle-event ((desk desk) e)
   "The desk sees every event first. It brings the world in line with the trails (the
    focus can have moved between events — a modal, a restored desk), hands everything to
@@ -1498,7 +1504,9 @@
   ;; takes every event, wherever the pointer is — a click off its card is its business
   ;; too (it closes). Nothing else on screen stops: services, steps and the clock go
   ;; on behind it (file:../doc/morphic.org::#stops-behind-waiting-overlay).
-  (let ((ov (top-overlay desk)))
+  (let ((ov (if (and *modal-owner* (not (overlay-done *modal-owner*)))
+                *modal-owner*                   ; the screen lock (initramfs/lock.lisp)
+                (top-overlay desk))))
     (when ov
       (overlay-event ov e)
       (return-from lol.morph:handle-event t)))
@@ -1803,6 +1811,10 @@
   "Put OV on top of the desk (BOUNDS, else the whole screen) and return it at once."
   (setf (lol.morph:morph-bounds ov) (or bounds (copy-list (lol.morph:morph-bounds *world*))))
   (lol.morph:add-morph *world* ov)
+  ;; opened under a lock: the lock stays on top, nothing behind it shows
+  (when (and *modal-owner* (not (eq ov *modal-owner*)) (not (overlay-done *modal-owner*))
+             (lol.morph:morph-owner *modal-owner*))
+    (lol.morph:raise-morph *modal-owner*))
   ov)
 
 (defun close-overlay (ov &optional result)

@@ -54,6 +54,8 @@
   (:export
    ;; the subjects, and the one live stage
    #:subj-stage #:subj-stage-workspace #:collide-stage #:reset-collide-stage
+   ;; a fresh stage of its own (the screensaver, lock.lisp)
+   #:make-collide-stage
    ;; a stage: what the shell reads to draw it, and steps it with
    #:stage #:stage-w #:stage-h #:stage-bodies #:stage-transcript #:stage-running
    #:stage-selected #:step-stage #:stage-resize #:stage-log #:stage-hud-line

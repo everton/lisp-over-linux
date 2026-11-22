@@ -383,7 +383,8 @@
      "initramfs/logcount-fix.lisp" "poc/fb.lisp" "initramfs/framebuffer.lisp" "initramfs/files.lisp"
      "initramfs/sysinfo.lisp" "initramfs/meminfo.lisp" "initramfs/process.lisp"
      "initramfs/net.lisp" "initramfs/dhcp.lisp" "initramfs/dns.lisp" "initramfs/sntp.lisp"
-     "initramfs/tls.lisp" "initramfs/http.lisp" "initramfs/wifi.lisp" "initramfs/mixer.lisp")
+     "initramfs/tls.lisp" "initramfs/http.lisp" "initramfs/wifi.lisp" "initramfs/mixer.lisp"
+     "initramfs/backlight.lisp" "initramfs/power.lisp")
     ("data" "pure formats and algorithms: bytes in, values out, no I/O of their own"
      "poc/inflate.lisp" "poc/deflate.lisp" "poc/image.lisp" "poc/clipboard.lisp" "poc/org.lisp" "initramfs/ansi.lisp")
     ("model" "the image describing itself: captured source, CLOS via the MOP, SBCL's own source"
@@ -402,7 +403,7 @@
      "initramfs/lol-home.lisp" "initramfs/journal.lisp" "initramfs/file-out.lisp" "initramfs/desk.lisp")
     ("framebuffer runtime" "PID 1's loops: the poll loop on /dev/fb0 + evdev, the REPL, the supervisor and its session log, updating the image"
      "initramfs/fb-browser.lisp" "initramfs/keyboard-layout.lisp" "initramfs/repl.lisp" "initramfs/supervisor.lisp"
-     "initramfs/update.lisp"
+     "initramfs/update.lisp" "initramfs/lock.lisp"
      "initramfs/session-log.lisp" "initramfs/player.lisp" "initramfs/damage-log.lisp" "initramfs/recorder.lisp")
     ("agent" "the LLM client living in the image: the wire, the conversation, its tools over the model, its panes, its store"
      "initramfs/json.lisp" "initramfs/agent-wire.lisp" "initramfs/agent.lisp" "initramfs/agent-ui.lisp"

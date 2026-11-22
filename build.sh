@@ -144,6 +144,8 @@ LISP_SOURCES=(
   "$INITRAMFS_DIR/file-out.lisp"     # write live edits back into the checkout's .lisp files (uses journal)
   "$INITRAMFS_DIR/desk.lisp"         # the desk: tabs + Workspace text saved/restored (uses every subject)
   "$INITRAMFS_DIR/update.lisp"       # SuperL-q "Install the new build and restart": stage, lol-rootd, kexec
+  "$INITRAMFS_DIR/lock.lisp"         # the stage screensaver, the screen lock (Debian password via lol-rootd), idle blanking
+  "$INITRAMFS_DIR/power.lisp"        # suspend to idle (tag #35), the lid and power buttons, the battery running low
   "$INITRAMFS_DIR/supervisor.lisp"   # the menu loop + init-toplevel (entry)
 )
 ISO_ROOT="$MICRO/iso_root"

@@ -9,7 +9,7 @@ userspace process. A small C shim does the privileged setup, then =execve=s a
 standalone SBCL image that stays PID 1 for the life of the machine.
 
 - *Status.* Works in QEMU + OVMF and on real hardware (a Dell XPS 13 9300).
-  Kernel tag *#34*; userland rebuilt by [[file:../build.sh][build.sh]].
+  Kernel tag *#35*; userland rebuilt by [[file:../build.sh][build.sh]].
 - *Shape.* A *separate initrd*: the kernel and =initramfs.cpio= are two files.
 - *Boot sequence.* preinit mounts =/proc /sys /dev /tmp /dev/pts /dev/shm= and the
   host's disk (only =/home= shared, [[file:storage.org][storage.org]]), drops to the user and execs
@@ -210,6 +210,8 @@ the truth. In order:
 | [[file:../initramfs/file-out.lisp][=file-out.lisp=]]          | file-out: write each changed definition back into its =.lisp= file in the checkout, verbatim                                                                                                                                                              |
 | [[file:../initramfs/desk.lisp][=desk.lisp=]]              | the desk: tabs, Workspace text, recents saved to =~/.lol/desk/= and restored at boot; the autosave service; the console's =s=, =e= and =u=                                                                                                                |
 | [[file:../initramfs/update.lisp][=update.lisp=]]            | the next build: =pending-build=, =install-pending-build= — "Updating from inside" below                                                                                                                                                                   |
+| [[file:../initramfs/lock.lisp][=lock.lisp=]]              | the screensaver (a full-screen COLLIDE stage of its own), the screen lock (=SuperL-S-l=; the user's Debian password, checked by =lol-rootd= — [[file:storage.org::#password-check][storage.org, The password check]]), the =:idle= service: screensaver, lock, the panel off                       |
+| [[file:../initramfs/power.lisp][=power.lisp=]]             | suspend to idle through =lol-rootd= (signal 44), the lid / power / sleep buttons, after-wake (repaint, leases, clock), the battery's warn / suspend / power-off ([[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]], tag #35)                                                     |
 | [[file:../initramfs/supervisor.lisp][=supervisor.lisp=]]        | the menu loop, =show-input-devices= / =show-net-interfaces=, =init-toplevel= — last, as the entry point                                                                                                                                                  |
 
 ** Ordering constraints
