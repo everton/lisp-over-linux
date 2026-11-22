@@ -12,7 +12,7 @@ Related docs:
 
 - [[file:sbcl-init.org][sbcl-init.org]] — SBCL Common Lisp as PID 1, with its glibc libraries in the
   initramfs.
-- [[file:kernel-config.org][kernel-config.org]] — every kernel option we enable and why (current tag: #33).
+- [[file:kernel-config.org][kernel-config.org]] — every kernel option we enable and why (current tag: #34).
 - [[file:framebuffer.org][framebuffer.org]] — the framebuffer and console, end to end.
 - [[file:background/background.org][background.org]] — the firmware/CPU/hardware concepts under this boot chain
   (UEFI handoff, x86 modes, USB-HID, multicore).
@@ -26,7 +26,7 @@ Related docs:
 #+end_example
 
 - *Status.* Works in QEMU + OVMF (UEFI) and on real hardware (a Dell XPS 13 9300).
-- *Kernel.* linux-7.3.4 (tag #33). Tag #16 was the first working build (glibc init), #17
+- *Kernel.* linux-7.3.4 (tag #34). Tag #16 was the first working build (glibc init), #17
   the same with a musl init ("Shrinking init with musl libc" below). Every tag since: [[file:kernel-config.org][kernel-config.org]]'s
   change log.
 - *Medium.* A USB stick with GPT and one ESP (type =ef00=, FAT32), the kernel

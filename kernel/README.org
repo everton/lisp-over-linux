@@ -9,7 +9,7 @@ gitignored =./linux= symlink ([[file:../README.org][../README.org]]). That tree 
 Linux plus one file that matters, the =.config=. This directory keeps a tracked
 *copy* of it so the kernel side of the project can't be lost.
 
-- *=config-7.3.4=* — verbatim snapshot of the live =linux/.config=; the current one (tag #33).
+- *=config-7.3.4=* — verbatim snapshot of the live =linux/.config=; the current one (tag #34).
 - *=config-7.2.5=* — Linux 7.2.5 (kernel tags #24–#32; that series is EOL).
 - *=config-7.1.3=* — Linux 7.1.3 (kernel tag #23; that series is EOL).
 

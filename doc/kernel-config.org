@@ -11,9 +11,9 @@ the kernel from scratch.
 
 - *Kernel.* =linux-7.3.4=, config at [[file:../linux/.config][=./linux/.config=]] (the gitignored symlink);
   the tracked copy is [[file:../kernel/config-7.3.4][=kernel/config-7.3.4=]].
-- *Current tag: #33* — a rebase onto Linux 7.3.4, no option chosen differently (the change log). The last tag to add a feature was #32, the webcam ([[#webcam-v4l2-usb-video][The webcam — V4L2 + USB Video Class, NEW in tag #32]]). The tags before it, one line each, are in
+- *Current tag: #34* — the brightness keys: ACPI-WMI and Dell's WMI hotkey driver ([[#brightness-keys-new-tag][Brightness keys — Dell WMI hotkeys, NEW in tag #34]]). The tags before it, one line each, are in
   the change log at the end.
-- *Size.* 1,219 =CONFIG_= lines are set at #33; most are auto-selected defaults.
+- *Size.* 1,227 =CONFIG_= lines are set at #34; most are auto-selected defaults.
   The tables list only the ones chosen on purpose.
 - *Reference hardware.* Where a row names a device, it's the one the image is
   tested on: a Dell XPS 13 9300 (Ice Lake i7-1065G7, NVMe, Intel AX201 Wi-Fi,
@@ -47,7 +47,9 @@ SMP|NR_CPUS|SCHED_SMT|SCHED_MC|SCHED_MC_PRIO|HOTPLUG_CPU|TREE_RCU|TINY_RCU|\
 CPU_FREQ|X86_INTEL_PSTATE|\
 KEXEC|KEXEC_CORE|KEXEC_FILE|KEXEC_SIG|CRASH_DUMP|EFI_RUNTIME_MAP|\
 MEDIA_SUPPORT|MEDIA_SUPPORT_FILTER|MEDIA_CAMERA_SUPPORT|MEDIA_USB_SUPPORT|VIDEO_DEV|\
-USB_VIDEO_CLASS|USB_VIDEO_CLASS_INPUT_EVDEV|MEDIA_SUBDRV_AUTOSELECT)=' .config | sort
+USB_VIDEO_CLASS|USB_VIDEO_CLASS_INPUT_EVDEV|MEDIA_SUBDRV_AUTOSELECT|\
+X86_PLATFORM_DEVICES|ACPI_WMI|X86_PLATFORM_DRIVERS_DELL|DELL_SMBIOS|DELL_SMBIOS_WMI|\
+DELL_WMI|ACPI_VIDEO|BACKLIGHT_CLASS_DEVICE|DRM_I915)=' .config | sort
 
 # binfmt handlers (what executable formats the kernel can load):
 grep -E 'CONFIG_BINFMT' .config
@@ -73,7 +75,12 @@ grep -cE '^CONFIG_CRASH_DUMP=y' .config      # expect 0
 grep -cE '^CONFIG_USB_VIDEO_CLASS=y' .config  # expect 1
 grep -cE '^CONFIG_MEDIA_ANALOG_TV_SUPPORT=y' .config  # expect 0
 
-# how many options are set (1,219 at #33):
+# the brightness keys are ON since tag #34 (see Brightness keys) — no backlight driver:
+grep -cE '^CONFIG_DELL_WMI=y' .config        # expect 1
+grep -cE '^CONFIG_ACPI_VIDEO=y' .config      # expect 0 (it would claim the keys, and does nothing without i915)
+grep -cE '^CONFIG_FW_LOADER_USER_HELPER=y' .config  # expect 0 (DELL_RBU's select; must stay off)
+
+# how many options are set (1,227 at #34):
 grep -c '^CONFIG_' .config
 #+end_src
 
@@ -454,6 +461,71 @@ of a device's parts), =V4L2_ASYNC= / =V4L2_FWNODE= / =VIDEO_V4L2_I2C= /
 =VIDEO_CAMERA_LENS= (a menu with nothing chosen in it), and =DMA_SHARED_BUFFER=
 (dma-buf, which videobuf2 selects), and with it =NET_DEVMEM=, whose default follows it.
 
+* 13. Brightness keys — Dell WMI hotkeys, NEW in tag #34
+:PROPERTIES:
+:CUSTOM_ID: brightness-keys-new-tag
+:END:
+
+Two halves: the *keys* (F6 / F7 on the XPS 13 9300 are brightness down / up) are
+a kernel job; *setting* the brightness needs no kernel option at all.
+
+*The light.* The panel's backlight is a PWM signal from the GPU's display engine:
+a counter runs from 0 to =FREQ= and the light is on while it is below =DUTY=. On
+Debian the i915 driver owns those registers (=/sys/class/backlight/intel_backlight=).
+We have no i915 — the screen is the firmware's framebuffer
+([[#display-laptop-screen-blank][Display — why the laptop screen is not blank]]) — but the firmware switched the PWM on and
+nothing has touched it since, so a brightness change is one write of =DUTY=.
+=lol-rootd= does it through the GPU's PCI BAR, =/sys/bus/pci/devices/0000:00:02.0/resource0=
+([[file:../initramfs/preinit.c::static void do_backlight][=do_backlight=]]), at i915's =BXT_BLC_PWM_*= offsets (0xC8250/54/58,
+[[file:../linux/drivers/gpu/drm/i915/display/intel_backlight_regs.h][=intel_backlight_regs.h=]]), which i915's =cnp_setup_backlight= uses on every PCH from
+Cannon Point on. The XPS's PCH is Ice Point (=00:1f.0= is =8086:3482=,
+=0x3482 & 0xff80= = =0x3480=, [[file:../linux/drivers/gpu/drm/i915/display/intel_pch.c][=intel_pch.c=]]'s ICP). That BAR needs only
+=CONFIG_PCI=, and =STRICT_DEVMEM= / lockdown are off, so root may map it. The Lisp
+side is [[file:../initramfs/backlight.lisp][=backlight.lisp=]]; the request is [[file:storage.org::#lol-rootd-process-stays][lol-rootd's]] signal 43.
+
+*The keys.* On Debian, F6 / F7 reach two evdev devices, "Video Bus" (=acpi_video=)
+and "Dell WMI hotkeys" (=dell-wmi=). We take the second:
+
+| Option                          | State | Role |
+|---------------------------------+-------+------|
+| =CONFIG_X86_PLATFORM_DEVICES=   | y     | the menu of x86 laptop drivers (=drivers/platform/x86/Kconfig=) |
+| =CONFIG_ACPI_WMI=               | y     | ACPI-WMI, the firmware's event and method interface that vendor drivers use (=drivers/platform/wmi/=) |
+| =CONFIG_X86_PLATFORM_DRIVERS_DELL= | y  | the Dell submenu; adds no code itself |
+| =CONFIG_DELL_SMBIOS= + =_WMI=   | y     | Dell's SMBIOS calling interface over WMI: =DELL_WMI= depends on it |
+| =CONFIG_DELL_WMI=               | y     | the hotkey driver: WMI events 0xe005 / 0xe006 become =KEY_BRIGHTNESSDOWN= / =UP= on the "Dell WMI hotkeys" evdev |
+| =CONFIG_ACPI_VIDEO=             | n     | see below |
+
+/Pulled in by =make olddefconfig=:/ =DELL_WMI_DESCRIPTOR= and =INPUT_SPARSEKMAP=
+(both =select=-ed by =DELL_WMI=).
+
+/Set off by hand:/ the other Dell drivers under the menu. With =MODULES= off a
+=default m= is a =y=, so turning the menu on also turned on =DCDBAS= + =DELL_SMBIOS_SMM=,
+=DELL_RBU= (BIOS update, which =select=-s =FW_LOADER_USER_HELPER= — a firmware request
+that waits for a userspace helper we do not have; it has its own prompt, so it stays
+=y= after =DELL_RBU= goes, and was set off by name), =DELL_RBTN=, =DELL_PC=,
+=DELL_SMO8800=, =DELL_WMI_AIO=, =DELL_WMI_DDV=, =DELL_WMI_LED=, =DELL_WMI_SYSMAN= (+ =FW_ATTR_CLASS=)
+and =WMI_BMOF=.
+
+*Why not =ACPI_VIDEO=.* It is the "Video Bus" device, but on a machine with an
+Intel OpRegion its =acpi_video_init= returns without registering and waits for
+i915 to call =acpi_video_register()= ([[file:../linux/drivers/acpi/acpi_video.c][=drivers/acpi/acpi_video.c=]]) — with no
+i915 it never would. It would also do harm built in: =dell-wmi= drops the brightness
+keys when =acpi_video_handles_brightness_key_presses()= says ACPI video has them, and
+its backlight (=_BCM=) usually works by asking i915 through the OpRegion.
+
+*Why not i915.* It would own the display: the framebuffer becomes its own, with
+GuC/DMC firmware to ship and a modeset at boot. Far beyond a brightness key.
+
+*What reads the keys.* [[file:../initramfs/fb-browser.lisp::defun input-device-kind][=input-device-kind=]] opens the "Dell WMI hotkeys" evdev
+as a =:hotkeys= device — EV_KEY with no autorepeat, which is why the keyboard rule
+does not take it, recognised by =KEY_BRIGHTNESSUP= in its key bitmap — and
+[[file:../initramfs/backlight.lisp::defun brightness-key][=brightness-key=]] acts on the two codes.
+
+*Not yet verified on the laptop.* Whether the XPS's firmware sends the WMI events
+for F6 / F7 (Dell's do, alongside the ACPI notify, on most models) and the PWM write
+itself: neither QEMU device exists, so tag #34 was tested only by building and by the
+host checks of the parts that need no hardware.
+
 * Deliberately OFF (and what it would take to turn on)
 
 ** Sound through the DSP, HDMI audio, USB and Bluetooth audio — OFF (tag #29)
@@ -526,6 +598,7 @@ QEMU+OVMF unless noted.
 | #31 | kexec: =KEXEC_FILE= (+ =KEXEC_CORE=, =EFI_RUNTIME_MAP=), =CRASH_DUMP= off ([[#restarting-kexec-new-tag][Restarting — kexec, NEW in tag #31]]). 4,428,800 bytes. Tested by =poc/update-test.lisp= and =check-update.lisp=.                                                                   |
 | #32 | Webcam: =MEDIA_SUPPORT= + filter, =MEDIA_CAMERA_SUPPORT=, =MEDIA_USB_SUPPORT=, =VIDEO_DEV=, =USB_VIDEO_CLASS= ([[#webcam-v4l2-usb-video][The webcam — V4L2 + USB Video Class, NEW in tag #32]]). 1,203 =CONFIG_= lines, 4,555,776 bytes. Booted on the XPS 13 (camera in a video call); not in QEMU.     |
 | #33 | Rebased 7.2.5 → 7.3.4 (7.2 went EOL at 7.2.15). =olddefconfig= dropped 2 symbols and added 18, none of them chosen here: 7.3 folded =PROC_SYSCTL= into =SYSCTL= ("Sysctl support (/proc/sys)", still =y=, so preinit's =kernel.panic= write stands) and dropped the arch-internal =HAVE_GENERIC_VDSO=; the rest are arch/vendor/crypto-library defaults. The audit grep above gives the same 104 lines. 1,219 =CONFIG_= lines, 4,588,544 bytes. Tested by the guest suite in QEMU (=check-update.lisp= kexecs into it); not yet booted on the XPS 13. |
+| #34 | Brightness keys: =X86_PLATFORM_DEVICES=, =ACPI_WMI=, =X86_PLATFORM_DRIVERS_DELL=, =DELL_SMBIOS= (+ =_WMI=), =DELL_WMI= ([[#brightness-keys-new-tag][Brightness keys — Dell WMI hotkeys, NEW in tag #34]]); the other Dell drivers and =FW_LOADER_USER_HELPER= set off. 1,227 =CONFIG_= lines, 4,596,736 bytes. Built; not yet booted. |
 
 *Pitfalls seen across tags:*
 
@@ -535,5 +608,8 @@ QEMU+OVMF unless noted.
 - *A kernel rebase.* Audit the chosen options by name before building; at #24
   =INPUT_MOUSEDEV= had to stay =n= ([[file:input.org][input.org]] finds the pointer by capability
   mask instead).
+- *A menu turned on turns on its defaults.* With =MODULES= off every =default m=
+  under a new menu becomes =y= (the Dell menu, #34): diff the =CONFIG_= lines
+  before and after =olddefconfig= and set off what was not chosen.
 - *Build times.* LED headers (#29) and =SMP= (#30) touch most of the tree: a full
   rebuild of ~6 minutes on 8 jobs, not the incremental ~20 s.
