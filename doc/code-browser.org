@@ -1990,12 +1990,13 @@ under it, as Org Babel does. What remains:
 
 - *Mentions that aren't marked up.* A name written as a plain word in prose, not
   as inline code, isn't resolved: prose is full of words that are also symbols.
-- *A third-party library's own source, browsable.* Either load-record it at build time
-  (its source baked into the registry, no disk needed), or read it on demand from its
-  files via =sb-introspect= source locations ([[#model-layer-unit-code][The model layer — what is a "unit of code" in Lisp?]]'s layered =source-of=). No
-  per-library patching either way. A library goes into the image at *build* time (the
-  frozen heap can't =require= at runtime), and its inline entry points must not cost
-  live editing ([[file:processes.org::#sb-posix-audit-nothing][processes.org, sb-posix — the audit, and why nothing was migrated]]).
+- *A third-party library's own source, browsable* — done the second way: read on
+  demand from its files via =sb-introspect= source locations ([[#model-layer-unit-code][The model layer — what is a "unit of code" in Lisp?]]'s
+  layered =source-of=), with no per-library patching. Libraries come through Quicklisp,
+  baked at build time or loaded in the running image from the shared checkout
+  ([[file:libraries.org][libraries.org]]); their inline entry points must still not cost live editing
+  ([[file:processes.org::#sb-posix-audit-nothing][processes.org, sb-posix — the audit, and why nothing was migrated]]). What remains
+  is a library in the module index, grouped by its ASDF system.
 
 * 9. Risks, honestly
 :PROPERTIES:

@@ -144,6 +144,7 @@ LISP_SOURCES=(
   "$INITRAMFS_DIR/file-out.lisp"     # write live edits back into the checkout's .lisp files (uses journal)
   "$INITRAMFS_DIR/desk.lisp"         # the desk: tabs + Workspace text saved/restored (uses every subject)
   "$INITRAMFS_DIR/update.lisp"       # SuperL-q "Install the new build and restart": stage, lol-rootd, kexec
+  "$INITRAMFS_DIR/libraries.lisp"    # third-party libraries at runtime: (quickload "x"), kept across boots, the view
   "$INITRAMFS_DIR/lock.lisp"         # the stage screensaver, the screen lock (Debian password via lol-rootd), idle blanking
   "$INITRAMFS_DIR/power.lisp"        # suspend to idle (tag #35), the lid and power buttons, the battery running low
   "$INITRAMFS_DIR/supervisor.lisp"   # the menu loop + init-toplevel (entry)
@@ -245,6 +246,11 @@ printf '(require :sb-bsd-sockets)\n' >> "$BUILD_LISP"
 # wrapper references its package, so require it before loading registry.lisp.
 printf '(require :sb-introspect)\n' >> "$BUILD_LISP"
 printf '(load "%s")\n' "$REGISTRY_SRC" >> "$BUILD_LISP"   # defines load-recording
+# Third-party libraries (doc/libraries.org): Quicklisp from the checkout's
+# sources/quicklisp/ (./deps.sh quicklisp), the systems libraries.lisp names, loaded
+# BEFORE our modules so a module may use them. No Quicklisp: a warning, not a failure.
+printf '(load-recording "%s")\n' "$INITRAMFS_DIR/quicklisp.lisp" >> "$BUILD_LISP"
+printf '%s\n' '(if (quicklisp-installed-p) (load-baked-libraries) (format t "~&WARNING: no Quicklisp in ~a - libraries.lisp not baked (./deps.sh quicklisp)~%%" (quicklisp-home)))' >> "$BUILD_LISP"
 # ONE compilation unit around every module: a call to a function defined in a later
 # file (or further down the same one) is not reported file by file — about 350
 # lines of STYLE-WARNINGs that hid the real ones — but once, at the end, and only

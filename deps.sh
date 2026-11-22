@@ -21,6 +21,10 @@
 #
 #   ./deps.sh status               # show where the symlinks currently point
 #
+#   ./deps.sh quicklisp            # Quicklisp into ./sources/quicklisp/ (signature-
+#                                  # checked, every fetch over HTTPS) and the
+#                                  # libraries libraries.lisp names (doc/libraries.org)
+#
 # After this, build with ./build.sh (userland) or ./build.sh --kernel.
 
 set -euo pipefail
@@ -97,12 +101,43 @@ cmd_status() {
   done
 }
 
+# Quicklisp's release signing key, as https://www.quicklisp.org/beta/ publishes it.
+QL_KEY_FPR="D7A3489DDEFE32B7D0E7CC61307965AB028B5FF7"
+
+cmd_quicklisp() {
+  [ -x "$HERE/sbcl/run-sbcl.sh" ] || die "./sbcl is not linked (./deps.sh sbcl or link sbcl)"
+  have curl || die "need curl (it checks the TLS certificates)"
+  have gpg  || die "need gpg to check quicklisp.lisp's signature"
+  local dl="$SRC/quicklisp-installer"
+  mkdir -p "$dl"
+  say "Fetching quicklisp.lisp, its signature and the release key (HTTPS)"
+  for f in quicklisp.lisp quicklisp.lisp.asc release-key.txt; do
+    curl -sSfL --proto '=https' -o "$dl/$f" "https://beta.quicklisp.org/$f"
+  done
+  say "Checking the signature against $QL_KEY_FPR"
+  local gh; gh="$(mktemp -d)"
+  GNUPGHOME="$gh" gpg -q --import "$dl/release-key.txt" 2>/dev/null
+  GNUPGHOME="$gh" gpg --with-colons --fingerprint 2>/dev/null | grep -q "^fpr:::::::::$QL_KEY_FPR:" \
+    || { rm -rf "$gh"; die "release-key.txt is not the key with fingerprint $QL_KEY_FPR"; }
+  GNUPGHOME="$gh" gpg --status-fd 1 --verify "$dl/quicklisp.lisp.asc" "$dl/quicklisp.lisp" 2>/dev/null \
+    | grep -q "VALIDSIG $QL_KEY_FPR" \
+    || { rm -rf "$gh"; die "quicklisp.lisp's signature does not verify"; }
+  rm -rf "$gh"
+  say "Installing into $SRC/quicklisp/ and loading libraries.lisp's systems"
+  SBCL_HOME="$HERE/sbcl/obj/sbcl-home" "$HERE/sbcl/src/runtime/sbcl" \
+    --core "$HERE/sbcl/output/sbcl.core" --no-userinit --no-sysinit --non-interactive \
+    --load "$HERE/initramfs/quicklisp.lisp" \
+    --eval "(install-quicklisp \"$dl/quicklisp.lisp\"
+                               :dist-version (getf (read-library-manifest) :dist-version))"
+}
+
 case "${1:-}" in
   link)   shift; cmd_link "$@" ;;
   kernel) shift; cmd_kernel "$@" ;;
   sbcl)   shift; cmd_sbcl "$@" ;;
   status) cmd_status ;;
+  quicklisp) cmd_quicklisp ;;
   ""|-h|--help)
     sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) die "unknown command: $1  (try: link | kernel | sbcl | status)";;
+  *) die "unknown command: $1  (try: link | kernel | sbcl | status | quicklisp)";;
 esac

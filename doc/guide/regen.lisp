@@ -389,7 +389,7 @@
      "poc/inflate.lisp" "poc/deflate.lisp" "poc/image.lisp" "poc/clipboard.lisp" "poc/org.lisp" "initramfs/ansi.lisp")
     ("model" "the image describing itself: captured source, CLOS via the MOP, SBCL's own source"
      "initramfs/registry.lisp" "initramfs/model.lisp" "initramfs/sbcl-source.lisp"
-     "initramfs/sandbox.lisp")
+     "initramfs/sandbox.lisp" "initramfs/quicklisp.lisp" "initramfs/libraries.lisp")
     ("present protocol" "subjects -> views of items + commands; pure, headless"
      "initramfs/present.lisp" "initramfs/tour.lisp" "initramfs/file-views.lisp"
      "initramfs/worker.lisp" "initramfs/worker-live.lisp" "initramfs/examples.lisp" "initramfs/stage.lisp"

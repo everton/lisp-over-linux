@@ -198,6 +198,16 @@ bootstrap):
 
 =build.sh= expects =sbcl/src/runtime/sbcl= and =sbcl/output/sbcl.core= to exist.
 
+*** Third-party libraries (Quicklisp)
+
+#+begin_src sh
+  ./deps.sh quicklisp     # into ./sources/quicklisp/, signature-checked, over HTTPS
+#+end_src
+
+Installs Quicklisp and the libraries =libraries.lisp= names, which the build then
+bakes into the image; without it the build warns and goes on
+([[file:doc/libraries.org][libraries.org]]).
+
 ** 4. Build
 
 #+begin_src sh

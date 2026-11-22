@@ -321,6 +321,19 @@
                   (sb-kernel:dsd-name (cdr info))
                   (cdr info))))))
 
+(defun reference-origin (name kind)
+  "Whose NAME is, for SHOW-REFERENCE's header: a third-party library's (its source
+   file is under Quicklisp's tree — doc/libraries.org), else SBCL's own."
+  (let* ((where (where-defined name (if (eq kind :variable) :variable :function)))
+         (path (and where (namestring where)))
+         (home (and (fboundp 'quicklisp-home) (ignore-errors (funcall 'quicklisp-home))))
+         (soft (and path home (search "/software/" path))))
+    (if (and soft (search home path))
+        (let* ((rest (subseq path (+ soft 10)))
+               (release (subseq rest 0 (position #\/ rest))))
+          (format nil "a library, Quicklisp's ~a, compiled into the image" release))
+        "SBCL's own, compiled into the core")))
+
 (defun show-reference (name)
   "The fallback for a symbol NOT in our registry — a CL/SBCL builtin, or anything
    compiled into the core. The core is machine code, so print what the image CAN
@@ -342,7 +355,7 @@
     (if (null k)
         (format t "~&; ~s is not defined in this image.~%" name)
         (progn
-          (format t "~&; ~(~a~) ~s   [reference — SBCL's own, compiled into the core]~%" k name)
+          (format t "~&; ~(~a~) ~s   [reference — ~a]~%" k name (reference-origin name k))
           (let ((ll (ignore-errors (sb-introspect:function-lambda-list name))))
             (when ll (format t ";   lambda list: ~a~%" ll)))
           (let ((doc (or (documentation name 'function) (documentation name 'variable))))

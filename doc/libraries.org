@@ -1,0 +1,131 @@
+#+TITLE: Third-party libraries — Quicklisp, on the build host and in the running image
+#+STARTUP: showall
+
+The image is a *frozen heap* ([[file:sbcl-init.org::#frozen-heap][sbcl-init.org, The frozen heap]]): what it can call is
+what was in memory when =save-lisp-and-die= wrote it. That used to mean "no
+libraries at all". Two facts change it. The image *compiles at runtime*
+([[file:inspector-history.org::#runtime-arithmetic-did-compile][inspector-history.org, the guest compile bug]] is why that is true). And the checkout
+lives under =/home=, which the image shares with Debian ([[file:storage.org][storage.org]]). So a library
+can be baked in at build time /and/ loaded later, from the same files.
+
+* The one tree
+:PROPERTIES:
+:CUSTOM_ID: one-tree
+:END:
+
+| Where (in the checkout, gitignored) | What                                                                          |
+|-------------------------------------+-------------------------------------------------------------------------------|
+| =sources/quicklisp/=                | the Quicklisp client and its dist: archives, unpacked releases                |
+| =sources/fasl-cache/=               | every library's compiled files — ASDF's /output translations/ point here      |
+| =libraries.lisp= (tracked)          | the manifest: the pinned dist version and the systems the build bakes         |
+| =~/.lol/libraries.lisp=             | the systems loaded in the running image, loaded again at every boot (0600)    |
+
+*Why one fasl cache works for both.* A fasl is only loadable by the SBCL that wrote
+it (same version, same build features). The build host runs =./sbcl=, and the image
+/is/ =./sbcl= saved with our code in it, so a library compiled on either side loads
+on the other. ASDF's default cache (=~/.cache/common-lisp/=) would split them by
+nothing but habit, so [[file:../initramfs/quicklisp.lisp::defun configure-asdf][=configure-asdf=]] names the checkout's instead.
+
+*Why the checkout's path is the same in the image.* =/home= is the host's own
+directory, bind-mounted, so =/home/<user>/lisp-over-linux/...= names the same files
+on both sides. [[file:../initramfs/quicklisp.lisp][=quicklisp.lisp=]] takes the path from =*load-truename*= while
+the build loads it, and the saved heap keeps it.
+
+* Installing: =./deps.sh quicklisp=
+:PROPERTIES:
+:CUSTOM_ID: installing
+:END:
+
+1. *The installer, checked.* =quicklisp.lisp=, its signature and Quicklisp's release
+   key are fetched over HTTPS. The key must have the fingerprint
+   =D7A3 489D DEFE 32B7 D0E7 CC61 3079 65AB 028B 5FF7= — the one
+   [[https://www.quicklisp.org/beta/][quicklisp.org/beta]] publishes, pinned in =deps.sh= — and the signature must
+   verify (gpg's =VALIDSIG=), or nothing is run.
+2. *The client and the dist, over TLS.* Quicklisp fetches over plain HTTP, and its
+   dist files name =http://= URLs; the checksums of the archives come the same way,
+   so they protect against a damaged download, not a hostile network.
+   =beta.quicklisp.org= also answers HTTPS, so every fetch is rewritten to
+   =https://= ([[file:../initramfs/quicklisp.lisp::defun https-url][=https-url=]]) and made by something that checks certificates:
+   =curl= on the build host, the image's own client in the running image
+   ([[file:networking.org][networking.org]]'s =http-request=, the host's OpenSSL). Two fetchers are
+   replaced: the installer's (=qlqs-http:fetch=) and the client's (=ql-http='s
+   =*fetch-scheme-functions*=). The client's has to be replaced in a narrow
+   window — after its code is loaded, before it installs the first dist — which is
+   what Quicklisp's own =local-init/= hook is for: =quicklisp:setup= loads
+   =local-init/*.lisp= first. Ours, =local-init/lol-https.lisp=, does it.
+3. *The pinned dist.* =:dist-version= in =libraries.lisp=; the installer's own
+   version option builds a path without the dist's name (=/dist/2026-01-01/=),
+   which the server refuses with 403, so [[file:../initramfs/quicklisp.lisp::defun dist-url][=dist-url=]] spells it.
+4. *The manifest's systems, once.* So that =./build.sh= needs no network.
+
+* Building: the baked libraries
+:PROPERTIES:
+:CUSTOM_ID: baked
+:END:
+
+=build.sh= loads =quicklisp.lisp= (recorded, like every module) right after the
+registry, then [[file:../initramfs/quicklisp.lisp::defun load-baked-libraries][=load-baked-libraries=]]: =ql:quickload= of the manifest's systems,
+from the disk. Then our modules — so a module may use a library. Without
+=sources/quicklisp/= the build only warns. ASDF and the Quicklisp client are in the
+heap too; ASDF clears its configuration when the image is saved, and
+[[file:../initramfs/quicklisp.lisp::defun ensure-quicklisp][=ensure-quicklisp=]] sets it again on first use.
+
+Before adding a library to the manifest, check it against the =sb-posix= rule: an
+entry point declared =inline= is expanded into every caller, which then cannot be
+recompiled in the image without it ([[file:processes.org::#sb-posix-audit-nothing][processes.org, the sb-posix audit]]) — =sb-posix='s
+expansions name alien types that don't survive the save. Alexandria declares 23
+functions inline, all plain Lisp: their expansions are in the image
+(=(sb-int:info :function :inlining-data 'alexandria:clamp)=), and a caller compiled in
+the running image — =(defun zz-clamp (x) (alexandria:clamp x 0 10))= — works.
+
+* In the running image
+:PROPERTIES:
+:CUSTOM_ID: running-image
+:END:
+
+- =(quickload "cl-ppcre")= ([[file:../initramfs/libraries.lisp::defun quickload][=quickload=]]): fetched if needed, compiled into the
+  shared cache, loaded, and recorded in =~/.lol/libraries.lisp=.
+- *At boot* ([[file:../initramfs/libraries.lisp::defun boot-load-libraries][=boot-load-libraries=]], before the journal's replay, whose
+  definitions may use them): each recorded library the build did not bake is loaded
+  again — from the disk only. One that is no longer installed is logged and skipped:
+  a boot never waits on the network.
+- *SBCL's contribs.* A library may =(require :sb-posix)=. Contribs are fasls under
+  SBCL's /home/ (=./sbcl/obj/sbcl-home/contrib/=), which the running image doesn't
+  know — it was started without =SBCL_HOME=. The home the build ran with is baked
+  (=*build-sbcl-home*=) and put back at boot when the disk has it.
+- *The libraries view* (SuperL-Space "libraries"): the tree, the baked systems, those
+  loaded since boot, those recorded but not loaded; =l= loads one, =b= adds the
+  selected one to the checkout's =libraries.lisp= (its comments kept) so the next
+  build bakes it.
+- *Browsing a library.* =M-.= on =alexandria:flatten= shows its source, read-only,
+  from =sources/quicklisp/dists/quicklisp/software/...=: SBCL records each
+  definition's file and position, and the reader [[file:../initramfs/sbcl-source.lisp][=sbcl-source.lisp=]] uses for
+  SBCL's own source takes a physical path as it is. The header says whose it is
+  ([[file:../initramfs/registry.lisp::defun reference-origin][=reference-origin=]]).
+
+* Tests
+:PROPERTIES:
+:CUSTOM_ID: tests
+:END:
+
+=poc/libraries-test.lisp= (20 checks; after =./build.sh=) drives the *saved image*
+in its =repl= role with a scratch =HOME=: Alexandria baked and working, a library's
+source read from the disk and labelled as such, SBCL's home put back, a runtime
+=quickload= of =split-sequence= (installed by the build host's =curl= for the test,
+removed afterwards) recorded 0600 and loaded again by the next "boot", and =b= on a
+copy of the manifest. That the client's fetches go through =fetch-over-https= was
+seen by tracing it during a =quickload=.
+
+* Pitfalls
+:PROPERTIES:
+:CUSTOM_ID: pitfalls
+:END:
+
+- *HTTPS in the image needs the host.* Its OpenSSL is the host's, loaded from
+  =/mnt/host= ([[file:networking.org][networking.org]]). A diskless boot, or the image run outside the
+  laptop, says so instead of fetching; libraries already on the disk still load.
+- *=:silent t= hides a trace.* =ql:quickload :silent t= rebinds the output streams,
+  so =trace= printed nothing and the fetch looked bypassed — it was not; with
+  =:silent nil= the call shows.
+- *The installer's =:dist-version=.* It builds =/dist/<version>/distinfo.txt=; the
+  server answers 403. Use =:dist-url= (=dist-url=).

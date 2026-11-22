@@ -127,6 +127,9 @@
   ;; guarded on its own — a bad one is skipped and reported, never fatal
   ;; (journal.lisp, doc/session-persistence.org). The net REPL is up first, so a
   ;; boot that misbehaves here can still be looked at.
+  ;; third-party libraries loaded in earlier sessions (libraries.lisp) — before the
+  ;; journal, whose definitions may use them; from the disk only, never the network
+  (when (fboundp 'boot-load-libraries) (ignore-errors (funcall 'boot-load-libraries)))
   (boot-replay-journal)
   ;; Boot straight INTO the environment: it is what the machine is for. The menu
   ;; below is the fallback — you land there when you leave the environment
