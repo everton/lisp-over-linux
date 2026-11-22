@@ -7,7 +7,7 @@
 <!--
   doc/status.html — one page: what is built, what is in progress, what is owed.
   Hand-written from each doc's own status lines (2026-10-20, kernel tag #32,
-  main at 5b9e073). The docs stay the truth: when a row here and a doc disagree,
+  main at 5b9e073; the daily-driver gaps added 2026-11-22, tag #34). The docs stay the truth: when a row here and a doc disagree,
   fix this page. Everything on it is drawn from the EFFORTS table in the script
   below, so the map, the open list and the details cannot disagree. Offline by
   design, like doc/guide/: no fonts, no CDN.
@@ -68,6 +68,7 @@ h1 { font-size: 1.5rem; margin: 0; }
 .pip.idea { background: transparent; box-shadow: inset 0 0 0 1.5px var(--idea); }
 .pip.built { background: var(--built); }
 .tick { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--built); }
+.tick.planned { background: transparent; box-shadow: inset 0 0 0 1.5px var(--built); }
 
 /* ---- what is open ---- */
 section { margin-top: 2.2rem; }
@@ -160,6 +161,8 @@ in the same turn as the doc it cites (AGENTS.md, “Keep the docs in sync with r
 /* The one table everything above is drawn from.
    s: "wip" in progress or unproven where it matters, "owed" a doc names it as owed,
       "idea" optional / recorded but not asked for.
+   planned: true = asked for but not built yet (the daily-driver gaps, 2026-11-22);
+      drawn with a hollow tick, and the verdict counts it apart.
    Text is trusted HTML (written here, not read from anywhere). */
 var LAYERS = [
   ["machine", "The machine", "kernel, boot, devices"],
@@ -168,7 +171,7 @@ var LAYERS = [
 ];
 var EFFORTS = [
   // ---- the machine ----
-  { id: "base", layer: "machine", name: "EFISTUB + SBCL as PID 1", tag: "7.3.4 (#33) · SBCL 2.6.10",
+  { id: "base", layer: "machine", name: "EFISTUB + SBCL as PID 1", tag: "7.3.4 (#34) · SBCL 2.6.10",
     what: "The bzImage as the EFI app, separate initrd, C preinit shim, Lisp supervisor, <code>logcount-fix</code> patching SBCL; also boots from the host's GRUB.",
     docs: [["micro-distro.org"], ["sbcl-init.org"], ["kernel-config.org"]],
     items: [] },
@@ -199,6 +202,20 @@ var EFFORTS = [
   { id: "kbd", layer: "machine", name: "Two keyboard layouts", tag: "us,br",
     what: "The host's layouts on the console: Right Alt held for pt-BR, Caps Lock toggles, dead keys, UTF-8 typed; <code>check-keyboard.lisp</code>.",
     docs: [["input.org", "“Why the tty is not enough”"]], items: [] },
+  { id: "backlight", layer: "machine", name: "Panel brightness", tag: "#34",
+    what: "No i915, so <code>lol-rootd</code> (signal 43) writes the GPU's PWM duty register; F6/F7 from the Dell WMI hotkeys evdev; the level restored from <code>~/.lol/settings</code> at boot.",
+    docs: [["kernel-config.org", "“Brightness keys”"]],
+    items: [ { s: "wip", t: "The WMI key events and the PWM write on the laptop", src: ["kernel-config.org", "“Brightness keys”"] } ] },
+  { id: "power", layer: "machine", name: "Suspend, lid, battery, thermal", tag: "planned #35", planned: true,
+    what: "Suspend to idle (s2idle on efifb) through <code>lol-rootd</code>; the lid switch and power/sleep keys read from their evdevs; a low-battery action (warn, suspend, save and power off); the package temperature in the tray.",
+    docs: [["kernel-config.org"], ["input.org"]],
+    items: [ { s: "owed", t: "Kernel #35: <code>PM</code>, <code>SUSPEND</code>, <code>INTEL_IDLE</code>, the menu/teo governors", src: ["kernel-config.org", "(to come)"] },
+             { s: "owed", t: "Lid close suspends; the panel back on wake decides whether i915 is needed", src: ["input.org", "(to come)"] },
+             { s: "owed", t: "Battery thresholds and the thermal readout", src: ["systray.org", "(to come)"] } ] },
+  { id: "display", layer: "machine", name: "External displays", tag: "design first", planned: true,
+    what: "Needs i915 + DRM (fbdev emulation keeps <code>/dev/fb0</code>). Designed only after the suspend result on efifb.",
+    docs: [["framebuffer.org", "“Limits: efifb vs DRM/KMS”"]],
+    items: [ { s: "idea", t: "A design for i915, its firmware and one canvas per output", src: ["framebuffer.org", "(to come)"] } ] },
 
   // ---- the environment ----
   { id: "browser", layer: "env", name: "Code browser", tag: "phases 0–7",
@@ -218,6 +235,14 @@ var EFFORTS = [
     what: "Per-Accept journal with guarded replay at boot, the desk (tabs, Workspace text), file-out into the checkout, the leave menu; all under <code>~/.lol/</code>.",
     docs: [["session-persistence.org"]],
     items: [ { s: "idea", t: "Phase 5, image snapshots (fork + <code>save-lisp-and-die</code>)", src: ["session-persistence.org", "“Image snapshots — not built”"] } ] },
+  { id: "lock", layer: "env", name: "Screen lock + screensaver", tag: "planned", planned: true,
+    what: "A full-screen stage as the screensaver; the lock unlocks with your own Debian password, which <code>lol-rootd</code> checks with the host's <code>unix_chkpwd</code>; idle blanking and idle suspend.",
+    docs: [["storage.org"]],
+    items: [ { s: "owed", t: "The lock, the screensaver, idle blanking", src: ["storage.org", "(to come)"] } ] },
+  { id: "libs", layer: "env", name: "Third-party libraries", tag: "planned", planned: true,
+    what: "Quicklisp in a project-local tree both the build host and the running image share; <code>libraries.lisp</code> lists what the build bakes (Alexandria first); a library loaded at runtime is reloaded at boot.",
+    docs: [["sbcl-init.org"], ["code-browser.org", "“Horizon”"]],
+    items: [ { s: "owed", t: "Quicklisp on both sides, Alexandria baked", src: ["sbcl-init.org", "(to come)"] } ] },
   { id: "procs", layer: "env", name: "Second processes", tag: "worker · live · sandbox",
     what: "A child process that contributes a view, a live one with handles and invalidation, and Accept tried in a child first. The <code>sb-posix</code> audit concluded “change nothing”.",
     docs: [["processes.org"]],
@@ -285,6 +310,14 @@ var EFFORTS = [
   { id: "files", layer: "apps", name: "File manager", tag: "SuperL-f",
     what: "Folders and files as subjects, safe save, create/rename/copy/move, the Spotter path grammar.",
     docs: [["file-manager.org"]], items: [] },
+  { id: "pdf", layer: "apps", name: "PDF pages", tag: "planned", planned: true,
+    what: "A PDF in the file manager rendered page by page by the host's <code>pdftoppm</code> in the container; its text by <code>pdftotext</code>.",
+    docs: [["file-manager.org"]],
+    items: [ { s: "owed", t: "Pages, zoom, the page's text", src: ["file-manager.org", "(to come)"] } ] },
+  { id: "git", layer: "apps", name: "Git", tag: "planned", planned: true,
+    what: "A repository as a subject: status, log, diffs coloured, stage/commit, push and pull in a run pane — the checkout file-out writes into first.",
+    docs: [["code-browser.org"]],
+    items: [ { s: "owed", t: "The repository view", src: ["code-browser.org", "(to come)"] } ] },
   { id: "previews", layer: "apps", name: "Image previews", tag: "",
     what: "Pure-Lisp INFLATE, PNG/GIF/BMP/…; JPEG/PSD/HDR through a 47 KB <code>libstbi.so</code>.",
     docs: [["previews.org"]], items: [] }
@@ -303,12 +336,13 @@ var DRIFT = [
   var ORDER = { wip: 0, owed: 1, idea: 2 };
   var n = { wip: 0, owed: 0, idea: 0 };
   EFFORTS.forEach(function (e) { e.items.forEach(function (it) { n[it.s]++; }); });
-  var clean = EFFORTS.filter(function (e) { return !e.items.some(function (it) { return it.s !== "idea"; }); }).length;
+  var clean = EFFORTS.filter(function (e) { return !e.planned && !e.items.some(function (it) { return it.s !== "idea"; }); }).length;
 
   // The verdict: the one sentence to read if you read nothing else.
-  $("verdict").innerHTML = "All <b>" + EFFORTS.length + "</b> pieces planned so far are built, and " + clean +
-    " have nothing open. What remains is <b class=\"w\">" + n.wip + " things unproven</b> (mostly on real hardware) and <b class=\"o\">" +
-    n.owed + " owed items</b>, concentrated in the agent, the web pane and the worker processes.";
+  var planned = EFFORTS.filter(function (e) { return e.planned; }).length;
+  $("verdict").innerHTML = "<b>" + (EFFORTS.length - planned) + "</b> pieces are built and " + planned +
+    " more are planned; " + clean + " have nothing open. What remains is <b class=\"w\">" + n.wip + " things unproven</b> (mostly on real hardware) and <b class=\"o\">" +
+    n.owed + " owed items</b>, concentrated in the planned pieces, the agent and the web pane.";
 
   // The map.
   $("map").innerHTML = LAYERS.map(function (L) {
@@ -316,7 +350,7 @@ var DRIFT = [
     return '<div class="layer"><h2>' + L[1] + ' <span>' + es.length + '</span></h2>' + es.map(function (e) {
       var its = e.items.slice().sort(function (a, b) { return ORDER[a.s] - ORDER[b.s]; });
       var pips = its.map(function (it) { return '<i class="pip ' + it.s + '"></i>'; }).join("");
-      return '<a class="row" href="#' + e.id + '" data-go="' + e.id + '"><i class="tick"></i><span class="nm">' + e.name +
+      return '<a class="row" href="#' + e.id + '" data-go="' + e.id + '"><i class="tick' + (e.planned ? ' planned' : '') + '"></i><span class="nm">' + e.name +
         '</span><span class="pips">' + pips + '</span><span class="tag">' + (e.tag || "") + '</span></a>';
     }).join("") + '</div>';
   }).join("");
@@ -338,7 +372,7 @@ var DRIFT = [
     return '<div class="layer-head">' + L[1] + '</div>' + EFFORTS.filter(function (e) { return e.layer === L[0]; }).map(function (e) {
       var its = e.items.slice().sort(function (a, b) { return ORDER[a.s] - ORDER[b.s]; });
       var pips = its.map(function (it) { return '<i class="pip ' + it.s + '"></i>'; }).join("");
-      return '<details class="piece" id="' + e.id + '"><summary><i class="tick"></i><span class="nm">' + e.name + '</span><span class="pips">' + pips + '</span><span class="tag">' + (e.tag || "") +
+      return '<details class="piece" id="' + e.id + '"><summary><i class="tick' + (e.planned ? ' planned' : '') + '"></i><span class="nm">' + e.name + '</span><span class="pips">' + pips + '</span><span class="tag">' + (e.tag || "") +
         '</span></summary><div class="body"><p>' + e.what + '</p>' +
         (its.length ? '<ul>' + its.map(function (it) { return '<li><span class="lbl ' + it.s + '">' + { wip: "unproven", owed: "owed", idea: "optional" }[it.s] + '</span>' + it.t + ' <span class="where">(' + src(e, it) + ')</span></li>'; }).join("") + '</ul>' : '') +
         '<div class="docs">Read: ' + e.docs.map(link).join("") + '</div></div></details>';
