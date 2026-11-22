@@ -466,8 +466,10 @@
       t)))
 
 (defmethod subject-key ((s subj-file) pane key state)
-  (declare (ignore state pane))
+  (declare (ignore state))
   (cond
+    ;; a PDF's pages and its text (initramfs/pdf.lisp)
+    ((and (fboundp 'pdf-pane-p) (funcall 'pdf-pane-p pane) (funcall 'pdf-key s pane key)) t)
     ;; a non-text file (an image, an archive, a hex dump): ^ goes to its folder
     ((eql key #\^) (open-folder-selecting (subj-file-path s)) t)
     ;; a video: p plays it full screen, w in a window (initramfs/player.lisp)
@@ -529,8 +531,9 @@
                                                 (human-size (length octets))))))))))))
 
 (defmethod subject-hints ((s subj-file) pane)
-  (declare (ignore pane))
   ;; a file shown as a LIST or an IMAGE (an archive, a picture, a broken link) — the
   ;; text ones are file panes and get the editor's hints instead
   (append (when (video-file-p (subj-file-path s)) '(("p" . "play") ("w" . "play in a window")))
+          (when (and (fboundp 'pdf-pane-p) (funcall 'pdf-pane-p pane))
+            '(("n/p" . "next/previous page") ("g" . "go to page") ("t" . "its text")))
           '(("y/Y" . "copy path / for a shell") ("^" . "its folder") ("bs" . "back") ("i" . "info via the menu"))))

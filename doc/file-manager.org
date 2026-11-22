@@ -230,6 +230,33 @@ frame from a tenth of the way in, with size, codecs and length in the title
 - *Opened.* Enter shows the same frame; =p= plays it full screen, =w= in a window
   ([[file:screencast.org::#playback-host-s-player][screencast.org, Playback: the host's player]]).
 
+** A PDF: its pages
+:PROPERTIES:
+:CUSTOM_ID: pdf
+:END:
+
+A *PDF* (=%PDF= at byte 0) previews as its first page and opens on the page it was
+last left at ([[file:../initramfs/pdf.lisp::defun pdf-view][pdf-view]]). PDF is a language for pages — fonts, vectors, images,
+compression — and drawing one is a library's job; the host's Debian has one,
+poppler, behind three programs of =poppler-utils=, run in the container like =ffmpeg=:
+
+| Program     | Gives                                                                 |
+|-------------+-----------------------------------------------------------------------|
+| =pdfinfo=   | the page count and the title                                          |
+| =pdftoppm=  | one page as a PNG, its long side 1600 px (=*pdf-page-pixels*=)        |
+| =pdftotext= | the text, =-layout= keeping the columns; pages split by a form feed |
+
+The same shape as the video frame: a page answers at once from a cache keyed by
+path, modification time and page, else /rendering page N…/ while one thread makes
+the newest page asked for; the =:pdf-pages= service re-presents the panes that show
+that file. In a PDF's pane: =n= / =p= (or PageDown / PageUp, Space) the next and
+previous page, Home / End the first and last, =g= a page by number, =t= the whole
+text in a pane of its own — a text view, so =C-s= searches it. Each file remembers
+its page for the session. What it doesn't do: zoom (the page is fitted to the pane),
+links, forms, annotations. The programs' output is read through
+[[file:../initramfs/containers.lisp::defun host-program-output][=host-program-output=]] — the host's program in the container, its standard output
+captured, no pty; on the build host, where there is no =lol-ct=, the program itself.
+
 | type                 | detected by                                                                                                                 | preview                                                                                                                  | open (Enter)                 | caps                                                                             |
 |----------------------+-----------------------------------------------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------+------------------------------+----------------------------------------------------------------------------------|
 | folder               | lstat                                                                                                                       | its listing                                                                                                              | the folder                   | 2 000 / 20 000 entries                                                           |
@@ -241,7 +268,8 @@ frame from a tenth of the way in, with size, codecs and length in the title
 | tar                  | =ustar= at byte 257                                                                                                         | member list (name, size, date), headers only                                                                             | same                         | 5 000 members                                                                    |
 | zip                  | =PK 03 04= / =PK 05 06=                                                                                                     | member list from the *central directory* (the index at the end), data never read                                         | same                         | 5 000 members; zip64 named, not parsed                                           |
 | ELF                  | =7F 45 4C 46=                                                                                                               | class, endianness, type, machine, entry; =PT_INTERP= → "dynamically linked, interpreter …" or "statically linked"; + hex | same                         | 4 KB of hex                                                                      |
-| other binary         | everything else                                                                                                             | a =file(1)=-style name (PDF, SQLite, cpio — an initramfs is one —, a bzImage, PSF, wasm, xz, …) + a hex dump             | same                         | 1 KB hex preview, 4 KB open                                                      |
+| PDF                  | =%PDF=                                                                                                                      | page 1, rendered by the host's =pdftoppm= ([[#pdf][A PDF: its pages]])                                                                     | the page it was left at; =n= / =p=, =g=, =t= its text | one page at a time, 1600 px                                                      |
+| other binary         | everything else                                                                                                             | a =file(1)=-style name (SQLite, cpio — an initramfs is one —, a bzImage, PSF, wasm, xz, …) + a hex dump             | same                         | 1 KB hex preview, 4 KB open                                                      |
 | FIFO, socket, device | lstat                                                                                                                       | information only                                                                                                         | information only             | *never opened*: reading a FIFO blocks forever                                    |
 
 - *Optional decoders.* =lol.image= and =lol.inflate= ([[file:previews.org][previews.org]]) are reached by

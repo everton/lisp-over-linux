@@ -90,6 +90,48 @@
         (remove-if (lambda (s) (and (>= (length s) 5) (string= "TERM=" s :end2 5)))
                    (sb-ext:posix-environ))))
 
+(defun host-program-output (argv &key cwd octets)
+  "Run ARGV — a program of the host's Debian (pdftoppm, git …) — and capture what it
+   writes: (values STDOUT EXIT-CODE STDERR). In the image it runs in the default
+   container (the host's root is its /, the user's home its home) with no input; on
+   the build host, where there is no lol-ct, the program itself. STDOUT is a UTF-8
+   string, or the octets with OCTETS. For output a program writes to be READ (porcelain
+   formats, a page's text): no pty, no colour. It waits — call it off the
+   environment's thread when the program can be slow."
+  (let* ((in-ct (probe-file *lol-ct*))
+         (cmd (if in-ct (container-command-line argv :cwd cwd :no-input t) argv))
+         (errfile (format nil "/tmp/lol-hpo-~d-~36r.err" (sb-unix:unix-getpid)
+                          (random (expt 36 8) (load-time-value (make-random-state t)))))
+         (p (sb-ext:run-program (first cmd) (rest cmd)
+                                :search (not in-ct) :wait nil
+                                :directory (and (not in-ct) cwd)
+                                :input nil :output :stream
+                                :error errfile :if-error-exists :supersede
+                                :environment (if in-ct (container-environment "dumb")
+                                                 (sb-ext:posix-environ))))
+         (out (make-array 0 :element-type '(unsigned-byte 8) :adjustable t :fill-pointer 0))
+         (buf (make-array 65536 :element-type '(unsigned-byte 8))))
+    (unwind-protect
+         (let ((s (sb-ext:process-output p)))        ; bivalent: octets read as octets
+           (loop for n = (read-sequence buf s)
+                 while (plusp n)
+                 do (let ((at (fill-pointer out)))
+                      (setf out (adjust-array out (+ at n) :fill-pointer (+ at n)))
+                      (replace out buf :start1 at :end2 n))))
+      (sb-ext:process-wait p)
+      (ignore-errors (close (sb-ext:process-output p))))
+    (let ((err (or (ignore-errors
+                    (with-open-file (in errfile :external-format '(:utf-8 :replacement #\?))
+                      (let ((str (make-string (file-length in))))
+                        (subseq str 0 (read-sequence str in)))))
+                   "")))
+      (ignore-errors (delete-file errfile))
+      (values (if octets
+                  (coerce out '(simple-array (unsigned-byte 8) (*)))
+                  (sb-ext:octets-to-string out :external-format '(:utf-8 :replacement #\?)))
+              (sb-ext:process-exit-code p)
+              (string-right-trim '(#\Newline) err)))))
+
 (defun run-in-container (argv &key (name *container-default-name*) cwd env pty output wait
                                    (term "xterm-256color"))
   "Start ARGV inside container NAME and return the SB-EXT:PROCESS (lol-ct's: signal

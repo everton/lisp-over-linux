@@ -336,7 +336,7 @@ mean difference is 0.65/255 (the box edges are placed slightly differently).
 | JPEG XL           | =libjxl= is C++ (=libstdc++=), and large                                                                                                                           |
 | TIFF              | A container of /everything/ (LZW, JPEG, Deflate, planar, tiles, 32-bit float). Uncompressed + LZW TIFF would be cheap with the GIF and inflate code if ever needed |
 | SVG               | Not an image but a program: XML + CSS + path rasterising. =librsvg= drags in cairo, pango, glib                                                                    |
-| PDF               | A page-description language with fonts; =mupdf= / =poppler=                                                                                                        |
+| PDF               | A page-description language with fonts; =mupdf= / =poppler=. The file manager shows its pages rendered by the host's =pdftoppm= instead ([[file:file-manager.org::#pdf][file-manager.org, A PDF: its pages]]) |
 | Video             | Container + codec, AVIF's story many times over. The file manager previews a frame cut by the host's =ffmpeg= instead ([[file:file-manager.org::#previews-preview-side-drill][file-manager.org, Previews: preview = side, drill = vertical]]) |
 | Animation         | GIF and WebP previews show the first frame                                                                                                                         |
 | Colour management | ICC profiles, PNG =gAMA=/=cHRM= are ignored — pixels are taken as sRGB                                                                                             |

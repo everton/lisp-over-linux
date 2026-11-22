@@ -267,7 +267,7 @@
                            "office document (zip)")
                           ((string= ext "epub") "EPUB book (zip)")
                           (t "zip archive"))))
-      ((octets-at-p octets 0 "%PDF") (values :binary "PDF document"))
+      ((octets-at-p octets 0 "%PDF") (values :pdf "PDF document"))
       ((octets-at-p octets 0 "BZh") (values :binary "bzip2 compressed data"))
       ((octets-at-p octets 0 '(#xFD #x37 #x7A #x58 #x5A 0)) (values :binary "xz compressed data"))
       ((octets-at-p octets 0 '(#x28 #xB5 #x2F #xFD)) (values :binary "zstd compressed data"))
@@ -717,6 +717,13 @@
                                :kind :reference :subject s :syntax syntax
                                :text (text-head (or (octets->text head :truncated t) "") 2000))))))
               (:image (image-view s path e label #'reader preview))
+              ;; a PDF: its pages, made by the host's poppler (pdf.lisp, called by name)
+              (:pdf (if (fboundp 'pdf-view)
+                        (funcall 'pdf-view s path e preview)
+                        (make-view :title (file-title "file" path e label) :kind :reference :subject s
+                                   :syntax :plain
+                                   :text (format nil "~a, ~a~%~%~a" label (human-size size)
+                                                 (hex-dump head :limit (if preview 1024 +hex-bytes+))))))
               (:gzip (gzip-view s path e #'reader size preview))
               (:tar (archive-view (file-title "archive" path e label) s
                                   (tar-members (lambda (off n) (reader (max 0 (min n (- size off))) off))
