@@ -393,7 +393,7 @@
     ("present protocol" "subjects -> views of items + commands; pure, headless"
      "initramfs/present.lisp" "initramfs/tour.lisp" "initramfs/file-views.lisp"
      "initramfs/worker.lisp" "initramfs/worker-live.lisp" "initramfs/examples.lisp" "initramfs/stage.lisp"
-     "initramfs/containers.lisp" "initramfs/runs.lisp" "initramfs/net-views.lisp" "initramfs/pdf.lisp")
+     "initramfs/containers.lisp" "initramfs/runs.lisp" "initramfs/net-views.lisp" "initramfs/pdf.lisp" "initramfs/git.lisp")
     ("UI toolkit" "pixels and text: the canvas, fonts, widgets, the text editor, the TTY line editor"
      "poc/ttf.lisp" "poc/canvas.lisp" "poc/textview.lisp" "poc/widgets.lisp" "poc/morph.lisp"
      "initramfs/line-editor.lisp")

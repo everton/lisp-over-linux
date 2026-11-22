@@ -1,0 +1,74 @@
+#+TITLE: Git in the environment — a repository as a subject
+#+STARTUP: showall
+
+The environment edits its own checkout: =C-c C-c= accepts a definition into the
+running image, and file-out writes it back into its =.lisp= file
+([[file:session-persistence.org][session-persistence.org]]). What follows — read the diff, commit, push — needed
+Debian or a terminal. [[file:../initramfs/git.lisp][=git.lisp=]] makes the repository one more subject of the
+browser: a view of what changed, a file drilling to its diff, a commit to its patch.
+
+* Asking git, the machine's way
+:PROPERTIES:
+:CUSTOM_ID: asking-git
+:END:
+
+Every command is the host's =git=, run in the container like =pdftoppm= and =ffmpeg=
+are, its output captured by [[file:../initramfs/containers.lisp::defun host-program-output][=host-program-output=]] — no pty, so no colour and no
+pager. And git is asked in the formats it keeps stable for programs, not the text it
+writes for people:
+
+| What        | Command                                                        | Read by                                                   |
+|-------------+----------------------------------------------------------------+-----------------------------------------------------------|
+| the status  | =git status --porcelain=v2 --branch -z=                        | [[file:../initramfs/git.lisp::defun parse-git-status][=parse-git-status=]]: one record per NUL               |
+| the history | =git log -n 30 --format=%H%x00%h%x00%an%x00%ar%x00%s%x1e=     | [[file:../initramfs/git.lisp::defun parse-git-log][=parse-git-log=]]: fields by NUL, commits by RS (=0x1e=) |
+| a diff      | =git diff [--cached] -- PATH=                                  | shown as it is, coloured by the =:diff= syntax            |
+| a commit    | =git show --stat --patch COMMIT=                               | the same                                                  |
+
+*Porcelain v2, in brief.* Each changed path is one record: =1 XY …= for an ordinary
+change, =2 XY …= for a rename (followed, with =-z=, by a second field holding the old
+path), =u XY …= for an unmerged one, =? path= untracked. =X= is the index (the staged
+side), =Y= the work tree, =.= meaning unchanged. With =-z= nothing is quoted — a path
+with a space or a newline is just bytes up to the NUL — which is the reason to use it.
+=core.quotepath=false= and =color.ui=false= are set on every call, in case the user's
+configuration says otherwise.
+
+* The view
+:PROPERTIES:
+:CUSTOM_ID: view
+:END:
+
+=SuperL-Space git= opens the checkout the image was built from (=*build-root*=);
+=(open-git-repo "/path")= any work tree. The title says the branch, its upstream and
+how far ahead or behind. Then:
+
+| Group                | Rows                          | Enter                         |
+|----------------------+-------------------------------+-------------------------------|
+| staged (s/u)         | what the next commit holds    | its diff against =HEAD=       |
+| changed, not staged  | modified, deleted, unmerged   | its diff against the index    |
+| untracked            | new files                     | the file                      |
+| recent commits       | the last 30                   | =git show=: message and patch |
+| do                   | Commit…, Push, Pull           | the action                    |
+
+Keys: =s= stages the selected file (=git add=, untracked ones too), =u= unstages it
+(=git restore --staged=), =c= commits what is staged with a message typed in the
+minibuffer, =P= pushes and =F= pulls (=--ff-only=: a pull that would merge refuses,
+and you decide), =g= refreshes. Push and pull run in a *run pane*
+([[file:containers.org::#using][containers.org, Using it]]): they take time, and they may ask for a password or a host
+key, which a run pane shows. After a file-out the status line points here.
+
+*The =:diff= colours* ([[file:../initramfs/git.lisp::defun diff-runs][=diff-runs=]]) are the environment's own, not a new palette: an
+added line wears a method's green, a removed one a condition's red, a hunk head the
+accent, the file and index heads a comment's grey, a commit's first line amber.
+
+* Tests and limits
+:PROPERTIES:
+:CUSTOM_ID: tests-limits
+:END:
+
+=poc/git-test.lisp= (25 checks) reads crafted porcelain (a rename, a path with a space,
+an unmerged file, ahead/behind) and drives a scratch repository through the real
+shell: the groups, a diff and its colours, =s= / =u=, =c= answered as Enter would,
+=git show=, a folder that is not a repository.
+
+Not here: staging part of a file (hunks), branches, stash, rebase, blame, and a
+graph of the history. The terminal has all of git for those.

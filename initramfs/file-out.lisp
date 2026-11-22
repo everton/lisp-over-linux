@@ -171,5 +171,6 @@
 (defun file-out-and-report ()
   "The journal view's F: file out, say what happened in the status line."
   (setf *browser-status*
-        (handler-case (file-out-summary (file-out-changes))
+        (handler-case (format nil "~a~:[~; — SuperL-Space git to review and commit~]"
+                              (file-out-summary (file-out-changes)) (fboundp 'open-git-repo))
           (error (c) (format nil "file out failed: ~a" c)))))
