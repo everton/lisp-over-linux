@@ -11,9 +11,9 @@ the kernel from scratch.
 
 - *Kernel.* =linux-7.3.4=, config at [[file:../linux/.config][=./linux/.config=]] (the gitignored symlink);
   the tracked copy is [[file:../kernel/config-7.3.4][=kernel/config-7.3.4=]].
-- *Current tag: #34* — the brightness keys: ACPI-WMI and Dell's WMI hotkey driver ([[#brightness-keys-new-tag][Brightness keys — Dell WMI hotkeys, NEW in tag #34]]). The tags before it, one line each, are in
+- *Current tag: #35* — suspend to idle, a tickless idle and Intel's idle driver, the CMOS RTC as a device ([[#suspend-new-tag-35][Suspend — NEW in tag #35]]). The tags before it, one line each, are in
   the change log at the end.
-- *Size.* 1,227 =CONFIG_= lines are set at #34; most are auto-selected defaults.
+- *Size.* 1,256 =CONFIG_= lines are set at #35; most are auto-selected defaults.
   The tables list only the ones chosen on purpose.
 - *Reference hardware.* Where a row names a device, it's the one the image is
   tested on: a Dell XPS 13 9300 (Ice Lake i7-1065G7, NVMe, Intel AX201 Wi-Fi,
@@ -49,7 +49,9 @@ KEXEC|KEXEC_CORE|KEXEC_FILE|KEXEC_SIG|CRASH_DUMP|EFI_RUNTIME_MAP|\
 MEDIA_SUPPORT|MEDIA_SUPPORT_FILTER|MEDIA_CAMERA_SUPPORT|MEDIA_USB_SUPPORT|VIDEO_DEV|\
 USB_VIDEO_CLASS|USB_VIDEO_CLASS_INPUT_EVDEV|MEDIA_SUBDRV_AUTOSELECT|\
 X86_PLATFORM_DEVICES|ACPI_WMI|X86_PLATFORM_DRIVERS_DELL|DELL_SMBIOS|DELL_SMBIOS_WMI|\
-DELL_WMI|ACPI_VIDEO|BACKLIGHT_CLASS_DEVICE|DRM_I915)=' .config | sort
+DELL_WMI|ACPI_VIDEO|BACKLIGHT_CLASS_DEVICE|DRM_I915|\
+PM|SUSPEND|PM_SLEEP|ACPI_SLEEP|HZ_PERIODIC|NO_HZ_IDLE|INTEL_IDLE|CPU_IDLE_GOV_LADDER|\
+CPU_IDLE_GOV_MENU|CPU_IDLE_GOV_TEO|RTC_CLASS|RTC_DRV_CMOS|RTC_HCTOSYS|RTC_SYSTOHC)=' .config | sort
 
 # binfmt handlers (what executable formats the kernel can load):
 grep -E 'CONFIG_BINFMT' .config
@@ -80,7 +82,13 @@ grep -cE '^CONFIG_DELL_WMI=y' .config        # expect 1
 grep -cE '^CONFIG_ACPI_VIDEO=y' .config      # expect 0 (it would claim the keys, and does nothing without i915)
 grep -cE '^CONFIG_FW_LOADER_USER_HELPER=y' .config  # expect 0 (DELL_RBU's select; must stay off)
 
-# how many options are set (1,227 at #34):
+# suspend to idle is ON since tag #35 (see Suspend) — and the RTC must not be written:
+grep -cE '^CONFIG_SUSPEND=y' .config         # expect 1
+grep -cE '^CONFIG_NO_HZ_IDLE=y' .config      # expect 1 (the 250 Hz tick no longer wakes an idle CPU)
+grep -cE '^CONFIG_INTEL_IDLE=y' .config      # expect 1
+grep -cE '^CONFIG_RTC_SYSTOHC=y' .config     # expect 0 (the host's clock is Debian's to set)
+
+# how many options are set (1,256 at #35):
 grep -c '^CONFIG_' .config
 #+end_src
 
@@ -194,16 +202,20 @@ the PS/2 path is [[file:../linux/drivers/input/keyboard/atkbd.c][=drivers/input/
 | =CONFIG_ACPI_AC=          | y     | The adapter's =online= file (=/sys/class/power_supply/AC/=)  |
 | =CONFIG_POWER_SUPPLY=     | y     | The sysfs class both register into; =select=-ed by both      |
 | =CONFIG_RTC_MC146818_LIB= | y     | Reading the CMOS clock at boot; =select=-ed by =config X86=  |
-| =CONFIG_RTC_CLASS=        | n     | Not needed: x86 reads the CMOS clock itself (no =/dev/rtc=)  |
+| =CONFIG_RTC_CLASS=        | y     | Since #35: =/sys/class/rtc/rtc0/wakealarm= for a timed wake  |
+| =CONFIG_RTC_DRV_CMOS=     | y     | Since #35: the CMOS chip as =rtc0= ([[#suspend-new-tag-35][Suspend]])            |
 
 - *Power-off path.* [[file:../initramfs/process.lisp::defun power-off][=power-off=]] FFI-calls =reboot(2)=, which lands in
   [[file:../linux/kernel/reboot.c][=kernel/reboot.c=]]; =RB_POWER_OFF= ends in ACPI's =_S5= handling in
   [[file:../linux/drivers/acpi/sleep.c][=drivers/acpi/sleep.c=]]. With =CONFIG_PCI= off it silently halts instead ([[#input-can-type][Input — why you can type (the PCI saga)]]).
 - *Battery and AC came free.* Both are =default y= under =CONFIG_ACPI= in
   [[file:../linux/drivers/acpi/Kconfig][=drivers/acpi/Kconfig=]]; they're listed because the systray depends on them.
-- *The clock without an RTC driver.* With =RTC_CLASS= off, x86's
-  =timekeeping_init()= path still reads the CMOS chip through =RTC_MC146818_LIB=,
-  so the time is right at boot. Why the RTC must hold UTC: [[file:systray.org][systray.org]].
+- *The clock and the RTC driver.* Until #34 =RTC_CLASS= was off: x86's
+  =timekeeping_init()= path reads the CMOS chip through =RTC_MC146818_LIB= on its
+  own, so the time was right at boot without one. Since #35 the chip is also =rtc0=,
+  for its wake alarm; =RTC_HCTOSYS= reads it at boot as before, and =RTC_SYSTOHC=
+  (write the system time back every 11 minutes once synchronised) is set off — the
+  chip is the host's, and Debian keeps it. Why the RTC must hold UTC: [[file:systray.org][systray.org]].
 
 * 5. Filesystems & userland glue
 :PROPERTIES:
@@ -521,10 +533,67 @@ as a =:hotkeys= device — EV_KEY with no autorepeat, which is why the keyboard 
 does not take it, recognised by =KEY_BRIGHTNESSUP= in its key bitmap — and
 [[file:../initramfs/backlight.lisp::defun brightness-key][=brightness-key=]] acts on the two codes.
 
-*Not yet verified on the laptop.* Whether the XPS's firmware sends the WMI events
-for F6 / F7 (Dell's do, alongside the ACPI notify, on most models) and the PWM write
-itself: neither QEMU device exists, so tag #34 was tested only by building and by the
-host checks of the parts that need no hardware.
+*Partly verified on the laptop.* Tag #34 boots on the XPS 13 and its "Dell WMI
+hotkeys" evdev is there (=/proc/bus/input/devices=). Whether the firmware sends the
+WMI events for F6 / F7 (Dell's do, alongside the ACPI notify, on most models) and the
+PWM write itself are still to be seen there: neither QEMU device exists, so the rest
+was tested only by the host checks of the parts that need no hardware.
+
+* 14. Suspend — NEW in tag #35
+:PROPERTIES:
+:CUSTOM_ID: suspend-new-tag-35
+:END:
+
+| Option                  | State | Role                                                                                   |
+|-------------------------+-------+----------------------------------------------------------------------------------------|
+| =CONFIG_SUSPEND=        | y     | System sleep: =/sys/power/state= (=select=s =PM_SLEEP=, which =select=s =PM=)          |
+| =CONFIG_ACPI_SLEEP=     | y     | ACPI's half of sleep — the wake GPEs (the lid, the power button); =default y= under it |
+| =CONFIG_NO_HZ_IDLE=     | y     | A tickless idle: an idle CPU takes no timer interrupt (=HZ_PERIODIC= off)              |
+| =CONFIG_INTEL_IDLE=     | y     | Intel's idle driver: the CPU's own C-state table, not only ACPI's =_CST=               |
+| =CONFIG_CPU_IDLE_GOV_MENU=, =_TEO= | y | Idle governors for a tickless system (=LADDER= stays, for a ticking one)    |
+| =CONFIG_RTC_CLASS=, =RTC_DRV_CMOS= | y | The CMOS clock as =rtc0=: its =wakealarm= wakes a sleeping machine          |
+| =CONFIG_RTC_SYSTOHC=    | n     | Set off by hand: we never write the host's clock chip                                  |
+
+*What suspend is here.* Writing =freeze= to =/sys/power/state= is
+*suspend-to-idle* (=PM_SUSPEND_TO_IDLE=, [[file:../linux/kernel/power/suspend.c][=kernel/power/suspend.c=]]'s
+labels, and "s2idle" in [[file:../linux/Documentation/admin-guide/pm/sleep-states.rst][=sleep-states.rst=]]): the kernel freezes
+every user process, suspends the devices, and parks every CPU in its deepest idle
+state until an interrupt from a wakeup source — the lid, the power button, a key, the
+RTC alarm. The write returns only after the wake. The other state, =mem=, means what
+=/sys/power/mem_sleep= says, often S3 ("deep"), where the firmware switches the
+display engine off. Nothing here could switch it on again — there is no i915; efifb
+only knows the framebuffer the firmware left — so we write =freeze= by name.
+
+*Who writes it.* =/sys/power/state= is root's, so lol-rootd does, on a signal
+([[file:../initramfs/preinit.c::static void do_suspend][=do_suspend=]], =ROOTD_SIG_SUSPEND=, 44): the payload is a wake
+alarm in seconds (0: none), written to =rtc0='s =wakealarm= as =+N= (=0= clears it; an
+alarm already set answers =EBUSY=, [[file:../linux/drivers/rtc/sysfs.c][=drivers/rtc/sysfs.c=]]). The answer says how
+long the machine slept: =CLOCK_BOOTTIME= minus =CLOCK_MONOTONIC= grows by exactly
+the time asleep. The Lisp side — the lid, the order of lock and sleep, what happens
+after the wake, the battery — is [[file:../initramfs/power.lisp][=power.lisp=]].
+
+*Why the idle options belong to it.* Suspend-to-idle sleeps in the CPU's idle
+states, so it is worth what the idle path is worth. Until #35 the image ran with
+=HZ_PERIODIC= — a timer interrupt 250 times a second on every CPU, idle or not — and
+only ACPI's idle driver with the =LADDER= governor; nobody had chosen that, it was
+the minimal config's default. The same three options also cut what the machine draws
+when it is merely idle and awake.
+
+*The lid and the buttons need no option.* =ACPI_BUTTON= (on since #19) already makes
+the "Lid Switch" (=EV_SW=, =SW_LID=) and the "Power Button" / "Sleep Button"
+(=KEY_POWER= / =KEY_SLEEP=) evdevs; until #35 nothing opened them
+([[file:input.org::#lid-power-buttons][input.org, The lid and the power buttons]]).
+
+*Pulled in by =olddefconfig=, left on:* =FREEZER=, =SUSPEND_FREEZER=, =PM_SLEEP_SMP=,
+=BLK_PM=, =PCIE_PME=, =FW_CACHE= (firmware kept across a sleep), =VT_CONSOLE_SLEEP=,
+=HPET_EMULATE_RTC=, =NVMEM= + =RTC_NVMEM= (the CMOS chip's spare bytes), and
+=SND_HDA_POWER_SAVE_DEFAULT=0= (the codec is not powered down when idle — the
+existing behaviour).
+
+*Not yet verified.* Whether the XPS 13's panel comes back after a suspend-to-idle
+with no display driver: s2idle leaves the display hardware as it was, but whether the
+firmware or the panel's own power management blanks it is a question for the laptop.
+If it does not come back, the display needs i915 after all ([[file:framebuffer.org][framebuffer.org]]).
 
 * Deliberately OFF (and what it would take to turn on)
 
@@ -598,7 +667,8 @@ QEMU+OVMF unless noted.
 | #31 | kexec: =KEXEC_FILE= (+ =KEXEC_CORE=, =EFI_RUNTIME_MAP=), =CRASH_DUMP= off ([[#restarting-kexec-new-tag][Restarting — kexec, NEW in tag #31]]). 4,428,800 bytes. Tested by =poc/update-test.lisp= and =check-update.lisp=.                                                                   |
 | #32 | Webcam: =MEDIA_SUPPORT= + filter, =MEDIA_CAMERA_SUPPORT=, =MEDIA_USB_SUPPORT=, =VIDEO_DEV=, =USB_VIDEO_CLASS= ([[#webcam-v4l2-usb-video][The webcam — V4L2 + USB Video Class, NEW in tag #32]]). 1,203 =CONFIG_= lines, 4,555,776 bytes. Booted on the XPS 13 (camera in a video call); not in QEMU.     |
 | #33 | Rebased 7.2.5 → 7.3.4 (7.2 went EOL at 7.2.15). =olddefconfig= dropped 2 symbols and added 18, none of them chosen here: 7.3 folded =PROC_SYSCTL= into =SYSCTL= ("Sysctl support (/proc/sys)", still =y=, so preinit's =kernel.panic= write stands) and dropped the arch-internal =HAVE_GENERIC_VDSO=; the rest are arch/vendor/crypto-library defaults. The audit grep above gives the same 104 lines. 1,219 =CONFIG_= lines, 4,588,544 bytes. Tested by the guest suite in QEMU (=check-update.lisp= kexecs into it); not yet booted on the XPS 13. |
-| #34 | Brightness keys: =X86_PLATFORM_DEVICES=, =ACPI_WMI=, =X86_PLATFORM_DRIVERS_DELL=, =DELL_SMBIOS= (+ =_WMI=), =DELL_WMI= ([[#brightness-keys-new-tag][Brightness keys — Dell WMI hotkeys, NEW in tag #34]]); the other Dell drivers and =FW_LOADER_USER_HELPER= set off. 1,227 =CONFIG_= lines, 4,596,736 bytes. Built; not yet booted. |
+| #34 | Brightness keys: =X86_PLATFORM_DEVICES=, =ACPI_WMI=, =X86_PLATFORM_DRIVERS_DELL=, =DELL_SMBIOS= (+ =_WMI=), =DELL_WMI= ([[#brightness-keys-new-tag][Brightness keys — Dell WMI hotkeys, NEW in tag #34]]); the other Dell drivers and =FW_LOADER_USER_HELPER= set off. 1,227 =CONFIG_= lines, 4,596,736 bytes. Booted on the XPS 13 (its "Dell WMI hotkeys" evdev present); the keys and the PWM write not yet checked there. |
+| #35 | Suspend to idle and its idle path: =SUSPEND= (+ =PM_SLEEP=, =PM=, =ACPI_SLEEP=), =NO_HZ_IDLE= (=HZ_PERIODIC= off), =INTEL_IDLE=, =CPU_IDLE_GOV_MENU= + =_TEO=, =RTC_CLASS= + =RTC_DRV_CMOS=; =RTC_SYSTOHC= set off ([[#suspend-new-tag-35][Suspend — NEW in tag #35]]). 1,256 =CONFIG_= lines, 4,711,424 bytes. Built; not yet booted. |
 
 *Pitfalls seen across tags:*
 

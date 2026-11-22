@@ -36,11 +36,14 @@
 #include <sys/prctl.h>
 #include <sys/syscall.h>
 #include <sys/fsuid.h>
+#include <sys/wait.h>
 #include <dirent.h>
 #include <stdint.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <poll.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -672,7 +675,9 @@ static void do_install(uid_t uid, gid_t gid, const char *home) {
  * (active-low: DUTY counts the dark part).
  *
  * The floor is 1 %: DUTY 0 switches the panel's light off entirely, which on a
- * laptop with no other screen is a way to lose it.
+ * laptop with no other screen is a way to lose it. Exactly 0 is still accepted:
+ * that is the idle blanking (lock.lisp), which lights the panel again at the
+ * first key — 1 to 9 are raised to 10.
  *
  * The answer goes to /tmp/lol-backlight.status, written as the user, one line:
  *   "ok PERMILLE DUTY FREQ CONTROLLER"   or   "error: why".
@@ -755,7 +760,7 @@ static void do_backlight(uid_t uid, gid_t gid, long permille) {
     }
     int active_low = (ctl >> 29) & 1;
     if (permille >= 0) {
-        if (permille < 10) permille = 10;
+        if (permille > 0 && permille < 10) permille = 10;
         if (permille > 1000) permille = 1000;
         uint32_t on = (uint32_t)(((uint64_t)freq * permille + 500) / 1000);
         page[(0x258 + 0x100 * controller) / 4] = active_low ? freq - on : on;
@@ -767,6 +772,227 @@ static void do_backlight(uid_t uid, gid_t gid, long permille) {
     munmap((void *)page, 4096);
     user_status(status, uid, gid, line);
     if (permille >= 0) say("lol-rootd: backlight %s", line + 3);
+}
+
+/* ---- ROOTD_SIG_SUSPEND (44): suspend to idle ------------------------------ */
+/*
+ * /sys/power/state is root's (0644). Writing "freeze" to it is SUSPEND-TO-IDLE
+ * (s2idle): the kernel freezes every user process (the Lisp too), suspends the
+ * devices, and parks every CPU in its deepest idle state until an interrupt from
+ * a wakeup source — the lid opening, the power button, a key, the RTC alarm.
+ * The write RETURNS ONLY AFTER THE WAKE, so the answer below is written then.
+ *
+ * Why "freeze" and not "mem": "mem" means whatever /sys/power/mem_sleep says,
+ * which on many laptops is S3 ("deep") — the firmware powers the display engine
+ * off, and nothing here can bring it back: there is no i915 to re-program the
+ * panel, efifb only knows the framebuffer the firmware left. s2idle leaves the
+ * display hardware as it was. Whether the panel survives even that is the
+ * question file:../doc/kernel-config.org::#suspend-new-tag-35 records.
+ *
+ * The payload is a wake alarm in SECONDS (0: none), set through the CMOS RTC's
+ * /sys/class/rtc/rtc0/wakealarm ("+N" = N seconds from now; "0" clears it). It
+ * exists for the tests (a QEMU guest has no lid to open) and for "suspend for an
+ * hour". The answer goes to /tmp/lol-suspend.status as the user:
+ *   "ok SLEPT_MS"  — how long the machine was asleep (CLOCK_BOOTTIME counts the
+ *                    sleep, CLOCK_MONOTONIC does not; the difference is it), or
+ *   "error: why".
+ */
+#define ROOTD_SIG_SUSPEND 44
+static volatile sig_atomic_t want_suspend = 0;
+static volatile long suspend_wake_seconds = 0;
+
+static void on_suspend(int sig, siginfo_t *si, void *ctx) {
+    (void)sig; (void)ctx;
+    if (si->si_code == SI_QUEUE && (si->si_uid == rootd_uid || si->si_uid == 0)) {
+        suspend_wake_seconds = (long)(intptr_t)si->si_value.sival_ptr;
+        want_suspend = 1;
+    }
+}
+
+/* Write TEXT to a sysfs file; 0 or an errno. */
+static int sysfs_write(const char *path, const char *text) {
+    int fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return errno;
+    int err = 0;
+    if (write(fd, text, strlen(text)) < 0) err = errno;
+    if (close(fd) != 0 && !err) err = errno;
+    return err;
+}
+
+static long long sleep_gap_ms(void) {          /* BOOTTIME - MONOTONIC, in ms */
+    struct timespec b, m;
+    clock_gettime(CLOCK_BOOTTIME, &b);
+    clock_gettime(CLOCK_MONOTONIC, &m);
+    return ((long long)b.tv_sec - m.tv_sec) * 1000 + (b.tv_nsec - m.tv_nsec) / 1000000;
+}
+
+static void do_suspend(uid_t uid, gid_t gid, long wake_seconds) {
+    const char *status = "/tmp/lol-suspend.status";
+    char line[160];
+    int err;
+    if (wake_seconds > 0) {
+        char alarm[32];
+        snprintf(alarm, sizeof alarm, "+%ld", wake_seconds);
+        sysfs_write("/sys/class/rtc/rtc0/wakealarm", "0");   /* a set alarm refuses "+N" */
+        if ((err = sysfs_write("/sys/class/rtc/rtc0/wakealarm", alarm))) {
+            snprintf(line, sizeof line, "error: wake alarm: %s", strerror(err));
+            user_status(status, uid, gid, line); return;
+        }
+    }
+    sync();                                     /* a sleep that never wakes loses nothing */
+    say("lol-rootd: suspending (s2idle)%s", wake_seconds > 0 ? ", wake alarm set" : "");
+    long long before = sleep_gap_ms();
+    err = sysfs_write("/sys/power/state", "freeze");
+    long long slept = sleep_gap_ms() - before;
+    if (wake_seconds > 0) sysfs_write("/sys/class/rtc/rtc0/wakealarm", "0");
+    if (err) snprintf(line, sizeof line, "error: /sys/power/state: %s", strerror(err));
+    else     snprintf(line, sizeof line, "ok %lld", slept);
+    say("lol-rootd: suspend: %s", line);
+    user_status(status, uid, gid, line);
+}
+
+/* ---- ROOTD_SIG_AUTH (45): is this the user's password? -------------------- */
+/*
+ * The screen lock (lock.lisp) unlocks with the user's own Debian password. Its
+ * hash is in the host's /etc/shadow, readable only by root and group "shadow" —
+ * so the user's Lisp cannot check it, and we do not check it ourselves either:
+ * Debian's hashes are yescrypt, which no libc here implements. Debian's own
+ * helper does it — /usr/sbin/unix_chkpwd, the program every Debian screen locker
+ * runs through PAM: password on stdin, exit status 0 for "right".
+ *
+ * THE ONE REQUEST THAT CARRIES DATA. Every other request is a signal and at most
+ * one number; a password does not fit in a number. So: the Lisp makes a FIFO,
+ * /tmp/lol-auth (mode 0600, its own), sends this signal, and writes the password
+ * into the FIFO. We open it non-blocking WITHOUT following a symlink, check it is
+ * a FIFO the user owns that nobody else can open, read at most AUTH_MAX bytes,
+ * and never parse them: they go, unread, to unix_chkpwd's stdin. Its exit status
+ * is the only thing we look at. The buffer is wiped. file:../doc/storage.org::#password-check
+ *
+ * unix_chkpwd runs in the host's world, with the least it needs: a child of ours
+ * makes a private mount namespace, binds /dev and /proc onto /mnt/host's, chroots
+ * into /mnt/host, and becomes the USER with group "shadow" — exactly what Debian's
+ * setgid-shadow unix_chkpwd is when a locker runs it. (/mnt/host is nosuid, so the
+ * file's own setgid bit is ignored; we set the group instead. lol-rootd has no
+ * supplementary groups — the kernel starts PID 1 with none and we fork before
+ * preinit takes the user's — so none leak in.) unix_chkpwd only checks the
+ * password of the user it runs as, so nothing else can be asked.
+ *
+ * A wrong password costs AUTH_FAIL_DELAY seconds before the answer — guessing
+ * by hand stays slow. The answer, as the user, in /tmp/lol-auth.status:
+ *   "ok" | "fail" | "error: why".
+ */
+#define ROOTD_SIG_AUTH 45
+#define AUTH_FIFO "/tmp/lol-auth"
+#define AUTH_MAX 512                            /* unix_chkpwd's own MAXPASS */
+#define AUTH_FAIL_DELAY 2
+static volatile sig_atomic_t want_auth = 0;
+static void on_auth(int sig) { (void)sig; want_auth = 1; }
+
+/* The gid of group NAME in the host's /etc/group, or -1. */
+static long host_group(const char *name) {
+    FILE *f = fopen("/mnt/host/etc/group", "r");
+    if (!f) return -1;
+    char buf[1024];
+    long gid = -1;
+    size_t n = strlen(name);
+    while (gid < 0 && fgets(buf, sizeof buf, f)) {
+        char *colon = strchr(buf, ':');
+        if (colon && (size_t)(colon - buf) == n && !strncmp(buf, name, n)) {
+            char *g = strchr(colon + 1, ':');   /* name:x:GID:members */
+            if (g) gid = strtol(g + 1, NULL, 10);
+        }
+    }
+    fclose(f);
+    return gid;
+}
+
+/* Read the password from the FIFO into BUF; its length, or -1 with WHY set. */
+static int auth_read(uid_t uid, char *buf, const char **why) {
+    int fd = open(AUTH_FIFO, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) { *why = errno == ELOOP ? "a symlink, refused" : strerror(errno); return -1; }
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISFIFO(st.st_mode) || st.st_uid != uid
+        || (st.st_mode & 077)) {
+        close(fd); *why = "not a private FIFO of the user's"; return -1;
+    }
+    /* A FIFO opened for reading with no writer yet does not report hang-up
+     * (Linux tracks whether a writer ever came), so poll waits for the data. */
+    int len = 0;
+    for (;;) {
+        struct pollfd p = { .fd = fd, .events = POLLIN };
+        int r = poll(&p, 1, 5000);
+        if (r == 0) { close(fd); *why = "no password arrived"; return -1; }
+        if (r < 0) { if (errno == EINTR) continue; close(fd); *why = strerror(errno); return -1; }
+        ssize_t n = read(fd, buf + len, AUTH_MAX - 1 - len);
+        if (n > 0) { len += (int)n; if (len >= AUTH_MAX - 1) break; continue; }
+        if (n == 0) break;                      /* the writer closed: all of it is here */
+        if (errno != EAGAIN && errno != EINTR) { close(fd); *why = strerror(errno); return -1; }
+    }
+    close(fd);
+    buf[len] = 0;
+    return len;
+}
+
+static void do_auth(uid_t uid, gid_t gid) {
+    const char *status = "/tmp/lol-auth.status";
+    char pw[AUTH_MAX];
+    const char *why = NULL;
+    char line[200];
+    int len = auth_read(uid, pw, &why);
+    unlink(AUTH_FIFO);
+    long shadow = host_group("shadow");
+    if (len >= 0 && shadow < 0) why = "no group shadow in the host's /etc/group";
+    if (len < 0 || shadow < 0) {
+        explicit_bzero(pw, sizeof pw);
+        snprintf(line, sizeof line, "error: %s", why);
+        user_status(status, uid, gid, line); return;
+    }
+    int in[2];
+    if (pipe2(in, O_CLOEXEC) != 0) {
+        explicit_bzero(pw, sizeof pw);
+        snprintf(line, sizeof line, "error: pipe: %s", strerror(errno));
+        user_status(status, uid, gid, line); return;
+    }
+    pid_t child = fork();
+    if (child == 0) {
+        /* The host's world, for this child only. */
+        /* Exit 100+N names the step N that failed (the parent reports it). */
+        int nul = open("/dev/null", O_RDWR);
+        if (unshare(CLONE_NEWNS) != 0) _exit(101);
+        if (mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) != 0) _exit(102);
+        if (mount("/dev", "/mnt/host/dev", NULL, MS_BIND | MS_REC, NULL) != 0) _exit(103);
+        if (mount("/proc", "/mnt/host/proc", NULL, MS_BIND | MS_REC, NULL) != 0) _exit(104);
+        if (chroot("/mnt/host") != 0 || chdir("/") != 0) _exit(105);
+        if (setresgid((gid_t)shadow, (gid_t)shadow, (gid_t)shadow) != 0) _exit(106);
+        if (setresuid(uid, uid, uid) != 0) _exit(107);
+        dup2(in[0], 0);
+        if (nul >= 0) { dup2(nul, 1); dup2(nul, 2); }
+        char *argv[] = { "unix_chkpwd", cfg_user, "nonull", NULL };
+        char *envp[] = { "PATH=/usr/sbin:/usr/bin:/sbin:/bin", NULL };
+        execve("/usr/sbin/unix_chkpwd", argv, envp);
+        _exit(121);
+    }
+    close(in[0]);
+    if (child > 0) {
+        /* The password and its NUL, as unix_chkpwd's read_passwords expects. */
+        if (write(in[1], pw, (size_t)len + 1) < 0) { /* it will see EOF and refuse */ }
+    }
+    close(in[1]);
+    explicit_bzero(pw, sizeof pw);
+    int ws = 0;
+    if (child < 0) snprintf(line, sizeof line, "error: fork: %s", strerror(errno));
+    else if (waitpid(child, &ws, 0) < 0) snprintf(line, sizeof line, "error: waitpid: %s", strerror(errno));
+    else if (WIFEXITED(ws) && WEXITSTATUS(ws) == 0) snprintf(line, sizeof line, "ok");
+    else if (WIFEXITED(ws) && WEXITSTATUS(ws) > 100 && WEXITSTATUS(ws) < 110) {
+        static const char *steps[] = { "", "unshare", "private mounts", "bind /dev",
+                                       "bind /proc", "chroot", "group shadow", "become the user" };
+        snprintf(line, sizeof line, "error: entering the host's root: %s failed",
+                 steps[WEXITSTATUS(ws) - 100]);
+    }
+    else if (WIFEXITED(ws) && WEXITSTATUS(ws) == 121) snprintf(line, sizeof line, "error: no /usr/sbin/unix_chkpwd on the host");
+    else { sleep(AUTH_FAIL_DELAY); snprintf(line, sizeof line, "fail"); }
+    say("lol-rootd: password check: %s", line);
+    user_status(status, uid, gid, line);
 }
 
 static pid_t start_rootd(uid_t uid, gid_t gid, const char *home, int have_disk) {
@@ -789,12 +1015,18 @@ static pid_t start_rootd(uid_t uid, gid_t gid, const char *home, int have_disk) 
         signal(ROOTD_SIG_INSTALL, on_install);
         sa.sa_sigaction = on_backlight;
         sigaction(ROOTD_SIG_BACKLIGHT, &sa, NULL);
+        sa.sa_sigaction = on_suspend;
+        sigaction(ROOTD_SIG_SUSPEND, &sa, NULL);
+        signal(ROOTD_SIG_AUTH, on_auth);
     }
     for (;;) {
         if (want_settime)  { want_settime = 0;  do_settime(); }
         if (want_nmimport) { want_nmimport = 0; do_nmimport(uid, gid); }
         if (want_install)  { want_install = 0;  if (have_disk) do_install(uid, gid, home); }
         if (want_backlight) { want_backlight = 0; do_backlight(uid, gid, backlight_permille); }
+        if (want_suspend)  { want_suspend = 0;  do_suspend(uid, gid, suspend_wake_seconds); }
+        if (want_auth && have_disk) { want_auth = 0; do_auth(uid, gid); }
+        want_auth = 0;
         if (want_shutdown) {
             sync();
             if (have_disk) {
