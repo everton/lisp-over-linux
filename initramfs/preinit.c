@@ -16,9 +16,9 @@
  *      Our / stays the tiny initramfs; the host's / is never our /.
  *   2. fork a tiny root helper, "lol-rootd", that keeps the few privileged
  *      jobs the Lisp cannot do as a user: chown hotplugged devices to the
- *      user, remount the disk read-only before power-off, set the clock, and
- *      copy the host's Wi-Fi profiles for the user, and install a new build
- *      into the host's /boot/lisp.
+ *      user, remount the disk read-only before power-off, set the clock,
+ *      copy the host's Wi-Fi profiles for the user, install a new build
+ *      into the host's /boot/lisp, and set the panel's brightness.
  *   3. become the USER (e.g. everton, uid 1000) before exec'ing the Lisp,
  *      keeping only five named capabilities. Everything the environment
  *      creates on the real disk is then owned by the user — and it cannot
@@ -29,6 +29,7 @@
  * QEMU without a disk image boots into).
  */
 #define _GNU_SOURCE
+#include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -645,6 +646,129 @@ static void do_install(uid_t uid, gid_t gid, const char *home) {
     else     install_status(uid, gid, "ok");
 }
 
+/* ---- ROOTD_SIG_BACKLIGHT (43): the panel's brightness --------------------- */
+/*
+ * On the laptop the backlight is a PWM signal the GPU's display engine sends to
+ * the panel: a counter runs from 0 to FREQ and the light is on while it is below
+ * DUTY, so DUTY / FREQ is the brightness. Debian's i915 driver writes exactly
+ * that register (its /sys/class/backlight/intel_backlight); we have no i915 —
+ * the screen is efifb, the firmware's framebuffer — but the firmware switched
+ * the PWM on before handing over and nobody has touched it since, so one write
+ * of DUTY is all a brightness change is (file:../doc/kernel-config.org::#brightness-keys-new-tag).
+ *
+ * The registers are in the GPU's first PCI BAR, which sysfs offers as a file,
+ * /sys/bus/pci/devices/0000:00:02.0/resource0, to mmap(2). Root's alone (0600),
+ * and rightly: whoever maps that BAR can make the GPU read and write any memory.
+ * So the user asks, and asks only for a number: sigqueue(2)'s payload is the new
+ * brightness in PERMILLE (0..1000); -1 asks what it is now and changes nothing.
+ *
+ * Which registers: i915's BXT_BLC_PWM_CTL/FREQ/DUTY (drivers/gpu/drm/i915/display/
+ * intel_backlight_regs.h), at 0xC8250/54/58 for controller 0 and 0xC8350/54/58
+ * for controller 1. i915 uses them on every PCH from Cannon Point on (its
+ * cnp_setup_backlight). Older PCHs keep a DIFFERENT register at the same 0xC8254,
+ * so we check the PCH first — the ISA bridge at 00:1f.0, its device id masked as
+ * intel_pch.c does — and refuse anything not on the list. Then we use the first
+ * controller the firmware ENABLED with a nonzero FREQ, and honour its polarity bit
+ * (active-low: DUTY counts the dark part).
+ *
+ * The floor is 1 %: DUTY 0 switches the panel's light off entirely, which on a
+ * laptop with no other screen is a way to lose it.
+ *
+ * The answer goes to /tmp/lol-backlight.status, written as the user, one line:
+ *   "ok PERMILLE DUTY FREQ CONTROLLER"   or   "error: why".
+ */
+#define ROOTD_SIG_BACKLIGHT 43
+#define BL_GPU "/sys/bus/pci/devices/0000:00:02.0"
+#define BL_PCH "/sys/bus/pci/devices/0000:00:1f.0/device"
+#define BL_PAGE 0xC8000L                       /* the 4 KiB page holding the PWM registers */
+static volatile sig_atomic_t want_backlight = 0;
+static volatile long backlight_permille = -1;
+
+static void on_backlight(int sig, siginfo_t *si, void *ctx) {
+    (void)sig; (void)ctx;
+    if (si->si_code == SI_QUEUE && (si->si_uid == rootd_uid || si->si_uid == 0)) {
+        backlight_permille = (long)(intptr_t)si->si_value.sival_ptr;
+        want_backlight = 1;
+    }
+}
+
+static void user_status(const char *path, uid_t uid, gid_t gid, const char *line) {
+    setfsgid(gid); setfsuid(uid);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    setfsuid(0); setfsgid(0);
+    if (fd < 0) return;
+    if (write(fd, line, strlen(line)) < 0 || write(fd, "\n", 1) < 0) { /* no one to tell */ }
+    close(fd);
+}
+
+static long sysfs_hex(const char *path) {
+    char buf[32];
+    if (slurp(path, buf, sizeof buf) <= 0) return -1;
+    return strtol(buf, NULL, 16);
+}
+
+/* PCH device-id types (id & 0xff80) that use the BXT-style PWM registers:
+ * intel_pch.c's CNP, CNP-LP, CMP, CMP2, CMP-V, ICP, ICP2, MCC, TGP, TGP2, JSP,
+ * ADP, ADP2, ADP3, ADP4. */
+static int pch_has_bxt_pwm(long id) {
+    static const long types[] = { 0xA300, 0x9D80, 0x0280, 0x0680, 0xA380, 0x3480, 0x3880,
+                                  0x4B00, 0xA080, 0x4380, 0x4D80, 0x7A80, 0x5180, 0x7A00,
+                                  0x5480 };
+    for (size_t i = 0; i < sizeof types / sizeof types[0]; i++)
+        if ((id & 0xff80) == types[i]) return 1;
+    return 0;
+}
+
+static void do_backlight(uid_t uid, gid_t gid, long permille) {
+    const char *status = "/tmp/lol-backlight.status";
+    char line[160];
+    long vendor = sysfs_hex(BL_GPU "/vendor"), class = sysfs_hex(BL_GPU "/class");
+    long pch = sysfs_hex(BL_PCH);
+    if (vendor != 0x8086 || (class >> 16) != 0x03) {
+        user_status(status, uid, gid, "error: no Intel GPU at 00:02.0"); return;
+    }
+    if (!pch_has_bxt_pwm(pch)) {
+        snprintf(line, sizeof line, "error: PCH %04lx is not one whose PWM registers we know", pch);
+        user_status(status, uid, gid, line); return;
+    }
+    int fd = open(BL_GPU "/resource0", O_RDWR | O_SYNC | O_CLOEXEC);
+    if (fd < 0) {
+        snprintf(line, sizeof line, "error: resource0: %s", strerror(errno));
+        user_status(status, uid, gid, line); return;
+    }
+    volatile uint32_t *page = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, BL_PAGE);
+    close(fd);                                  /* the mapping outlives the fd */
+    if (page == MAP_FAILED) {
+        snprintf(line, sizeof line, "error: mmap: %s", strerror(errno));
+        user_status(status, uid, gid, line); return;
+    }
+    int controller = -1;
+    uint32_t ctl = 0, freq = 0, duty = 0;
+    for (int c = 0; c < 2 && controller < 0; c++) {
+        size_t base = (0x250 + 0x100 * c) / 4;  /* CTL, FREQ, DUTY: three words */
+        ctl = page[base]; freq = page[base + 1]; duty = page[base + 2];
+        if ((ctl & (1u << 31)) && freq > 0 && duty <= freq) controller = c;
+    }
+    if (controller < 0) {
+        user_status(status, uid, gid, "error: no PWM controller enabled by the firmware");
+        munmap((void *)page, 4096); return;
+    }
+    int active_low = (ctl >> 29) & 1;
+    if (permille >= 0) {
+        if (permille < 10) permille = 10;
+        if (permille > 1000) permille = 1000;
+        uint32_t on = (uint32_t)(((uint64_t)freq * permille + 500) / 1000);
+        page[(0x258 + 0x100 * controller) / 4] = active_low ? freq - on : on;
+        duty = page[(0x258 + 0x100 * controller) / 4];
+    }
+    uint32_t lit = active_low ? freq - duty : duty;
+    snprintf(line, sizeof line, "ok %ld %u %u %d",
+             (long)(((uint64_t)lit * 1000 + freq / 2) / freq), duty, freq, controller);
+    munmap((void *)page, 4096);
+    user_status(status, uid, gid, line);
+    if (permille >= 0) say("lol-rootd: backlight %s", line + 3);
+}
+
 static pid_t start_rootd(uid_t uid, gid_t gid, const char *home, int have_disk) {
     pid_t pid = fork();
     if (pid != 0) return pid;                   /* parent (or fork failed: -1) */
@@ -663,11 +787,14 @@ static pid_t start_rootd(uid_t uid, gid_t gid, const char *home, int have_disk) 
         sigaction(ROOTD_SIG_SETTIME, &sa, NULL);
         signal(ROOTD_SIG_NMIMPORT, on_nmimport);
         signal(ROOTD_SIG_INSTALL, on_install);
+        sa.sa_sigaction = on_backlight;
+        sigaction(ROOTD_SIG_BACKLIGHT, &sa, NULL);
     }
     for (;;) {
         if (want_settime)  { want_settime = 0;  do_settime(); }
         if (want_nmimport) { want_nmimport = 0; do_nmimport(uid, gid); }
         if (want_install)  { want_install = 0;  if (have_disk) do_install(uid, gid, home); }
+        if (want_backlight) { want_backlight = 0; do_backlight(uid, gid, backlight_permille); }
         if (want_shutdown) {
             sync();
             if (have_disk) {

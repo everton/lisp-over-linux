@@ -289,6 +289,11 @@ The rules, one line each ([[file:../initramfs/fb-browser.lisp::defun input-devic
   matters: the ACPI *power button* emits =KEY_POWER= and gets a =kbd= handler, but can't
   autorepeat. Without that bit we'd open the power button and wonder why Ctrl never
   seemed held.
+- *Hotkeys* (tag #34). EV_KEY, no EV_REP, and =KEY_BRIGHTNESSUP= (225) in the =B: KEY==
+  bitmap — Dell's "Dell WMI hotkeys" device, which carries the brightness keys
+  ([[file:kernel-config.org::#brightness-keys-new-tag][kernel-config.org, Brightness keys]]). Read like a keyboard; the power button has
+  no such key, so it stays out. Bit 225 is bit 33 of the *fourth word from the end*
+  ([[file:../initramfs/fb-browser.lisp::defun bitmap-bit][=bitmap-bit=]]).
 
 Within the pointers, the kind decides how positions are read: a =:mouse= adds deltas, a
 =:tablet= maps positions onto the screen, a =:pad= differences them ([[#touchpad-absolute-but-position][The touchpad: absolute, but not a position]]). Every
@@ -536,8 +541,8 @@ kernel, [[#makes-work][What makes it work (kernel side)]]):
 Every keyboard and every pointer is open at once, each an =input-dev= in
 =*input-devices*= ([[file:../initramfs/fb-browser.lisp::defun rescan-input-devices][=rescan-input-devices=]]):
 
-- *Classified per device* ([[file:../initramfs/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]): =:mouse=, =:pad=, =:tablet= or
-  =:keyboard=. A device that's none of these (power button, lid switch, PC speaker) is
+- *Classified per device* ([[file:../initramfs/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]): =:mouse=, =:pad=, =:tablet=,
+  =:keyboard= or =:hotkeys=. A device that's none of these (power button, lid switch, PC speaker) is
   listed but not opened.
 - *One poll over all.* [[file:../initramfs/fb-browser.lisp::defun poll-input-once][=poll-input-once=]] lays out one =pollfd= per device after the
   tty's and the hotplug watch's ([[#waiting-many-things-once][Waiting on many things at once: =poll(2)=]]), marks each device with records, and

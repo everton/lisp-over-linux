@@ -131,6 +131,7 @@ LISP_SOURCES=(
   "$INITRAMFS_DIR/dhcp.lisp"         # DHCP client, the LEASE object, default route, netd renewals (uses net)
   "$INITRAMFS_DIR/dns.lisp"          # stub resolver: resolve-host, TTL cache, /etc/resolv.conf (uses dhcp)
   "$INITRAMFS_DIR/sntp.lisp"         # SNTP: clock drift, stepped through lol-rootd (uses dns)
+  "$INITRAMFS_DIR/backlight.lisp"    # the panel's brightness through lol-rootd + the F6/F7 keys (uses sntp's sigqueue; tag #34)
   "$INITRAMFS_DIR/tls.lisp"          # HTTPS crypto: the HOST's libssl, loaded at RUNTIME only
   "$INITRAMFS_DIR/http.lisp"         # HTTP/1.1 client: http-request, chunked, redirects (uses dns + tls)
   "$INITRAMFS_DIR/wifi.lisp"         # Wi-Fi: rfkill, the HOST's wpa_supplicant, its control socket (uses dhcp)

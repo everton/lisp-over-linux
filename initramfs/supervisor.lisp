@@ -120,6 +120,8 @@
   ;; sound (tag #29): switch the codec on and restore the saved volume, the job
   ;; alsactl / WirePlumber do on Debian (mixer.lisp, file:../doc/screencast.org::#userland-card-device-nodes)
   (when (fboundp 'restore-audio) (ignore-errors (funcall 'restore-audio)))
+  ;; the panel's light (tag #34): the saved level, through lol-rootd (backlight.lisp)
+  (when (fboundp 'restore-brightness) (ignore-errors (funcall 'restore-brightness)))
   (sleep 1)                       ; let the boot diagnostics be read first
   ;; the journal: every Accept of earlier sessions compiled back in, each entry
   ;; guarded on its own — a bad one is skipped and reported, never fatal

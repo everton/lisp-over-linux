@@ -305,12 +305,19 @@ Each request is one signal, never a message to parse:
 | 40      | set the clock                              | [[file:../initramfs/preinit.c::static void do_settime][=do_settime=]]; [[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]]                               |
 | 41      | copy the host's NetworkManager profiles    | [[file:../initramfs/preinit.c::static void do_nmimport][=do_nmimport=]]; [[file:networking.org::#supplicant-host-s-wpa][networking.org, The supplicant: the host's =wpa_supplicant=, driven from Lisp]]                             |
 | 42      | install a new build into =/boot/lisp/=     | [[file:../initramfs/preinit.c::static void do_install][=do_install=]]; below                                                     |
+| 43      | set the panel's brightness (tag #34)       | [[file:../initramfs/preinit.c::static void do_backlight][=do_backlight=]]; [[file:kernel-config.org::#brightness-keys-new-tag][kernel-config.org, Brightness keys]] |
 
 - *Clock (40).* Queued with =sigqueue(2)=, whose one-word payload is the new time
   in Unix milliseconds; anything before 2026 is refused. PID 1 has no
   =CAP_SYS_TIME=: =sntp.lisp= measures, =lol-rootd= sets.
 - *NetworkManager profiles (41).* Root-only on the host; copied to
   =/tmp/lol-nm-import/=, read as root, *written as the user* through =setfsuid(2)=.
+- *Brightness (43).* Queued like the clock; the payload is the level in permille
+  (=-1= only asks). =lol-rootd= maps the GPU's PCI BAR, which nobody else may: a
+  process that can map it can make the GPU read and write any memory. So the user
+  gets a number, not the BAR. Refused unless the PCH is one whose PWM registers we
+  know; floored at 1 %. The answer is one line in =/tmp/lol-backlight.status=,
+  written as the user.
 
 *** Installing a build (signal 42, tag #31)
 

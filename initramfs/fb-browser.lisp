@@ -228,6 +228,20 @@
 (defvar *alt-down* nil "Is an Alt key held? Tracked from the keyboard's evdev, for
   Alt-click — the middle button for a pointer that has none.")
 
+(defun bitmap-bit (text bit)
+  "Is BIT set in a /proc/bus/input/devices bitmap TEXT (\"402000007 ff80... 0\")?
+   Its 64-bit words are printed most significant first, so word K counts from the
+   END; a word left out at the front is zero."
+  (let* ((words (let ((out '()) (start 0))
+                  (loop for sp = (position #\Space (or text "") :start start)
+                        do (let ((w (subseq text start (or sp (length text)))))
+                             (when (plusp (length w)) (push w out)))
+                           (if sp (setf start (1+ sp)) (return)))
+                  out))                            ; now least significant first
+         (word (nth (floor bit 64) words))
+         (n (and word (ignore-errors (parse-integer word :radix 16)))))
+    (and n (logbitp (mod bit 64) n))))
+
 (defun scan-input-devices ()
   "EVERY device in /proc/bus/input/devices, as a list of plists:
      (:node \"event17\" :name \"…\" :phys \"…\" :sysfs \"…\" :ev EV :prop PROP :rel REL :abs ABS)
@@ -273,7 +287,8 @@
                          (push (list :node (getf b :node) :name (getf b :name)
                                      :phys (getf b :phys) :sysfs (getf b :sysfs)
                                      :ev (or (getf b :ev) 0) :prop (or (getf b :prop) 0)
-                                     :rel (or (getf b :rel) 0) :abs (or (getf b :abs) 0))
+                                     :rel (or (getf b :rel) 0) :abs (or (getf b :abs) 0)
+                                     :brightness-keys (getf b :brightness-keys))
                                out))
                        (setf b '())))
               (loop for line = (read-line s nil nil) do
@@ -292,6 +307,9 @@
                              (subseq line p (or (position #\Space line :start p)
                                                 (length line)))))))
                   ((search "PROP=" line) (setf (getf b :prop) (low-word line "PROP=")))
+                  ;; KEY_BRIGHTNESSUP (225) is bit 33 of the FOURTH word from the end
+                  ((search "KEY=" line)
+                   (setf (getf b :brightness-keys) (bitmap-bit (after line "KEY=") 225)))
                   ((search "EV=" line)   (setf (getf b :ev)   (low-word line "EV=")))
                   ((search "REL=" line)  (setf (getf b :rel)  (low-word line "REL=")))
                   ((search "ABS=" line)  (setf (getf b :abs)  (low-word line "ABS="))))))))))
@@ -412,6 +430,9 @@
      :TABLET   EV_ABS and ABS_X otherwise — QEMU's usb-tablet; positions ARE screen
      :KEYBOARD EV_KEY and EV_REP (autorepeat) — the EV_REP bit is what separates a
                keyboard from the Power Button (also a 'kbd' handler, EV=3)
+     :HOTKEYS  EV_KEY, no EV_REP, and KEY_BRIGHTNESSUP among its keys — a laptop's
+               hotkey device ('Dell WMI hotkeys', tag #34), read like a keyboard
+               for the keys it alone reports; the Power Button has no such key
 
    POINTING IS ASKED OF THE AXIS, NOT THE EVENT TYPE. 'Has EV_REL' was the old rule,
    and a USB keyboard's 'Consumer Control' node passes it: it has EV_REL for a
@@ -426,7 +447,12 @@
           ((and (logbitp 3 ev) (logbitp 0 abs))
            (if (or (logbitp 0 prop) (logbitp 2 prop)) :pad :tablet))
           ((and (logbitp 1 ev) (logbitp 20 ev)) :keyboard)
+          ((and (logbitp 1 ev) (getf dev :brightness-keys)) :hotkeys)
           (t nil))))
+
+(defun key-reader-kind-p (kind)
+  "Is a device of KIND read for keys (READ-KEYBOARDS)? Keyboards and hotkey devices."
+  (member kind '(:keyboard :hotkeys)))
 
 (defun open-evdev (path)
   "Open an evdev node non-blocking: (values FD NIL), or (values NIL ERRNO) on
@@ -505,6 +531,11 @@
     ((and (plusp val) (= code 114)) :volume-down)                       ; KEY_VOLUMEDOWN
     ((and (= val 1) (= code 113)) :mute)                                ; KEY_MUTE
     ((and (= val 1) (= code 248)) :mic-mute)                            ; KEY_MICMUTE
+    ;; The brightness keys (F6 / F7 on the XPS 13) come from Dell's WMI hotkey
+    ;; driver's own evdev (tag #34) — a :HOTKEYS device, below — and send no byte
+    ;; either; BACKLIGHT.LISP asks lol-rootd to change the panel's PWM.
+    ((and (plusp val) (= code 225)) :brightness-up)                     ; KEY_BRIGHTNESSUP
+    ((and (plusp val) (= code 224)) :brightness-down)                   ; KEY_BRIGHTNESSDOWN
     ;; Caps Lock, when the host's layouts include br (keyboard-layout.lisp): its keymap
     ;; entry is a VoidSymbol then, so this press is the only trace — X's grp:caps_toggle
     ((and (= val 1) (= code 58)) :layout-toggle)                        ; KEY_CAPSLOCK
@@ -1231,7 +1262,7 @@
                           (setf house t))
                          ((logbitp 0 r)
                           (setf (input-dev-ready d) t)
-                          (if (eq :keyboard (input-dev-kind d)) (setf key t) (setf ptr t)))))
+                          (if (key-reader-kind-p (input-dev-kind d)) (setf key t) (setf ptr t)))))
           (when (/= -1 (input-rescan-timeout))
             (when (zerop (input-rescan-timeout)) (setf house t))
             (maybe-rescan-input))
@@ -1260,7 +1291,7 @@
    the shared modifier state. Returns :MENU if any of them pressed the Menu key."
   (let ((menu nil))
     (dolist (d *input-devices*)
-      (when (and (input-dev-ready d) (eq :keyboard (input-dev-kind d)))
+      (when (and (input-dev-ready d) (key-reader-kind-p (input-dev-kind d)))
         (setf (input-dev-ready d) nil)
         (multiple-value-bind (m n) (with-device-state (d) (read-keyboard-evdev (input-dev-fd d)))
           (incf (input-dev-records d) n)
@@ -1585,6 +1616,9 @@
               ((eq ev :layout-toggle)
                (when (and (boundp '*layouts-enabled*) (symbol-value '*layouts-enabled*))
                  (setf *browser-status* (funcall 'toggle-layout))))
+              ((member ev '(:brightness-up :brightness-down))
+               (when (fboundp 'brightness-key)
+                 (setf *browser-status* (ignore-errors (funcall 'brightness-key ev)))))
               ((member ev '(:volume-up :volume-down :mute :mic-mute))
                (when (fboundp 'audio-key)
                  (setf *browser-status* (ignore-errors (funcall 'audio-key ev)))
@@ -2520,6 +2554,9 @@
      ("Vol+ / Vol- keys"   "volume up / down 5% (held: repeats)")
      ("Mute key"           "mute / unmute (the tray says VOL)")
      ("Mic-mute key"       "microphone off / on"))
+    ("Screen  (doc/kernel-config.org)"
+     ("Brightness keys"    "F6 / F7 on the XPS: 5% steps, 1% below 10%")
+     ("(set-brightness 40)" "the same from Lisp; (brightness) reads it"))
     ("Keyboard  (doc/input.org)"
      ("Right Alt (held)"   "type pt-BR: ; = ç, [ = ´, ' = ~")
      ("Caps Lock"          "switch layout US <-> pt-BR (tray: BR)")
