@@ -379,6 +379,62 @@
 
 (pushnew 'org-spotter-candidates *spotter-sources*)
 
+;;; The Spotter's "docs": the project's own documentation, README.org and every
+;;; doc/**/*.org of the checkout this image was built from, each by its #+TITLE —
+;;; so "paredit" finds "Paredit — structural editing of Lisp …" and opens the file,
+;;; coloured and folded as Org. file:../doc/org.org::#docs-in-the-spotter
+
+(defparameter *docs-root*
+  (and *load-truename* (namestring (merge-pathnames "../" (make-pathname :name nil :type nil
+                                                                         :defaults *load-truename*))))
+  "The checkout this file was loaded from (the build host's, in the image), with a
+   trailing slash. UPDATE.LISP's *BUILD-ROOT*, which build.sh bakes, wins when set.")
+
+(defun docs-root ()
+  "The checkout's directory as a truename (DIRECTORY answers truenames, and the
+   rows show paths relative to it), or NIL when it is not there — a diskless boot."
+  (let* ((b (and (boundp '*build-root*) (symbol-value '*build-root*)))
+         (r (ignore-errors (probe-file (or b *docs-root*)))))
+    (and r (namestring r))))
+
+(defun doc-title (path)
+  "PATH's #+TITLE (the project's docs put it on their first line), or NIL."
+  (ignore-errors
+    (with-open-file (s path :external-format :utf-8)
+      (loop repeat 5
+            for line = (read-line s nil)
+            while line
+            when (and (>= (length line) 9) (string-equal "#+TITLE:" line :end2 8))
+              return (string-trim " " (subseq line 8))))))
+
+(defun doc-label (name title)
+  "The row's label: the title, which already names the subject in nearly every doc;
+   when it does not (processes.org is \"Concurrent components …\"), the file's name
+   first, so that is what you type."
+  (let ((words (substitute #\Space #\- name)))
+    (if (search words title :test #'char-equal)
+        title
+        (format nil "~a: ~a" name title))))
+
+(defun docs-spotter-candidates ()
+  (let ((root (docs-root)))
+    (when root
+      (loop for path in (cons (merge-pathnames "README.org" root)
+                              (ignore-errors
+                                (sort (directory (merge-pathnames "doc/**/*.org" root))
+                                      #'string< :key #'namestring)))
+            for title = (and (probe-file path) (doc-title path))
+            when title
+              collect (let ((file (namestring path)))
+                        (list :label (doc-label (pathname-name path) title)
+                              :detail (format nil "doc · ~a"
+                                              (if (eql 0 (search root file)) (subseq file (length root)) file))
+                              :group "docs"
+                              :kind :file
+                              :subject (subj-file file)))))))
+
+(pushnew 'docs-spotter-candidates *spotter-sources*)
+
 ;;; ---- opening a file at a line, and links --------------------------------------------
 
 (defun org-pane-for (path)

@@ -2533,6 +2533,7 @@
      ("q"                  "back, like Backspace (never leaves)"))
     ("Places  (Super)"
      ("Super-Space"        "the Spotter (C-n / C-p move)")
+     ("  type a topic"     "its doc too, e.g. paredit")
      ("Super-e"            "a Workspace (S-e: a new one)")
      ("Super-m"            "the module index: every definition")
      ("Super-l"            "the CL-USER package, flat")

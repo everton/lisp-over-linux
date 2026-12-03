@@ -237,6 +237,26 @@ file has a second face beside its editor:
 - *The Spotter's "headings"* lists every heading of the Org files open in a tab
   (not every =.org= on the disk).
 
+*** The project's docs in the Spotter
+:PROPERTIES:
+:CUSTOM_ID: docs-in-the-spotter
+:END:
+
+The Spotter's "docs" band lists this project's own documentation — =README.org= and
+every =doc/**/*.org= — so typing what you want to read about finds the doc that
+explains it: "paredit" gives /Paredit — structural editing of Lisp in the
+environment's editor/, and Return opens the file as Org (coloured, foldable, its
+headings then in "headings" too). A row's label is the doc's =#+TITLE=; when the
+title does not name the doc's subject (=processes.org= is /Concurrent components
+that share graphical resources/), the file's name comes first —
+=processes: Concurrent …= — since the Spotter matches labels only.
+
+The docs are read from the checkout the image was built from: update.lisp's
+=*build-root*=, which build.sh bakes, and on the build host the folder
+[[file:../poc/org-mode.lisp::defun docs-spotter-candidates][=docs-spotter-candidates=]] was loaded from. On the laptop that checkout is on the
+shared =/home=; a boot without the disk has none, and the band is empty. Only the
+first five lines of each file are read, once each time the Spotter opens.
+
 ** 4.3 Links
 :PROPERTIES:
 :CUSTOM_ID: links
@@ -626,7 +646,7 @@ buffer, and [[file:../poc/org-test.lisp][=poc/org-test.lisp=]] reproduces each a
 | test | checks | what |
 |------+--------+------|
 | [[file:../poc/org-test.lisp][poc/org-test.lisp]] | 124 | the reader, objects, links, and Emacs's answers for every fold cycle, =#+STARTUP=, move / promote / demote / =M-RET= / TODO, and where a block's results go; =code-at=; every project =.org= read |
-| [[file:../poc/org-mode-test.lisp][poc/org-mode-test.lisp]] | 104 | the real shell: the keys in a pane (Emacs's answers again, heading motion included), folds through edits, undo and =M-<down>=, =C-s= into a fold, the smart guard, links (same file, another file, a missing one, the live definition), descriptive links (what is hidden and where, the caret's link shown whole, a click following, a drag selecting, a click after a description outside it), the outline subject, the Spotter's headings, =#+STARTUP=; =M-.= / =M-,= on a mention and a heading's "code it mentions"; =C-c C-c= asking, writing, replacing, undone in one step, =:results output= / =silent=, =:package=, an error, another language; the repaired screen equals a fresh paint |
+| [[file:../poc/org-mode-test.lisp][poc/org-mode-test.lisp]] | 108 | the real shell: the keys in a pane (Emacs's answers again, heading motion included), folds through edits, undo and =M-<down>=, =C-s= into a fold, the smart guard, links (same file, another file, a missing one, the live definition), descriptive links (what is hidden and where, the caret's link shown whole, a click following, a drag selecting, a click after a description outside it), the outline subject, the Spotter's headings and the project's docs, =#+STARTUP=; =M-.= / =M-,= on a mention and a heading's "code it mentions"; =C-c C-c= asking, writing, replacing, undone in one step, =:results output= / =silent=, =:package=, an error, another language; the repaired screen equals a fresh paint |
 | [[file:../poc/journal-test.lisp][poc/journal-test.lisp]] | +4 | an outline tab and a heading tab through the desk; a vanished file refused |
 | [[file:../check-org.lisp][check-org.lisp]] | 25 | in the guest, by QMP keys: S-TAB, TAB, =C-c C-n= / =C-u=, =M-RET=, =M-<up>= / =<down>=, =M-S-<right>= once, Alt-Left / Right promote and demote with the VT unchanged, =C-c C-o=, the outline drilled; Alt-. on a mention, =C-c C-c= + =y= writing the results |
 

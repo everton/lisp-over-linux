@@ -413,5 +413,29 @@
 (check "outside a block, C-c C-c says so" (search "not in a source block" *browser-status*))
 (check "the screen is right after it all" (screen-right-p))
 
+
+;;; ---- the Spotter's "docs" (file:../doc/org.org::#docs-in-the-spotter) ----------------
+
+(format t "~&== the project's docs in the Spotter ==~%")
+(let* ((rows (spotter-results "paredit" (spotter-candidates)))
+       (doc (find "docs" rows :key (lambda (r) (getf r :group)) :test #'equal)))
+  (check "\"paredit\" finds doc/paredit.org by its title"
+         (and doc (eql 0 (search "Paredit" (getf doc :label)))
+              (equal (getf doc :detail) "doc · doc/paredit.org")))
+  (check "every doc of the checkout is a row, README.org first"
+         (let ((docs (remove "docs" (docs-spotter-candidates) :key (lambda (r) (getf r :group))
+                                                              :test-not #'equal)))
+           (and (equal (getf (first docs) :detail) "doc · README.org")
+                (= (length docs)
+                   (1+ (length (directory (merge-pathnames "doc/**/*.org" (docs-root)))))))))
+  (check "a title that does not name its doc is found by the file's name"
+         (find "doc · doc/processes.org" (spotter-results "processes" (spotter-candidates))
+               :key (lambda (r) (getf r :detail)) :test #'equal))
+  (when doc
+    (new-trail (getf doc :subject))
+    (check "the row opens the doc as Org"
+           (and (org-pane-p (current-pane)) (eq (lol.textview:tv-syntax (tv)) :org)
+                (eql 0 (search "#+TITLE: Paredit" (aref (lol.textview:tv-lines (tv)) 0)))))))
+
 (format t "~&~d checks, ~d failed~%" *checks* *fails*)
 (sb-ext:exit :code (if (zerop *fails*) 0 1))

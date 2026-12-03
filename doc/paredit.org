@@ -13,7 +13,8 @@ Code: [[file:../poc/paredit.lisp][poc/paredit.lisp]] (package =LOL.PAREDIT=, pur
 *Status: built, on by default.* Every editable Lisp text — the Workspace, a
 definition's source, a =.lisp= file — keeps its parentheses and strings balanced
 while you type, and has paredit's slurp, barf, wrap, splice, raise, split and join.
-=C-c (= turns it off and on again; the choice is kept across boots.
+=C-c (= turns it off and on again; the choice is kept across boots. In the
+environment, =SuperL-Space= "paredit" finds this doc ([[file:org.org::#docs-in-the-spotter][org.org, The project's docs in the Spotter]]).
 
 * The one-sentence essence
 
