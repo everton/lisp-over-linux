@@ -289,7 +289,7 @@
   (keys "down bs bs bs")
   (check "the screen is right" (screen-right-p))
   ;; an open string colours every line after it: those rows differ too, and are found
-  (keys "C-home \"")
+  (keys "C-home C-q \"")                ; C-q: paredit would close it (doc/paredit.org)
   (check "a quote opened at the top: the rows below it repaint (the lexer's state moved)"
          (and (> (reduce #'+ (mapcar #'fourth (repaired-rects))) (* 2 (lol.textview:tv-line-height tv)))
               (not (getf (last-repair) :full))

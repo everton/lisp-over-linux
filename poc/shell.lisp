@@ -3158,6 +3158,8 @@
                  (workspace-pane-p p))
             (workspace-inspect-it p arg))
            ((and (eq prefix :c-c) c (eql key #\d) (workspace-pane-p p)) (workspace-debug-it p))
+           ;; C-c ( — paredit off / on (doc/paredit.org)
+           ((and (eq prefix :c-c) (eql key #\()) (toggle-paredit))
            ;; C-c C-a — Ask it: the agent's verb (file:../doc/agent.org::#ask-sixth-verb, initramfs/agent-ui.lisp)
            ((and (eq prefix :c-c) (or (and c (eql key #\a)) (eql key #\?)) (fboundp 'agent-ask-at-pane))
             (funcall 'agent-ask-at-pane p))
@@ -3190,10 +3192,13 @@
       ;; C-; comments the line or the region (or uncomments it)
       ((and c (eql key #\;) tv) (editor-toggle-comment tv) nil)
       ;; C-u — the prefix argument (*UNIVERSAL-ARGUMENT*); C-c carries it into its chord
-      ((and c (member key '(#\u #\U)) tv)
+      ((and c (not (lol.canvas:meta-p state)) (member key '(#\u #\U)) tv)   ; (C-M-u: paredit's up)
        (setf *universal-argument* t *browser-status* "C-u-") nil)
       ((and c (eql key #\c)) (setf *pending-prefix* :c-c *universal-argument* arg) nil)
       ((and c (eql key #\x)) (setf *pending-prefix* :c-x) nil)
+      ;; paredit takes ( ) " Backspace C-d C-k, slurp / barf / wrap ... in Lisp text
+      ;; (doc/paredit.org); what it does not take goes on as before
+      ((and tv (paredit-key p tv key state previous)) nil)
       ((and tv (clipboard-key tv key state previous)) nil)
       ((and (eq key :tab) (pane-tv p)) (editor-complete p) nil)
       (t (when (pane-tv p) (lol.textview:tv-key (pane-tv p) key state)) nil))))
@@ -4118,7 +4123,10 @@
                                               :key "middle" :group g))
                    (when (and editable (plusp (lol.textview:tv-undo-count tv)))
                      (menu-entry "Undo" (lambda () (editor-undo tv)) :key "C-_" :group g))
-                   (menu-entry "Select all" (lambda () (editor-select-all tv)) :key "C-x h" :group g)))
+                   (menu-entry "Select all" (lambda () (editor-select-all tv)) :key "C-x h" :group g)
+                   (when (and editable (eq (lol.textview:tv-syntax tv) :lisp))
+                     (menu-entry (if (paredit-on-p) "Paredit: turn off" "Paredit: turn on")
+                                 #'toggle-paredit :key "C-c (" :group g))))
      ;; run the code under the pointer, where code runs: the Workspace, a conversation,
      ;; a Lisp file — the top-level form at the click, or the selection
      (let ((p (getf target :pane)))
@@ -4951,6 +4959,150 @@
       ((and ctrl (eq key :insert))                 (editor-copy tv) t)
       ((and shift (eq key :delete))                (editor-cut tv) t)
       (t nil))))
+
+;;; ---- Paredit: structural editing in Lisp text (doc/paredit.org) ----------------
+;;; poc/paredit.lisp decides, on the buffer as one string; this is the glue: which
+;;; panes, which keys, and turning its answer back into lines. On by default; C-c (
+;;; (or the right-click menu) turns it off and on, and the choice is kept in
+;;; ~/.lol/settings as :paredit. C-q inserts the next key as it is, the escape hatch
+;;; for the odd lone paren.
+
+(defvar *paredit* :unread
+  "T when paredit is on, NIL off; :UNREAD until the settings file has been asked.")
+
+(defvar *paredit-quote* nil "T after C-q: the next key is inserted as it is.")
+
+(defun paredit-on-p ()
+  (when (eq *paredit* :unread)
+    (setf *paredit* (if (fboundp 'setting) (and (funcall 'setting :paredit t) t) t)))
+  *paredit*)
+
+(defun toggle-paredit ()
+  "C-c ( : paredit off, or on again — everywhere, and kept for the next boot."
+  (setf *paredit* (not (paredit-on-p)))
+  (when (fboundp 'save-setting) (funcall 'save-setting :paredit *paredit*))
+  (setf *browser-status*
+        (if *paredit*
+            "paredit on: ( ) \" keep Lisp balanced - C-c ( turns it off, C-q types one key as is"
+            "paredit off: plain typing - C-c ( turns it on again")))
+
+(defun paredit-pane-p (p tv)
+  "Does paredit act in P? Lisp text you can type into — not a conversation, whose
+   text is mostly prose."
+  (and (paredit-on-p) tv (eq (lol.textview:tv-syntax tv) :lisp)
+       (not (and (fboundp 'pane-conversation) (funcall 'pane-conversation p)))))
+
+(defun lines-index (lines line col)
+  "The index in LINES joined by newlines of LINE / COL."
+  (+ (loop for i below line sum (1+ (length (aref lines i)))) col))
+
+(defun index-pos (lines index)
+  "(values LINE COL) of INDEX in LINES joined by newlines."
+  (loop for i from 0 below (length lines)
+        for len = (length (aref lines i))
+        do (if (or (<= index len) (= i (1- (length lines))))
+               (return (values i (min index len)))
+               (decf index (1+ len)))))
+
+(defun text-lines (text old)
+  "TEXT split into a lines vector, reusing OLD's strings for the lines that did not
+   change — at the start and at the end — so the text view damages only the rows that
+   did (it compares lines by EQ: TV-PREFIX-SAME-P)."
+  (let* ((new (let ((out '()) (s 0))
+                (loop for nl = (position #\Newline text :start s)
+                      do (push (subseq text s nl) out)
+                         (if nl (setf s (1+ nl)) (return)))
+                (coerce (nreverse out) 'simple-vector)))
+         (m (length old)) (n (length new)))
+    (loop for i below (min m n)
+          while (string= (aref old i) (aref new i))
+          do (setf (aref new i) (aref old i)))
+    (loop for k from 1 to (min m n)
+          while (string= (aref old (- m k)) (aref new (- n k)))
+          do (setf (aref new (- n k)) (aref old (- m k))))
+    new))
+
+(defun paredit-key (p tv key state previous)
+  "KEY in P's text view, when paredit acts there: T when it was paredit's, NIL to let
+   the plain editor have it (any key paredit does not bind, and the ones it hands
+   back — a ( in a comment)."
+  (unless (paredit-pane-p p tv) (return-from paredit-key nil))
+  (when *paredit-quote*                          ; C-q x: x, plainly
+    (setf *paredit-quote* nil)
+    (return-from paredit-key nil))
+  (let* ((ctrl (lol.canvas:ctrl-p state)) (meta (lol.canvas:meta-p state))
+         (shift (lol.canvas:shift-p state))
+         (lines (lol.textview:tv-lines tv))
+         (fn nil) (with-region nil) (guard-region nil))
+    (multiple-value-bind (al ac pl pc) (lol.textview:tv-region tv)
+      (let ((region (and al (let ((a (lines-index lines al ac)) (b (lines-index lines pl pc)))
+                              (cons (min a b) (max a b))))))
+        (cond
+          ((and ctrl meta)
+           (setf fn (cond ((member key '(#\f #\F)) 'lol.paredit:forward)
+                          ((member key '(#\b #\B)) 'lol.paredit:backward)
+                          ((member key '(#\u #\U)) 'lol.paredit:up)
+                          ((member key '(#\d #\D)) 'lol.paredit:down)
+                          ((eq key :left) 'lol.paredit:backward-slurp)
+                          ((eq key :right) 'lol.paredit:backward-barf))))
+          (ctrl
+           (cond ((member key '(#\q #\Q))
+                  (setf *paredit-quote* t
+                        *browser-status* "C-q: the next key goes in as it is")
+                  (return-from paredit-key t))
+                 ((member key '(#\w #\W)) (setf guard-region t))
+                 ((member key '(#\d #\D)) (if region (setf guard-region t) (setf fn 'lol.paredit:forward-delete)))
+                 ((member key '(#\k #\K)) (setf fn 'lol.paredit:kill))   ; C-k ignores a region, as in Emacs
+                 ((eq key :right) (setf fn 'lol.paredit:forward-slurp))
+                 ((eq key :left) (setf fn 'lol.paredit:forward-barf))))
+          (meta
+           (setf fn (cond ((eql key #\() (setf with-region t) 'lol.paredit:wrap-round)
+                          ((or (eql key #\S) (and shift (eql key #\s))) 'lol.paredit:split)
+                          ((eql key #\s) 'lol.paredit:splice)
+                          ((member key '(#\r #\R)) 'lol.paredit:raise)
+                          ((member key '(#\d #\D)) 'lol.paredit:forward-kill-word)
+                          ((eq key :backspace) 'lol.paredit:backward-kill-word)
+                          ((or (eql key #\J) (and shift (eql key #\j))) 'lol.paredit:join))))
+          ((eql key #\() (setf fn 'lol.paredit:open-round with-region t))
+          ((eql key #\") (setf fn 'lol.paredit:doublequote with-region t))
+          ;; ) ignores a region (Emacs's paredit does too): it closes the list
+          ((eql key #\)) (setf fn 'lol.paredit:close-round))
+          ((eq key :backspace) (if region (setf guard-region t) (setf fn 'lol.paredit:backward-delete)))
+          ((eq key :delete) (if region (setf guard-region t) (setf fn 'lol.paredit:forward-delete)))
+          ;; typing over a selection deletes it first
+          ((and region (characterp key) (graphic-char-p key)) (setf guard-region t)))
+        (cond
+          ;; a region that would leave the parens unbalanced is not deleted
+          (guard-region
+           (multiple-value-bind (text) (tv-text-and-point tv)
+             (if (lol.paredit:region-balanced-p text (car region) (cdr region))
+                 nil
+                 (progn (setf *browser-status* "paredit: the region is not balanced - C-c ( turns paredit off")
+                        t))))
+          ((null fn) nil)
+          (t (multiple-value-bind (text point) (tv-text-and-point tv)
+               (multiple-value-bind (kind a b)
+                   (if with-region (funcall fn text point region) (funcall fn text point))
+                 (paredit-apply tv lines kind a b previous
+                                (if (eq fn 'lol.paredit:backward-kill-word) :before :after))))))))))
+
+(defun paredit-apply (tv lines kind a b previous &optional (where :after))
+  "Do what a lol.paredit command answered (its header lists the answers). T, or NIL
+   for 'not mine'."
+  (ecase kind
+    ((nil) nil)
+    (:edit (let ((new (text-lines a lines)))
+             (multiple-value-bind (l c) (index-pos new b)
+               (lol.textview:tv-replace tv new l c)))
+           t)
+    (:move (multiple-value-bind (l c) (index-pos lines a)
+             (lol.textview:tv-move-point tv l c))
+           t)
+    (:kill (multiple-value-bind (l0 c0) (index-pos lines a)
+             (multiple-value-bind (l1 c1) (index-pos lines b)
+               (editor-kill tv l0 c0 l1 c1 previous where)))
+           t)
+    (:refuse (setf *browser-status* (if (plusp (length a)) a nil)) t)))
 
 (defun focused-editor ()
   "The editable text view keyboard focus is in, or NIL — where a paste goes."

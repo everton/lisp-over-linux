@@ -29,7 +29,7 @@
     (dolist (m '("initramfs/lol-home.lisp" "initramfs/sbcl-source.lisp" "initramfs/model.lisp" "initramfs/present.lisp"
                  "initramfs/examples.lisp" "initramfs/stage.lisp"
                  "poc/ttf.lisp" "poc/canvas.lisp" "poc/textview.lisp" "poc/widgets.lisp" "poc/morph.lisp"
-                 "initramfs/ansi.lisp" "initramfs/line-editor.lisp" "poc/clipboard.lisp"
+                 "initramfs/ansi.lisp" "initramfs/line-editor.lisp" "poc/clipboard.lisp" "poc/paredit.lisp"
                  "initramfs/sysinfo.lisp" "poc/inflate.lisp" "poc/image.lisp"
                  "initramfs/files.lisp" "initramfs/file-views.lisp"
                  "poc/shell.lisp" "poc/file-manager.lisp" "initramfs/runs.lisp"

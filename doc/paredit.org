@@ -1,0 +1,238 @@
+#+TITLE: Paredit — structural editing of Lisp in the environment's editor
+#+STARTUP: showall
+
+Sibling docs: [[file:clipboard.org][clipboard.org]] (the kill ring =C-k= feeds, and the editor's undo) ·
+[[file:code-browser.org::#workspace-scratch-buffer-editor][code-browser.org, The Workspace]] (the editor this runs in) ·
+[[file:input.org::#tty-enough][input.org, what the console sends]] (why some of paredit's keys have a second binding).
+
+Code: [[file:../poc/paredit.lisp][poc/paredit.lisp]] (package =LOL.PAREDIT=, pure) · the glue in
+[[file:../poc/shell.lisp::defun paredit-key][poc/shell.lisp]] (=paredit-key=, =paredit-apply=, =toggle-paredit=) · tests:
+[[file:../poc/paredit-test.lisp][poc/paredit-test.lisp]] (171 checks) and
+[[file:../poc/paredit-shell-test.lisp][poc/paredit-shell-test.lisp]] (37, through the real keys).
+
+*Status: built, on by default.* Every editable Lisp text — the Workspace, a
+definition's source, a =.lisp= file — keeps its parentheses and strings balanced
+while you type, and has paredit's slurp, barf, wrap, splice, raise, split and join.
+=C-c (= turns it off and on again; the choice is kept across boots.
+
+* The one-sentence essence
+
+Lisp code is a tree written as text, so an editor that only ever lets you change the
+text /as a tree/ — never leaving a =(= without its =)= — can offer edits that move
+whole branches with one key, and the parens stop being something you count.
+
+* What it does
+:PROPERTIES:
+:CUSTOM_ID: keys
+:END:
+
+The keys are Emacs paredit's (checked against its command table, paredit 2024-11);
+=▮= is the caret.
+
+| Key                          | Does                                                   | Example                                  |
+|------------------------------+--------------------------------------------------------+------------------------------------------|
+| =(=                          | a pair, the caret inside; a region is wrapped          | =(a b ▮c d)= → =(a b (▮) c d)=          |
+| =)=                          | out of the list, past its =)=; spaces before it go    | =(a b ▮c   )= → =(a b c)▮=            |
+| ="=                          | a pair of quotes; in a string =\"=, or past the closing one | =(f ▮)= → =(f "▮")=                    |
+| =DEL=                        | over a =)= or a closing quote: into it; over a =(=: out of it; an empty =()= or =""= goes | =(foo bar)▮= → =(foo bar▮)=          |
+| =C-d= / =Delete=             | the same, forward; refuses to delete a =)= that closes something | =▮(foo bar)= → =(▮foo bar)=          |
+| =C-k=                        | kill to the end of the line, never past the list's =)=; a form that starts on the line goes whole; a region is ignored; refuses to pull a line with an unmatched paren into a comment | =(▮foo bar) ; c= → =(▮) ; c=   |
+| =M-d= / =M-DEL=              | kill the next / previous word, stepping over the parens and quotes on the way | =▮(foo bar)= → =(▮ bar)=  |
+| =C-q=                        | the next key goes in as it is — the way to type a lone =)= | |
+| =C-Right= / =C-Left=         | slurp / barf: the list's =)= takes in the next form, or gives up its last; what moved is re-indented | =(a ▮b) c= ⇄ =(a ▮b c)=        |
+| =C-M-Left= / =C-M-Right=     | the same at the =(= end (=Esc C-Left= on the console)  | =a (▮b c)= ⇄ =(a ▮b c)=         |
+| =M-(=                        | wrap the next form in a new list                       | =(foo ▮bar baz)= → =(foo (▮bar) baz)=  |
+| =M-s=                        | splice: the list dissolves into its parent             | =(foo (bar▮ baz) quux)= → =(foo bar▮ baz quux)= |
+| =M-r=                        | raise: the form at the caret replaces its list         | =(lambda () ▮body)= → =▮body=          |
+| =M-S= / =M-J=                | split the list (or string) at the caret / join the two either side | =(hello▮ world)= ⇄ =(hello)▮ (world)= |
+| =C-M-f= / =C-M-b=            | over the next / previous form; out of the list at its end | =(foo ▮(bar baz) quux)= → =(foo (bar baz)▮ quux)= |
+| =C-M-u= / =C-M-d=            | up to the =(= of the list around / down into the next list | |
+| =C-c (=                      | paredit off; again: on                                 | |
+
+Inside a string or a comment, and right after a backslash (=#\(= is a character,
+=foo\)bar= one symbol), =(= =)= and ="= are only characters, as in Emacs. Slurping
+from a list with nothing after it asks the list around it, so =(a ((c▮ d)) e)=
+slurps the =e= into the middle list — paredit's rule too.
+
+With paredit on, =C-Left= / =C-Right= in Lisp text slurp and barf instead of moving
+by word, as in Emacs's paredit; =M-b= / =M-f= and the =M-= arrows still move by word.
+
+** Where it acts
+:PROPERTIES:
+:CUSTOM_ID: where-it-acts
+:END:
+
+In a pane you can type into whose text view colours as Lisp (=tv-syntax= =:lisp=):
+the Workspace (the stage's too), a definition's source, a =.lisp= file. Not in an
+agent conversation — its text is mostly prose, and a =(= there is punctuation —,
+not in the minibuffer, not in a terminal, not in an Org file (its source blocks
+included: [[#known-limits][Known limits]]).
+
+** Turning it off
+:PROPERTIES:
+:CUSTOM_ID: turning-it-off
+:END:
+
+=C-c (= in any editor — or the right-click menu's "Paredit: turn off" — switches it
+off everywhere, and back on. The state is saved in =~/.lol/settings= as =:paredit=
+(=t= or =nil=; [[file:../initramfs/settings.lisp][settings.lisp]]), so a boot starts the way you left it. A
+diskless boot, which has no settings file, starts with it on. For one lone paren,
+=C-q )= is quicker than turning it off.
+
+* How it works
+:PROPERTIES:
+:CUSTOM_ID: how-it-works
+:END:
+
+** Two halves
+
+=lol.paredit= is pure, like =lol.clipboard=: each command takes the buffer as /one
+string/ and the caret as an index into it, and answers with values —
+=(:edit TEXT POINT)=, =(:move POINT)=, =(:kill START END)=, =(:refuse MESSAGE)=, or
+=NIL= for "not mine, let the plain editor do it". It knows nothing about lines, the
+text view, the clipboard or keys, so every command is tested on strings written the
+way paredit's documentation writes them, with a =|= for the caret.
+
+The shell's half ([[file:../poc/shell.lisp::defun paredit-key][=paredit-key=]]) decides whether paredit acts in this pane,
+maps the key to a command, turns the lines vector into the string (=tv-text-and-point=,
+already used by the Workspace verbs), and carries the answer out
+([[file:../poc/shell.lisp::defun paredit-apply][=paredit-apply=]]): a kill goes through =editor-kill=, so it lands in the
+clipboard and consecutive =C-k= append, as every kill does.
+
+** The scan: what is a paren
+:PROPERTIES:
+:CUSTOM_ID: scan
+:END:
+
+Every command first needs to know which characters are code. A =(= inside
+="a (string"=, after =#\=, in a =;= comment or in a =#| … |#= block is not a paren.
+[[file:../poc/paredit.lisp::defun classify][=classify=]] walks the buffer once and gives each character a class (code, string
+body, opening or closing quote, comment, character literal, escape) — an editor's
+syntax table, not the Lisp reader, so text that does not =READ= (a package that does
+not exist, half a form) is no obstacle. Everything else — the enclosing list, the
+end of the next form, whether the caret is in a string — is a walk over those
+classes, counting only parens of class code.
+
+It scans the whole buffer on every key. Measured on the host: 1.0 ms for
+=poc/shell.lisp= (300 KB), and one slurp in the middle of it about the same; a
+definition or a Workspace costs nothing noticeable.
+
+** Back into lines, without repainting everything
+
+The text view keeps the buffer as a vector of line strings and finds what to repaint
+by comparing them by =EQ= ([[file:morphic.org::#text-view-damages-rows][morphic.org, A text view damages rows]]). Re-splitting an
+edited string would make every line new, and every row would repaint.
+=text-lines= re-splits and then puts the /old/ string objects back for the
+unchanged lines at the start and at the end, so a slurp on line 40 repaints the rows
+it changed and no others.
+
+** Re-indentation
+:PROPERTIES:
+:CUSTOM_ID: reindentation
+:END:
+
+Paredit re-indents what a slurp or a barf moved: the form that came in, the form
+that went out, or (at the =(= end) the whole list. [[file:../poc/paredit.lisp::defun reindent][=reindent=]] does the same over
+those lines, top to bottom, each line's column from [[file:../poc/paredit.lisp::defun line-indent][=line-indent=]] — a small
+indenter with the rules of Emacs's =common-lisp-indent-function= (=cl-indent.el=,
+the style SLIME uses and this repository is written in):
+
+- a line outside every list: column 0;
+- in a list whose first element is not a symbol — =let='s bindings, a slot list, a
+  quoted list: under that first element;
+- in a form whose operator has /distinguished/ arguments — =defun= two (the name and
+  the lambda list), =when=, =let=, =dolist=, =with-…= one, =defmethod= its qualifiers
+  too, a definition inside =flet= / =labels= like =defun=: a distinguished argument
+  on its own line 4 columns in from the =(=, the body 2 (the table is =*distinguished*=);
+- in any other call (=if=, =cond= and =loop= included, as in cl-indent): under the
+  first argument when it is on the operator's line, else under the operator.
+
+Blank lines, lines that start inside a string or a block comment, and =;;;= headings
+are left alone, as =indent-region= leaves them. The caret stays on its character
+when its line's indentation changes. The host test holds 25 forms with the answers
+Emacs 30.2 gave for them (=lisp-mode=, =common-lisp-indent-function=,
+=indent-region=), and each slurp / barf case was run through paredit itself in
+=emacs --batch=: the same text every time.
+
+** Killing words
+
+Emacs's plain =M-d= skips whatever is not a word and kills it with the word: on
+=▮(foo bar)= it takes =(foo=. Paredit's walks to the word first and starts the kill
+afresh each time it crosses into or out of a list, a string or a comment, so only
+what lies after the last crossing goes: =(▮ bar)=. [[file:../poc/paredit.lisp::defun forward-kill-word][=forward-kill-word=]] and
+=backward-kill-word= do the same; both go through =editor-kill=, so =M-d M-d=
+gathers one clipboard entry, as in Emacs.
+
+** Undo
+
+A paredit command is one change: the editor's undo records the buffer before every
+key ([[file:clipboard.org::#undo-other-history-beside][clipboard.org, Undo]]), and the buffer is persistent, so =C-_= takes a slurp
+back whole with no extra code here.
+
+** Regions
+
+=(= and ="= with a region wrap it (the quote escaping any =\= and ="= inside). A
+region that =DEL=, =Delete=, =C-d=, =C-w= or typing over would delete is checked
+first ([[file:../poc/paredit.lisp::defun region-balanced-p][=region-balanced-p=]]): if it holds half a list, or crosses a string's
+edge, nothing happens and the status line says why. =)= ignores a region, as Emacs's
+paredit does.
+
+* Tests
+:PROPERTIES:
+:CUSTOM_ID: tests
+:END:
+
+- [[file:../poc/paredit-test.lisp][poc/paredit-test.lisp]] — =sbcl --script poc/paredit-test.lisp=, 171 checks: every
+  command on strings, the things that only look like parens (=#\)=, =")"=, =; )=,
+  =#| ) |#=, =|a)b|=, =foo\)=), regions, and paredit.el's own examples from its
+  command table, copied verbatim (=M-d= / =M-DEL= included); 25 forms indented as
+  Emacs indents them, and each slurp and barf re-indenting what it moved.
+- [[file:../poc/paredit-shell-test.lisp][poc/paredit-shell-test.lisp]] — 37 checks through the real keys in a Workspace
+  (=REPLAY-KEYS=, the world's event routing): typing, =C-k= into the clipboard and
+  =C-y= back, =M-d= (twice: the kills append) and =M-DEL=, the C-arrows (a slurp
+  re-indenting), =M-(= =M-s= =M-r=, =C-M-f= =C-M-u=, =C-q=, an unbalanced
+  region refused, a slurp undone whole, and =C-c (= off and on. It replaces
+  =save-setting=, so it never writes the real =~/.lol/settings=.
+- [[file:../poc/morphic-test.lisp][poc/morphic-test.lisp]] types a lone ="= to see the rows below repaint; it now
+  types =C-q "=, since paredit would close the string.
+
+Not yet checked in the guest: no =check-*.lisp= drives paredit over QMP.
+
+* Known limits
+:PROPERTIES:
+:CUSTOM_ID: known-limits
+:END:
+
+- *=RET= does not re-indent* (paredit's does): it carries the previous line's
+  indentation. There is no =M-q= (re-indent the definition) yet either.
+- *The indenter knows a table, not your macros.* A macro of your own with a body is
+  indented as a call unless its name starts with =def=, =define-=, =with-= or =do-=;
+  cl-indent reads a macro's =&body= from its lambda list, which this does not.
+- *Pasting unbalanced text* is not guarded.
+- *A word is a whole token* for =M-d= / =M-DEL=, as for =M-f= / =M-b= in this editor:
+  =foo-bar= goes in one kill, where Emacs stops at the =-=.
+- *After a backward slurp or barf* the caret stays on its character; Emacs leaves it
+  at the start of the re-indented line.
+- *Not implemented:* =M-?= (convolute), =M-Up= / =M-Down= (splice killing
+  backward / forward), =M-"=, =M-)=, =;= and =M-;= placement, =C-M-n= / =C-M-p=,
+  joining two atoms with =M-J=. Square brackets: Common Lisp has none.
+- *Org source blocks* stay plain: an Org file's colourer is not =:lisp=.
+- *A list of one element* is not barfed (=(a)= with =C-Left= refuses); Emacs gives =() a=.
+
+* Pitfalls
+:PROPERTIES:
+:CUSTOM_ID: pitfalls
+:END:
+
+- *=C-M-u= was taken by =C-u=.* The editor's universal-argument branch matched any
+  =C-u=, with Meta too, before paredit was asked; it now requires no Meta. Found by
+  the shell test, not the string test — keep both.
+- *C-k at the end of a comment.* The kill of the newline joins the next line INTO
+  the comment, so =(defun f () ; c▮= over =  (bar))= would hide the =)=s. It is
+  allowed only when that line is balanced by itself. Found after the first version
+  handed every comment to the plain C-k.
+- *A lone quote.* An opening ="= with no closing one (so every character after it is
+  string) is just a character: =DEL= and =C-d= delete it rather than stepping into a
+  string that never ends.
+- *The caret marker in tests.* The string test writes the caret as =|=, which is also
+  Lisp's symbol bar and half of =#| |#=; those cases bind =*caret*= to =^=.

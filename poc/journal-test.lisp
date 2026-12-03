@@ -43,7 +43,7 @@
     (dolist (m '("initramfs/lol-home.lisp" "poc/deflate.lisp" "initramfs/session-log.lisp" "initramfs/model.lisp" "initramfs/present.lisp"
                  "initramfs/tour.lisp" "initramfs/examples.lisp" "initramfs/stage.lisp"
                  "poc/ttf.lisp" "poc/canvas.lisp" "poc/textview.lisp" "poc/widgets.lisp" "poc/morph.lisp"
-                 "initramfs/ansi.lisp" "initramfs/line-editor.lisp" "poc/clipboard.lisp" "poc/org.lisp"
+                 "initramfs/ansi.lisp" "initramfs/line-editor.lisp" "poc/clipboard.lisp" "poc/paredit.lisp" "poc/org.lisp"
                  "initramfs/sysinfo.lisp" "poc/inflate.lisp" "poc/image.lisp" "initramfs/files.lisp"
                  "initramfs/settings.lisp" "initramfs/file-views.lisp" "poc/terminal.lisp"
                  "initramfs/pty.lisp" "poc/shell.lisp" "poc/file-manager.lisp" "poc/org-mode.lisp" "initramfs/runs.lisp"

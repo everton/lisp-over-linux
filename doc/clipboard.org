@@ -263,6 +263,10 @@ the =C-x= chords in [[file:../poc/shell.lisp::defun edit-pane-key][=edit-pane-ke
 | =C-x C-x=               | =exchange-point-and-mark=       | — (=tv-exchange-point-and-mark=, [[#search-c-s-c][Search — =C-s= / =C-r=, and the mark it leaves]])              | =exchange-point-and-mark= |
 | =SuperL-h=, tray icon   | the manager ([[#manager][The manager]])                | =clip-filter= / =clip-promote= / =clip-delete=     | =open-clipboard-manager=  |
 
+In Lisp text with paredit on, =C-k= is paredit's (it stops at the list's =)=), and =C-w=
+refuses a region that holds half a list; both still go through =editor-kill= /
+=editor-cut=, so the kill ring behaves the same ([[file:paredit.org][paredit.org]]).
+
 Where each key comes from, since the console delivers them unevenly:
 
 - *=Insert=* arrives as =ESC [ 2 ~=, decoded as =:insert=; its Shift or Ctrl is

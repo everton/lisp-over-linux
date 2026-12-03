@@ -69,6 +69,7 @@
     "initramfs/ansi.lisp"         ; needed by line-editor
     "initramfs/line-editor.lisp"  ; token-start / longest-common-prefix, used by the shell
     "poc/clipboard.lisp"          ; lol.clipboard — the shell's copy / paste / rectangles
+    "poc/paredit.lisp"            ; lol.paredit — structural editing of Lisp
     "poc/org.lisp"                ; lol.org — Org's outline, folding and structure edits
     "initramfs/sysinfo.lisp"      ; the systray's battery + clock
     "poc/inflate.lisp"            ; lol.inflate — gzip previews

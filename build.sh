@@ -90,6 +90,7 @@ LISP_SOURCES=(
                                      #   *completer* / token-start / longest-common-prefix) — before
                                      #   shell.lisp, which reuses them for Tab completion in the editor
   "$POC_DIR/clipboard.lisp"          # lol.clipboard: history + PRIMARY + rectangles (doc/clipboard.org)
+  "$POC_DIR/paredit.lisp"            # lol.paredit: structural editing of Lisp, pure (doc/paredit.org)
   "$POC_DIR/org.lisp"                # lol.org: Org's outline, folding, structure edits, pure (doc/org.org)
   "$INITRAMFS_DIR/sysinfo.lisp"      # systray data: battery (sysfs power_supply) + clock (doc/systray.org)
   "$POC_DIR/inflate.lisp"            # lol.inflate: DEFLATE / zlib / gzip in pure Lisp (gzip previews)

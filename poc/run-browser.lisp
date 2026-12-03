@@ -55,7 +55,7 @@
                    "../initramfs/examples.lisp" "../initramfs/stage.lisp"
                    "ttf.lisp" "canvas.lisp" "x11.lisp" "textview.lisp" "widgets.lisp" "morph.lisp"
                    "fb.lisp" "../initramfs/ansi.lisp" "../initramfs/line-editor.lisp"
-                   "clipboard.lisp" "org.lisp" "../initramfs/sysinfo.lisp"
+                   "clipboard.lisp" "paredit.lisp" "org.lisp" "../initramfs/sysinfo.lisp"
                    "inflate.lisp" "image.lisp"
                    "../initramfs/files.lisp" "terminal.lisp" "../initramfs/pty.lisp"
                    "../initramfs/file-views.lisp"

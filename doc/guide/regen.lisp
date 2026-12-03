@@ -386,7 +386,7 @@
      "initramfs/tls.lisp" "initramfs/http.lisp" "initramfs/wifi.lisp" "initramfs/mixer.lisp"
      "initramfs/backlight.lisp" "initramfs/power.lisp")
     ("data" "pure formats and algorithms: bytes in, values out, no I/O of their own"
-     "poc/inflate.lisp" "poc/deflate.lisp" "poc/image.lisp" "poc/clipboard.lisp" "poc/org.lisp" "initramfs/ansi.lisp")
+     "poc/inflate.lisp" "poc/deflate.lisp" "poc/image.lisp" "poc/clipboard.lisp" "poc/paredit.lisp" "poc/org.lisp" "initramfs/ansi.lisp")
     ("model" "the image describing itself: captured source, CLOS via the MOP, SBCL's own source"
      "initramfs/registry.lisp" "initramfs/model.lisp" "initramfs/sbcl-source.lisp"
      "initramfs/sandbox.lisp" "initramfs/quicklisp.lisp" "initramfs/libraries.lisp")
