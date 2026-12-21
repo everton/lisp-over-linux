@@ -1,7 +1,8 @@
 ;;;; libraries.lisp — third-party libraries in the RUNNING image: load one, keep it
 ;;;; across boots, hand it to the next build; and the libraries view
 ;;;;
-;;;; quicklisp.lisp (loaded first, before our modules) is the machinery both sides
+;;;; quicklisp.lisp (loaded right after registry.lisp, before every module of ours) is
+;;;; the machinery both sides
 ;;;; share; this file is what only the running image needs:
 ;;;;
 ;;;;   (quickload "cl-ppcre")  fetches it if needed (HTTPS, http.lisp), compiles it

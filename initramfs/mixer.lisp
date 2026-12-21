@@ -10,9 +10,13 @@
 ;;;; not run. Here, four ioctls do it (include/uapi/sound/asound.h):
 ;;;;
 ;;;;   SNDRV_CTL_IOCTL_ELEM_LIST   how many controls, and their ids
-;;;;   SNDRV_CTL_IOCTL_ELEM_INFO   one control's type, count and range
+;;;;   SNDRV_CTL_IOCTL_ELEM_INFO   one control's type, count and range (or, for an
+;;;;                               enumerated one, its item names one by one)
 ;;;;   SNDRV_CTL_IOCTL_ELEM_READ   its current values
 ;;;;   SNDRV_CTL_IOCTL_ELEM_WRITE  new values
+;;;;
+;;;; and a fifth, SNDRV_CTL_IOCTL_TLV_READ, reads a volume's decibel scale, so the
+;;;; microphone's gain is set in dB (the section on the microphone, below).
 ;;;;
 ;;;; The structs are filled as raw bytes at offsets measured with a C compiler against
 ;;;; that header (2026-10-17, x86-64): snd_ctl_elem_id 64 bytes (numid @0, iface @4,
@@ -26,7 +30,9 @@
 ;;;; keys on the keyboard's evdev, KEY_VOLUMEUP 115 / KEY_VOLUMEDOWN 114 / KEY_MUTE 113,
 ;;;; plus KEY_MICMUTE 248), the tray's VOL item, the level kept in ~/.lol/settings, and
 ;;;; RESTORE-AUDIO at boot: no alsactl or WirePlumber runs here to set the codec's
-;;;; switches, so we do. Never signals: no card means every function answers NIL.
+;;;; switches, the capture gain (:CAPTURE-DB) and the mic (CHOOSE-MIC: the headset's
+;;;; when its jack senses a plug), so we do. Never signals: no card means every
+;;;; function answers NIL.
 ;;;;
 ;;;; All original code, under this project's MIT licence.
 

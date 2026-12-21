@@ -20,17 +20,25 @@
 ;;;;         enable_lossage_handler; runtime.c turns LDB on by default.)
 ;;;;   - the KERNEL stuck (no Lisp code can see that; file:../doc/diagnostics.org::#when-kernel-stuck-tag).
 ;;;;
-;;;; So this file makes the next freeze tell us which. Everything it writes goes to
-;;;; ~/.lol/log/, on the laptop's /home, so Debian can read it after a hard reset:
+;;;; So this file closes the two silent deaths — LOG-UNHANDLED (the debugger hook:
+;;;; log the error, end only its thread) and DISABLE-LDB (lose() exits, and preinit's
+;;;; kernel.panic=10 reboots) — and makes the next freeze tell us which it was.
+;;;; SESSION-BOOT, the supervisor's first call, sets it all up. Everything it writes
+;;;; goes to ~/.lol/log/, on the laptop's /home, so Debian can read it after a hard
+;;;; reset:
 ;;;;
 ;;;;   session.log  one line per event, each fsync'd: the boot, every agent turn and
 ;;;;                tool call, errors, a PULSE every few seconds (is the environment's
 ;;;;                thread idle or busy, heap, GCs, threads, free memory), and STALL
 ;;;;                reports with every thread's backtrace and who holds which lock
+;;;;                (the lol-watch thread), and LONG reports for a named thread busy
+;;;;                for minutes (an agent's turn)
 ;;;;   stderr.log   the process's file descriptor 2, where the C runtime writes its
 ;;;;                last words (lose(), heap exhaustion) and where child processes
 ;;;;                (Chrome, wpa_supplicant) complain
 ;;;;   network.log  dhcp.lisp's, unchanged in content
+;;;;   kernel.log   the kernel's ring buffer, copied from /dev/kmsg by a thread (drained
+;;;;                every 2 s); errors are also said in session.log
 ;;;;
 ;;;; On every boot the previous session's logs are renamed with the time they were
 ;;;; last written, gzipped into ~/.lol/log/archive/ by a background thread (pure

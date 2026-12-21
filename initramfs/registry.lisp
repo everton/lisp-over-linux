@@ -14,6 +14,15 @@
 ;;;; name. save-lisp-and-die then freezes that table into the heap. At RUNTIME the
 ;;;; REPL can ask the image to show its own source:  (show-source 'draw-alien).
 ;;;;
+;;;; It is also where LIVE EDITING lands. ACCEPT-SOURCE compiles edited text into the
+;;;; running image and updates the registry — every surface's Accept goes through it
+;;;; (a source pane's C-c C-c, the Workspace, a file pane, the agent's tool, the REPL).
+;;;; Two hooks let modules loaded much later join in without this file knowing them:
+;;;; *ACCEPT-SANDBOX* (sandbox.lisp tries the definition in a child first) and
+;;;; *ACCEPT-HOOKS* (journal.lisp records every successful Accept on the disk).
+;;;; A name that is not ours falls to SHOW-REFERENCE, read-only: SBCL's own (its
+;;;; source read from the disk by sbcl-source.lisp when it is there) or a library's.
+;;;;
 ;;;; Loaded (with plain LOAD) FIRST in build.sh, before the recorded modules,
 ;;;; because it defines LOAD-RECORDING. Needs sb-introspect required before it
 ;;;; (SENDERS wraps sb-introspect:who-calls). Like the rest of the userland it

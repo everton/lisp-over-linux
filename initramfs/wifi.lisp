@@ -35,6 +35,11 @@
 ;;;;     laptop already knows the networks it has joined from Debian.
 ;;;; All of them are handed to the supplicant at start, enabled, and IT picks the
 ;;;; strongest one it can see and roams — the job it is good at.
+;;;;
+;;;; WIFI-TICK, one of dhcp.lisp's *NETD-HOOKS*, brings it all up when there is a
+;;;; radio and keeps *WIFI-STATE* current; NETWORK-TRAY-ITEM gives the tray the SSID
+;;;; (or "Not connected!", or the wired link) from that cache; the network view
+;;;; (SuperL-n) is net-views.lisp. Host test: poc/wifi-test.lisp.
 
 (defvar *wifi-dir* "/tmp/lol-wifi/" "Our scratch: the supplicant's config, socket dir, log.")
 (defvar *wifi-enabled* t "NIL after WIFI-OFF: netd then leaves the radio alone.")

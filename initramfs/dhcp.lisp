@@ -26,7 +26,9 @@
 ;;;; Built on the sb-bsd-sockets contrib baked into the image. See networking.org.
 ;;;;
 ;;;; Nothing here is eth0-specific any more: the same code leases an address on
-;;;; wlan0 once wifi.lisp has associated it with an access point.
+;;;; wlan0 once wifi.lisp has associated it with an access point. NETWORK-UP, at the
+;;;; end, is what the supervisor runs at boot: loopback up, DHCP on every wired
+;;;; interface with a carrier, then netd (whose hooks bring Wi-Fi up).
 
 (defconstant +siocgifhwaddr+ #x8927)    ; get interface MAC
 (defconstant +sol-socket+      1)

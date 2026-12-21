@@ -12,9 +12,12 @@
 ;;;;    connect + authenticate  (MIT-MAGIC-COOKIE-1 from $XAUTHORITY)
 ;;;;    CreateWindow · ChangeProperty (title) · MapWindow · CreateGC
 ;;;;    PutImage                       <- the only drawing call in existence
-;;;;    decode KeyPress/ButtonPress/MotionNotify/Expose/ConfigureNotify
+;;;;    GetKeyboardMapping             (keycodes -> keysyms, looked up by us)
+;;;;    decode KeyPress/ButtonPress/ButtonRelease/MotionNotify/Expose/ConfigureNotify
 ;;;;
-;;;; That is this file. Everything else X can do, we simply never use.
+;;;; That is this file. Everything else X can do, we simply never use. It is the host
+;;;; backend only (poc/run-browser.lisp, run-host.lisp, run-editor.lisp; doc/x11.org):
+;;;; build.sh deliberately leaves it out of the image, which presents through lol.fb.
 ;;;;
 ;;;; Byte order: we declare little-endian ('l') and send LE throughout, which is
 ;;;; also what the canvas's #x00RRGGBB words already are in memory (B,G,R,0).

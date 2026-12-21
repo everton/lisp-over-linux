@@ -77,25 +77,25 @@ has no <code>CAP_DAC_OVERRIDE</code> and no <code>CAP_SYS_ADMIN</code>. The two 
 a clean read-only disk at power-off) stay with a small helper inside preinit.</figcaption>
 </figure>
 <ul>
-  <li>Finding the disk without udev or blkid: <a class="ref" data-ref="initramfs/preinit.c#&quot;static int find_disk&quot;" data-label="find_disk" href="../../initramfs/preinit.c"><code>find_disk</code><span class="loc">initramfs/preinit.c:210</span></a>
+  <li>Finding the disk without udev or blkid: <a class="ref" data-ref="initramfs/preinit.c#&quot;static int find_disk&quot;" data-label="find_disk" href="../../initramfs/preinit.c"><code>find_disk</code><span class="loc">initramfs/preinit.c:215</span></a>
     reads each block device's ext4 superblock (magic <code>0xEF53</code> at offset 0x438, the UUID at 0x468) and compares it with
     <code>disk=UUID=…</code> from <code>lol.conf</code>.</li>
-  <li>Mounting: <a class="ref" data-ref="initramfs/preinit.c#&quot;static int mount_storage(void)&quot;" data-label="mount_storage" href="../../initramfs/preinit.c"><code>mount_storage</code><span class="loc">initramfs/preinit.c:276</span></a>.
+  <li>Mounting: <a class="ref" data-ref="initramfs/preinit.c#&quot;static int mount_storage(void)&quot;" data-label="mount_storage" href="../../initramfs/preinit.c"><code>mount_storage</code><span class="loc">initramfs/preinit.c:281</span></a>.
     The filesystem is mounted read-write, because one superblock has one rw/ro state and <code>/home</code> needs to write.
     Then the <code>/mnt/host</code> <em>view</em> is bind-remounted read-only.</li>
-  <li>Dropping privileges: <a class="ref" data-ref="initramfs/preinit.c#&quot;static int become_user&quot;" data-label="become_user" href="../../initramfs/preinit.c"><code>become_user</code><span class="loc">initramfs/preinit.c:1072</span></a>.
+  <li>Dropping privileges: <a class="ref" data-ref="initramfs/preinit.c#&quot;static int become_user&quot;" data-label="become_user" href="../../initramfs/preinit.c"><code>become_user</code><span class="loc">initramfs/preinit.c:1077</span></a>.
     Shrink the bounding set, <code>PR_SET_KEEPCAPS</code>, set gid then uid, <code>capset</code>, then raise each of the five as
     <em>ambient</em>. Ambient capabilities are what survive <code>execve</code> for a non-root program.</li>
-  <li>The helper: <a class="ref" data-ref="initramfs/preinit.c#&quot;static pid_t start_rootd&quot;" data-label="start_rootd" href="../../initramfs/preinit.c"><code>start_rootd</code><span class="loc">initramfs/preinit.c:998</span></a>.
+  <li>The helper: <a class="ref" data-ref="initramfs/preinit.c#&quot;static pid_t start_rootd&quot;" data-label="start_rootd" href="../../initramfs/preinit.c"><code>start_rootd</code><span class="loc">initramfs/preinit.c:1003</span></a>.
     Its real uid is the user's, so the user may signal it, and its effective uid is 0, so it keeps root's powers.
-    The Lisp side is <a class="ref" data-ref="initramfs/process.lisp#release-disk" href="../../initramfs/process.lisp"><code>release-disk</code><span class="loc">initramfs/process.lisp:36</span></a> and
-    <a class="ref" data-ref="initramfs/process.lisp#power-off" href="../../initramfs/process.lisp"><code>power-off</code><span class="loc">initramfs/process.lisp:93</span></a>.</li>
+    The Lisp side is <a class="ref" data-ref="initramfs/process.lisp#release-disk" href="../../initramfs/process.lisp"><code>release-disk</code><span class="loc">initramfs/process.lisp:46</span></a> and
+    <a class="ref" data-ref="initramfs/process.lisp#power-off" href="../../initramfs/process.lisp"><code>power-off</code><span class="loc">initramfs/process.lisp:105</span></a>.</li>
   <li>QEMU-only alternatives (tag #26): <code>lol.disk=9p:hostroot</code> mounts the build host's whole root over virtio-9p, with
     <code>/home</code> as an overlay whose writes vanish
-    (<a class="ref" data-ref="initramfs/preinit.c#&quot;static int mount_storage_9p&quot;" data-label="mount_storage_9p" href="../../initramfs/preinit.c"><code>mount_storage_9p</code><span class="loc">initramfs/preinit.c:253</span></a>).
+    (<a class="ref" data-ref="initramfs/preinit.c#&quot;static int mount_storage_9p&quot;" data-label="mount_storage_9p" href="../../initramfs/preinit.c"><code>mount_storage_9p</code><span class="loc">initramfs/preinit.c:258</span></a>).
     Tests use <code>test-disk.img</code>, attached <code>snapshot=on</code>. Never pass the real disk to QEMU.</li>
 </ul>
-<p>The file system as data is <a class="ref" data-ref="initramfs/files.lisp#file-entry" href="../../initramfs/files.lisp"><code>file-entry</code><span class="loc">initramfs/files.lisp:224</span></a> and friends, calling libc through
+<p>The file system as data is <a class="ref" data-ref="initramfs/files.lisp#file-entry" href="../../initramfs/files.lisp"><code>file-entry</code><span class="loc">initramfs/files.lisp:227</span></a> and friends, calling libc through
 <code>sb-unix</code> / <code>sb-alien</code> rather than <code>sb-posix</code> (<a href="../processes.org">processes.org</a>, “sb-posix — the audit, and why nothing was migrated”, explains
 why: an inlined <code>sb-posix</code> entry point cannot be recompiled in the guest). Folders and files become subjects in
 <code>file-views.lisp</code>. The keys and operations are in <code>poc/file-manager.lisp</code>
@@ -117,18 +117,18 @@ why: an inlined <code>sb-posix</code> entry point cannot be recompiled in the gu
   <text x="730" y="150" class="lbl">Remote eval, no authentication:</text><text x="730" y="166" class="lbl">off by default since tag #26;</text><text x="730" y="182" class="lbl">the menu's 't' toggles it.</text>
 </svg>
 <figcaption>The lease step, as first built. Since the network track (2026-10-12) the boot calls
-<a class="ref" data-ref="initramfs/dhcp.lisp#network-up" href="../../initramfs/dhcp.lisp"><code>network-up</code><span class="loc">initramfs/dhcp.lisp:552</span></a>, which does this on every wired link through
-<a class="ref" data-ref="initramfs/dhcp.lisp#dhcp-configure" href="../../initramfs/dhcp.lisp"><code>dhcp-configure</code><span class="loc">initramfs/dhcp.lisp:458</span></a>, then installs the
+<a class="ref" data-ref="initramfs/dhcp.lisp#network-up" href="../../initramfs/dhcp.lisp"><code>network-up</code><span class="loc">initramfs/dhcp.lisp:554</span></a>, which does this on every wired link through
+<a class="ref" data-ref="initramfs/dhcp.lisp#dhcp-configure" href="../../initramfs/dhcp.lisp"><code>dhcp-configure</code><span class="loc">initramfs/dhcp.lisp:460</span></a>, then installs the
 default route, writes <code>/etc/resolv.conf</code> and checks the clock through the lease's hooks, and starts the
 <code>netd</code> thread (renewals, Wi-Fi). DNS, SNTP, HTTP/HTTPS and Wi-Fi: <a href="../networking.org">networking.org</a>, “Userland half — reaching the network from SBCL” and “Wi-Fi”.</figcaption>
 </figure>
 <ul>
-  <li><a class="ref" data-ref="initramfs/dhcp.lisp#configure-eth0" href="../../initramfs/dhcp.lisp"><code>configure-eth0</code><span class="loc">initramfs/dhcp.lisp:480</span></a>, <a class="ref" data-ref="initramfs/dhcp.lisp#dhcp-acquire" href="../../initramfs/dhcp.lisp"><code>dhcp-acquire</code><span class="loc">initramfs/dhcp.lisp:322</span></a>,
-    <a class="ref" data-ref="initramfs/dhcp.lisp#build-dhcp" href="../../initramfs/dhcp.lisp"><code>build-dhcp</code><span class="loc">initramfs/dhcp.lisp:116</span></a> (the packet, byte by byte),
-    <a class="ref" data-ref="initramfs/net.lisp#bring-up-interface" href="../../initramfs/net.lisp"><code>bring-up-interface</code><span class="loc">initramfs/net.lisp:68</span></a> (an <code>ifreq</code> built in a byte vector and
+  <li><a class="ref" data-ref="initramfs/dhcp.lisp#configure-eth0" href="../../initramfs/dhcp.lisp"><code>configure-eth0</code><span class="loc">initramfs/dhcp.lisp:482</span></a>, <a class="ref" data-ref="initramfs/dhcp.lisp#dhcp-acquire" href="../../initramfs/dhcp.lisp"><code>dhcp-acquire</code><span class="loc">initramfs/dhcp.lisp:324</span></a>,
+    <a class="ref" data-ref="initramfs/dhcp.lisp#build-dhcp" href="../../initramfs/dhcp.lisp"><code>build-dhcp</code><span class="loc">initramfs/dhcp.lisp:118</span></a> (the packet, byte by byte),
+    <a class="ref" data-ref="initramfs/net.lisp#bring-up-interface" href="../../initramfs/net.lisp"><code>bring-up-interface</code><span class="loc">initramfs/net.lisp:73</span></a> (an <code>ifreq</code> built in a byte vector and
     passed to <code>ioctl</code>).</li>
-  <li>The REPL server: <a class="ref" data-ref="initramfs/net.lisp#start-net-repl" href="../../initramfs/net.lisp"><code>start-net-repl</code><span class="loc">initramfs/net.lisp:398</span></a>,
-    <a class="ref" data-ref="initramfs/net.lisp#%serve-net-repl" href="../../initramfs/net.lisp"><code>%serve-net-repl</code><span class="loc">initramfs/net.lisp:371</span></a>, <a class="ref" data-ref="initramfs/net.lisp#net-repl-wanted-p" href="../../initramfs/net.lisp"><code>net-repl-wanted-p</code><span class="loc">initramfs/net.lisp:472</span></a>.
+  <li>The REPL server: <a class="ref" data-ref="initramfs/net.lisp#start-net-repl" href="../../initramfs/net.lisp"><code>start-net-repl</code><span class="loc">initramfs/net.lisp:404</span></a>,
+    <a class="ref" data-ref="initramfs/net.lisp#%serve-net-repl" href="../../initramfs/net.lisp"><code>%serve-net-repl</code><span class="loc">initramfs/net.lisp:377</span></a>, <a class="ref" data-ref="initramfs/net.lisp#net-repl-wanted-p" href="../../initramfs/net.lisp"><code>net-repl-wanted-p</code><span class="loc">initramfs/net.lisp:478</span></a>.
     The host client is <code>host-client/lol-repl-client.c</code>. The test harness uses the same socket to read the
     guest's state (<a href="verify.html">How to verify things</a>).</li>
   <li>Tutorial from scratch: <a href="../background/learn-networking.org">learn-networking.org</a>.</li>

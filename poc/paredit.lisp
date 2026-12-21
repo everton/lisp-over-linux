@@ -19,7 +19,11 @@
 ;;;;                                       does what it always did (a ( in a comment)
 ;;;;
 ;;;; The shell (poc/shell.lisp, "Paredit") turns the lines vector into the string and
-;;;; back, keeps undo, and routes keys. Host test: poc/paredit-test.lisp.
+;;;; back, keeps undo, and routes keys. Host tests: poc/paredit-test.lisp (the
+;;;; commands) and poc/paredit-shell-test.lisp (real keys through the shell).
+;;;;
+;;;; What a slurp or a barf moved is re-indented (REINDENT, "indentation" below) by a
+;;;; small indenter with the rules of Emacs's cl-indent.el, checked against Emacs.
 ;;;;
 ;;;; THE SCAN. Everything here needs to know, for a character, whether it is code, or
 ;;;; inside a string, a comment or a character literal — a ( in "a (string" or in #\(

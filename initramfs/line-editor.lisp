@@ -12,8 +12,11 @@
 ;;;;      the line by EMITTING escape sequences (clear-to-EOL, absolute column).
 ;;;;   3. Everything else — buffer, cursor, history, key handling — is plain Lisp.
 ;;;;
-;;;; This file is the reusable line-reading toolkit; repl.lisp drives it.
-;;;; See line-editing.org (Path 2) for the full rationale.
+;;;; This file is the reusable line-reading toolkit; repl.lisp drives it (the menu's
+;;;; REPL and the network REPL), fb-browser.lisp takes the keyboard raw with its
+;;;; WITH-RAW-MODE, and poc/shell.lisp reuses its *COMPLETER*, TOKEN-START and
+;;;; LONGEST-COMMON-PREFIX for Tab in the editor. The full rationale:
+;;;; file:../doc/line-editing.org
 
 ;; struct termios on x86-64 Linux/glibc is 60 bytes; we treat it as a raw byte
 ;; block and patch only the fields we need (no field-by-field alien struct):

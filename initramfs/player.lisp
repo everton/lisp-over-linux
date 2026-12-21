@@ -22,6 +22,12 @@
 ;;;; a terminal tab drawing over the right of the screen (two writers — fine for a look,
 ;;;; and why full screen is the default).
 ;;;;
+;;;; Also here, because they share the host's tools: PROBE-VIDEO (ffprobe -> a plist
+;;;; of facts) and the file manager's VIDEO PREVIEW (VIDEO-VIEW, called by
+;;;; file-views.lisp): a frame from 10 % in, made by one background thread with the
+;;;; host's ffmpeg (the newest request wins), cached by path + mtime, and the panes
+;;;; refreshed by the :VIDEO-PREVIEWS service. p on a video plays it, w in a window.
+;;;;
 ;;;; All original code, under this project's MIT licence.
 
 (in-package :cl-user)

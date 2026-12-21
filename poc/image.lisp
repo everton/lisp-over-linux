@@ -3,7 +3,10 @@
 ;;;; The file manager wants "almost everything that could have a preview to have
 ;;;; one". This file turns the bytes of an image file into what poc/canvas.lisp
 ;;;; draws: a row-major (simple-array (unsigned-byte 32) (*)) of #x00RRGGBB pixels.
-;;;; Design, format notes and measured timings: doc/previews.org.
+;;;; Design, format notes and measured timings: doc/previews.org. The file manager's
+;;;; previews were its first caller; the web pane's screencast JPEGs (web.lisp), a
+;;;; PDF's rendered pages (pdf.lisp) and a video's preview frame (player.lisp) go
+;;;; through DECODE-IMAGE too.
 ;;;;
 ;;;; WHO DECODES WHAT. Two decoders live behind one entry point:
 ;;;;

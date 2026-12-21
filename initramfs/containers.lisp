@@ -4,8 +4,11 @@
 ;;;; This file is everything the environment needs on top of that helper:
 ;;;;
 ;;;;   - the PUBLIC API other parts of the system build on (the terminal pane, the
-;;;;     web browser) — CONTAINER-COMMAND-LINE turns "run this" into the lol-ct
-;;;;     invocation that runs it inside, and RUN-IN-CONTAINER starts it;
+;;;;     web browser, the recorder and player, git, PDFs, the agent's container-run) —
+;;;;     CONTAINER-COMMAND-LINE turns "run this" into the lol-ct invocation that runs
+;;;;     it inside, RUN-IN-CONTAINER starts it, CONTAINER-RUN-OUTPUT waits for a shell
+;;;;     command's output lines, and HOST-PROGRAM-OUTPUT runs one of the host's
+;;;;     programs (git, pdftoppm …) without a pty and captures what it writes;
 ;;;;   - containers as DATA: a container is nothing but a state directory,
 ;;;;     ~/.lol/ct/<name>/, holding the overlays' upper layers (so everything written
 ;;;;     to /usr, /etc, /var or /opt inside persists) and the layout file lol-ct

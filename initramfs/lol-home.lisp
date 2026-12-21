@@ -1,6 +1,7 @@
 ;;;; lol-home.lisp — the ONE place that names where the environment keeps things.
 ;;;;
-;;;;   ~/.lol/settings              your preferences: font size, tap-to-click (settings.lisp)
+;;;;   ~/.lol/settings              your preferences: font size, volume, brightness, paredit,
+;;;;                                idle and battery thresholds ... (settings.lisp)
 ;;;;   ~/.lol/hosts                 /etc/hosts-style name overrides (dns.lisp)
 ;;;;   ~/.lol/wifi/                 saved Wi-Fi networks, 0700, each file 0600 (wifi.lisp)
 ;;;;   ~/.lol/agent/                the agent: anthropic-api-key, settings.lisp,
@@ -9,9 +10,15 @@
 ;;;;                                changes-unfolded, changes-discarded-N, replay-off
 ;;;;                                (journal.lisp, file-out.lisp)
 ;;;;   ~/.lol/desk/                 tabs + Workspace text: desk.lisp, desk-autosave.lisp (desk.lisp)
-;;;;   ~/.lol/web/chrome/           the web pane's own Chrome profile (web.lisp)
+;;;;   ~/.lol/web/                  the web pane: chrome/ its own Chrome profile, history.lisp,
+;;;;                                permissions.lisp (web.lisp); chrome-host/ for the host's
+;;;;                                X11 window (poc/run-browser.lisp)
 ;;;;   ~/.lol/ct/<name>/            a container's overlay uppers (containers.lisp, lol-ct.c)
 ;;;;   ~/.lol/log/                  session, kernel, stderr and network logs (session-log.lisp)
+;;;;   ~/.lol/libraries.lisp        libraries quickloaded at runtime, loaded again at boot
+;;;;                                (libraries.lisp)
+;;;;   ~/.lol/rec/<stamp>/          screencasts (recorder.lisp)
+;;;;   ~/.lol/stage/                a new build on its way to /boot/lisp (update.lisp)
 ;;;;
 ;;;; Until 2026-10-17 these were spread over three trees — XDG's ~/.config/lol/,
 ;;;; ~/.local/share/lol/ and ~/.local/state/lol/ — beside ~/.lol/ for the logs and the
@@ -25,8 +32,9 @@
 ;;;; journal THERE would only pretend to keep it. What a module does with NIL is its own
 ;;;; affair: settings and the journal write nothing, the logs fall back to /tmp/lol-log/.
 ;;;;
-;;;; Loaded SECOND in build.sh (right after logcount-fix.lisp), before session-log.lisp,
-;;;; so it uses nothing but SBCL itself: SB-UNIX and three libc calls.
+;;;; Second in build.sh's LISP_SOURCES (right after logcount-fix.lisp; only registry.lisp
+;;;; and quicklisp.lisp load before the list), before session-log.lisp, so it uses
+;;;; nothing but SBCL itself: SB-UNIX and two libc calls (renameat2, rmdir).
 ;;;;
 ;;;; All original code, under this project's MIT licence.
 

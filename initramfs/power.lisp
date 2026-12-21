@@ -20,6 +20,11 @@
 ;;;; be another one now; Wi-Fi reassociates by itself — wpa_supplicant sees the link
 ;;;; come back), the clock checked against the network.
 ;;;;
+;;;; THE LID AND THE BUTTONS are evdevs fb-browser.lisp opens (:switch, :button;
+;;;; file:../doc/input.org::#lid-power-buttons) and arrive here as POWER-EVENT: the
+;;;; lid closing does what :LID-ACTION says (:suspend, the default; :lock; :nothing),
+;;;; the sleep key suspends, the power key opens the leave menu (not while locked).
+;;;;
 ;;;; NOT WHILE: the recorder records (a take would get an hour-long hole), or the
 ;;;; screen is shared into a call. Then the lid closing only locks, and says why.
 ;;;;

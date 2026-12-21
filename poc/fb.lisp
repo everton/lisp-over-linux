@@ -1,8 +1,15 @@
-;;;; fb.lisp — the /dev/fb0 backend. The other half of the proof.
+;;;; fb.lisp — the /dev/fb0 backend: lol.fb, the guest's presenter.
 ;;;;
-;;;; Note how little there is here. Presenting to the framebuffer is a memcpy:
-;;;; the canvas is already #x00RRGGBB words = B,G,R,pad bytes = exactly BGRX,
-;;;; exactly what efifb scans out. (file:../doc/framebuffer.org::#framebuffer-physically file:../doc/framebuffer.org::#drawing-image-corner.)
+;;;; It began as the other half of the POC's proof (poc/run-guest.lisp) and is now
+;;;; baked into the image: initramfs/fb-browser.lisp sends every frame through it.
+;;;;
+;;;; Note how little there is here. Presenting to the framebuffer is a copy: the
+;;;; canvas is already #x00RRGGBB words = B,G,R,pad bytes = exactly BGRX, exactly what
+;;;; efifb scans out (file:../doc/framebuffer.org::#framebuffer-physically file:../doc/framebuffer.org::#drawing-image-corner),
+;;;; so each row is one pwrite(2) into /dev/fb0, kept open (FB-TARGET), and a whole
+;;;; frame whose rows are contiguous on both sides is ONE pwrite. PRESENT-FB sends a
+;;;; whole canvas; PRESENT-FB-RECT sends one rectangle of it in place — what the
+;;;; world's repair redrew, or the pointer's old and new boxes — not the frame.
 ;;;;
 ;;;; The one wrinkle is fbcon: it shares /dev/fb0 with us and its cursor/printk
 ;;;; will scribble over the picture. KDSETMODE -> KD_GRAPHICS tells the kernel

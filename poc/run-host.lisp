@@ -1,11 +1,14 @@
-;;;; run-host.lisp — run the POC on the HOST, in a real X11 window.
+;;;; run-host.lisp — run the POC scene on the HOST, in a real X11 window.
 ;;;;
 ;;;;   sbcl --script poc/run-host.lisp          (needs $DISPLAY and $XAUTHORITY)
 ;;;;
-;;;; This is the dev loop the plan is built around: the browser in a window on
-;;;; your desktop, from a plain sbcl, with your keyboard and mouse — no QEMU, no
-;;;; kernel, no reboot. The SAME canvas.lisp/scene.lisp then run unchanged in the
-;;;; guest on /dev/fb0 (poc/run-guest.lisp).
+;;;; The proof's host half: scene.lisp's mock browser in a window on your desktop,
+;;;; from a plain sbcl, with your keyboard and mouse — no QEMU, no kernel, no reboot.
+;;;; The SAME canvas.lisp/scene.lisp then run unchanged in the guest on /dev/fb0
+;;;; (poc/run-guest.lisp). Arrows / click browse; q or Esc quits.
+;;;;
+;;;; The dev loop this proved possible is now poc/run-browser.lisp: the REAL browser
+;;;; in an X11 window. This file stays as the smallest end-to-end demonstration.
 
 (require :sb-bsd-sockets)
 (require :sb-posix)

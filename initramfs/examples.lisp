@@ -7,9 +7,17 @@
 ;;;; argument generic functions (like our own PRESENT) can only ever degrade to a
 ;;;; list; this is the example that shows the grid.
 ;;;;
-;;;; To see it: Super-Space -> "collide" -> drill "dispatch matrix". Click a filled
+;;;; To see it: SuperL-Space -> "collide" -> drill "dispatch matrix". Click a filled
 ;;;; cell to drop into that class-pair's effective-method onion; the (missile ship)
-;;;; cell has :around/:before/:after methods so its onion has real layers.
+;;;; cell has :around/:before/:after methods so its onion has real layers. The same
+;;;; classes are the stage's sprites (stage.lisp's MAKE-COLLIDE-STAGE: COLLIDE runs on
+;;;; each contact), which is also the screensaver (lock.lisp).
+;;;;
+;;;; Two more kinds of specimen:
+;;;;   LAUNCH / STEER    a condition with a rich restart menu, for the debugger:
+;;;;                     (lol.examples:launch) then Debug it (C-c C-d)
+;;;;   MAKE-COUNTER,     closures, for the function view: a closure's captures are
+;;;;   MAKE-ACCUMULATOR  its fields, and an assigned one is settable
 ;;;;
 ;;;; All original code, under this project's MIT licence.
 
@@ -177,17 +185,16 @@
     (let ((outcome (steer drift)))          ; not a tail call: LAUNCH's frame remains
       (list :launched stage fuel outcome))))
 
-;;; Leave the reader back in the default package so the next module loads cleanly
-;;; regardless of order (this file is position-independent in the build list).
 ;;; ---- closure specimens: a record whose fields are its CAPTURES -------------
 ;;; The CLOS specimens above exist to be looked at as classes and methods. These two
-;;; exist to be looked at as CLOSURES, in the function view (doc/inspector-history.org
-;;; S5.5) -- because a closure is a record whose fields are the variables it closed
+;;; exist to be looked at as CLOSURES, in the function view
+;;; (file:../doc/inspector-history.org::#function-leaf) -- because a closure is a record whose fields are the variables it closed
 ;;; over, and half of those are editable.
 ;;;
 ;;; They live HERE, compiled into the image at build time, so the Workspace line is
 ;;; a plain CALL. They moved here when runtime compilation of generic arithmetic
-;;; faulted in the guest (doc/inspector-history.org S5.6 -- an SBCL 2.6.8 LOGCOUNT
+;;; faulted in the guest (file:../doc/inspector-history.org::#runtime-arithmetic-did-compile
+;;; -- an SBCL 2.6.8 LOGCOUNT
 ;;; bug on CPUs without POPCNT, since repaired by logcount-fix.lisp); now the
 ;;; Workspace also builds the same closure with COMPILE, and both work.
 ;;;
@@ -212,4 +219,6 @@
    specimen, for when MAKE-COUNTER's two captures are one too many to look at."
   (lambda (n) (incf total n) total))
 
+;;; Leave the reader back in the default package so the next module loads cleanly
+;;; regardless of order (this file is position-independent in the build list).
 (in-package :cl-user)

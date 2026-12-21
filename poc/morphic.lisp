@@ -13,17 +13,25 @@
 ;;;;                 a morph (shell.lisp) — laid out as the accordion: every ancestor
 ;;;;                 collapsed to a breadcrumb bar, the last one expanded; the expanded
 ;;;;                 pane's right-hand column (a side pane, the nav split's preview) is
-;;;;                 a pane too, its child. Tiling is this one layout policy.
+;;;;                 a pane too, its child. Tiling is this one layout policy. A pane's
+;;;;                 BODY — list, text, grid, stage, image, web, terminal — is a morph of
+;;;;                 its own (shell.lisp's PANE-BODY), placed here by LAYOUT-EXPANDED
+;;;;                 (file:../doc/morphic.org::#pane-s-body-morph).
+;;;;   MINIBUFFER-PANEL  the minibuffer's candidate list: a band on the status line, a
+;;;;                 child of the desk (so the panes under it keep their size), not an
+;;;;                 overlay — the keys stay the minibuffer's.
 ;;;;   TRAIL-WINDOW  a trail torn off the tab strip (SuperL-g, or a tab dragged out): a
 ;;;;                 SURFACE (a morph with a backing store, poc/morph.lisp) holding a
 ;;;;                 TITLE-BAR, a TRAIL-AREA of the same pane morphs and a WINDOW-FRAME.
 ;;;;                 Tearing off and re-tiling move the pane morphs between trail areas.
 ;;;;                 Its halo acts on it: Move, Resize, Raise, Close, Re-tile.
 ;;;;   OVERLAY       a modal card on top — the Spotter, a menu, the halo, the debugger
-;;;;                 (the cards are poc/overlays.lisp and, for the debugger and the
-;;;;                 cheatsheet, fb-browser.lisp). It takes the input; everything else
-;;;;                 goes on behind it. One that answers a caller waits by turning the
-;;;;                 backend's own loop (RUN-OVERLAY).
+;;;;                 (the cards are poc/overlays.lisp; the debugger and the cheatsheet
+;;;;                 are fb-browser.lisp's, the screensaver and the screen lock
+;;;;                 lock.lisp's). It takes the input; everything else goes on behind
+;;;;                 it. One that answers a caller waits by turning the backend's own
+;;;;                 loop (RUN-OVERLAY). *MODAL-OWNER* (the lock) keeps the input and
+;;;;                 the top even over overlays opened after it.
 ;;;;
 ;;;; Each morph draws itself and takes its own events, in its surface's coordinates;
 ;;;; what it drew where (a pane's rows, the strip's tabs) is its own slots. There is no
@@ -31,10 +39,15 @@
 ;;;; out the whole browser, no window context to swap them in and out.
 ;;;;
 ;;;; DAMAGE is per morph (file:../doc/morphic.org::#damage-per-morph). An event damages the morph it reached; everything
-;;;; else is found by DESK-SYNC, which runs before every repair and after every event:
+;;;; else is found by DESK-SYNC, which runs before every repair and around every event:
 ;;;; it lays the tree out from the trails (a morph moved, added or removed is damaged by
 ;;;; that), and compares each morph's SIGNATURE — the few values its picture is a
 ;;;; function of — with the one it had, damaging only those that changed.
+;;;;
+;;;; DRAG AND DROP (file:../doc/morphic.org::#hand-press-progress-drag): a press on a row or a sprite that
+;;;; moves picks its subject up (START-CARRY; SuperL-p from the keyboard,
+;;;; KEYBOARD-PICK-UP); the morph it is dropped on, then its owners, are asked to take
+;;;; it (each morph's ACCEPT-DROP here).
 ;;;;
 ;;;; Backend-blind like the shell: the guest's loop (initramfs/fb-browser.lisp) and the
 ;;;; X11 host loop (poc/run-browser.lisp) both build events, hand them to

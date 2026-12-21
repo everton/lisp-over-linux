@@ -1,13 +1,18 @@
 ;;;; model.lisp — the code browser's MODEL layer (Phase 1, doc/code-browser.org).
 ;;;;
 ;;;; Phase 0 (registry.lisp) put our own SOURCE in the image. This layer adds the
-;;;; STRUCTURE the browser's views will render: the class DAG, the generic-function
-;;;; / method graph, categories, an object inspector, and the rest of the xref
-;;;; wrappers. It is all pure introspection — sb-mop (the Metaobject Protocol,
-;;;; built into SBCL, no require) plus sb-introspect — and it is deliberately
-;;;; HEADLESS: every function here is callable and testable from the REPL, long
-;;;; before any pixels. The eventual (present ...) methods (file:../doc/code-browser.org::#drill-down-protocol-present) are thin renderers
-;;;; over exactly these accessors.
+;;;; STRUCTURE the browser's views render: the class DAG, the generic-function /
+;;;; method graph (the dispatch matrix, the effective-method onion), categories, the
+;;;; object inspector, a closure's captures as places, the condition system (the
+;;;; static CONDITION-INFO and the live debugger's restarts and backtrace), and the
+;;;; inspector POWERS of doc/inspector-history.org — ALL-INSTANCES, RETENTION-PATH,
+;;;; EVAL-IN-CONTEXT, APPLY-FUNCTION, and a standing frame's locals as settable
+;;;; places (FRAME-LOCAL-PLACES, SET-FRAME-VAR, RESTART-FRAME). It is all pure
+;;;; introspection — sb-mop (the Metaobject Protocol, built into SBCL, no require),
+;;;; sb-introspect and sb-di — and it is deliberately HEADLESS: every function here
+;;;; is callable and testable from the REPL, without pixels. The (present ...)
+;;;; methods in present.lisp (file:../doc/code-browser.org::#drill-down-protocol-present)
+;;;; are thin renderers over exactly these accessors.
 ;;;;
 ;;;; Convention, as in registry.lisp: FOO-INFO / *-OF return DATA (plists/lists the
 ;;;; UI will consume); SHOW-* print a readable REPL view. Loaded via load-recording

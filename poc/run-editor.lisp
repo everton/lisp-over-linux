@@ -13,6 +13,12 @@
 ;;;; calls (GREETING) on every frame and prints the result. Edit the string in
 ;;;; the source pane, press C-c C-c, and watch the bar change. Nothing is
 ;;;; reloaded; nothing is restarted. That is a code browser.
+;;;;
+;;;; It is still what it was: lol.textview alone, with a list and a status bar drawn
+;;;; by hand, the whole frame redrawn after every event, the bitmap font, Esc to quit
+;;;; — no shell, no Morphic. The editor the environment ships is the shell's text
+;;;; panes (poc/shell.lisp over the same lol.textview); this file stays as the
+;;;; smallest live demonstration of the text view.
 
 (require :sb-bsd-sockets)
 (require :sb-posix)

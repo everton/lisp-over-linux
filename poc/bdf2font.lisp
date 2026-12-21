@@ -2,9 +2,11 @@
 ;;;;
 ;;;;     sbcl --script poc/bdf2font.lisp IN.bdf OUT.lolf
 ;;;;
-;;;; Why this exists (file:../doc/code-browser.org::#must-write-ourselves, doc/fonts.org): we bake a permissive
-;;;; bitmap font into the tool the way alien.rgba is baked in, and we want to control
-;;;; the codepoint->glyph index OURSELVES. PSF's implicit glyph ordering is what
+;;;; Why this exists (file:../doc/code-browser.org::#must-write-ourselves, file:../doc/fonts.org::#bitmap-fallback): the
+;;;; environment draws with a TrueType font (poc/ttf.lisp), and when none can be read it
+;;;; falls back to a permissive bitmap font, shipped in the cpio as /cozette.lolf
+;;;; (initramfs.sbcl.list). For that blob we want to control the codepoint->glyph index
+;;;; OURSELVES. PSF's implicit glyph ordering is what
 ;;;; caused the "·" -> "Ö" class of bug. So this reads a BDF — honouring each glyph's
 ;;;; advance width, so the font renders tight — and writes glyphs indexed by their
 ;;;; real codepoint.
@@ -22,7 +24,7 @@
 ;;;;     https://github.com/slavfox/Cozette/releases/latest/download/cozette.bdf
 ;;;;   sbcl --script poc/bdf2font.lisp /tmp/cozette.bdf poc/cozette.lolf
 ;;;;
-;;;; A build-host tool; nothing here ships in the image.
+;;;; A build-host tool: this file never ships, only the poc/cozette.lolf it wrote.
 
 (defun split-words (line)
   "LINE split on runs of whitespace."

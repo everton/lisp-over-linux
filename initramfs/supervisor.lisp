@@ -1,23 +1,41 @@
 ;;;; supervisor.lisp — a tiny, didactic init/supervisor in Common Lisp.
 ;;;;
-;;;; Roles chosen by argv:
+;;;; The image is ONE executable that re-execs itself in different roles, chosen by
+;;;; argv in INIT-TOPLEVEL (bottom of this file; doc/sbcl-init.org, "One executable,
+;;;; several roles"):
 ;;;;   (no args)   => the SUPERVISOR (this is PID 1): boots into the environment,
 ;;;;                  then an interactive menu once you leave it
-;;;;   "worker" N  => a short-lived WORKER process
+;;;;   "worker" N  => a short-lived demo WORKER process
+;;;;   "job" NAME  => compute one VIEW and print it for the parent (worker.lisp)
+;;;;   "serve" NAME=> stay up and serve a LIVE view over a pipe (worker-live.lisp)
+;;;;   "try"       => Accept one definition in a throwaway heap (sandbox.lisp)
+;;;;   "repl"      => a Lisp REPL on its own terminal, the shell of last resort
 ;;;;
-;;;; At boot it opens the environment (the code browser, fb-browser.lisp) directly;
-;;;; the supervisor menu is what is left when you quit it or it dies, and lets you
-;;;; reopen it, run a Lisp REPL, spawn a worker, or power the machine off. PID 1
-;;;; must NEVER return, so every path either loops or powers off, and errors are
-;;;; caught so a typo can't crash init.
+;;;; At boot the supervisor sets the logs up, brings the network, sound and
+;;;; backlight up, reloads earlier sessions' libraries and replays the change
+;;;; journal, then opens the environment (the code browser, fb-browser.lisp)
+;;;; directly. The supervisor menu is what is left when you quit it or it dies: it
+;;;; reopens it, runs a Lisp REPL, spawns a worker, toggles the network REPL, and
+;;;; shuts down, restarts or installs a new build. PID 1 must NEVER return, so every
+;;;; path either loops or powers off, and errors are caught so a typo can't crash
+;;;; init.
 ;;;;
-;;;; This file is just the loop + entry point. The pieces it drives live in
-;;;; sibling files, loaded before it (see build.sh):
+;;;; This file is just the boot sequence, the menu loop and the entry point. The
+;;;; pieces it drives live in sibling files, all loaded before it (see build.sh):
+;;;;   session-log.lisp  session-boot, disable-ldb, log-condition (doc/diagnostics.org)
+;;;;   lol-home.lisp     migrate-lol-home (everything under ~/.lol)
+;;;;   dhcp.lisp         network-up;  net.lisp  the TCP network REPL
+;;;;   mixer.lisp        restore-audio;  backlight.lisp  restore-brightness
+;;;;   libraries.lisp    boot-load-libraries;  journal.lisp  boot-replay-journal
+;;;;   fb-browser.lisp   run-browser-fb (the environment itself)
 ;;;;   process.lisp      worker-main, spawn-worker, power-off
+;;;;   desk.lisp         console-shutdown, console-restart (asks: save the desk?)
+;;;;   update.lisp       pending-build (the menu's "u")
 ;;;;   framebuffer.lisp  draw-alien (the Land-of-Lisp sprite)
 ;;;;   meminfo.lisp      report-memory (the "m" menu action)
 ;;;;   line-editor.lisp  the "poor man's readline" toolkit
-;;;;   repl.lisp         run-repl (the "r" menu action)
+;;;;   repl.lisp         run-repl (the "r" menu action, and the "repl" role)
+;;;;   worker.lisp, worker-live.lisp, sandbox.lisp  the job / serve / try roles
 
 (defun show-input-devices ()
   "Diagnostic: list the input devices the kernel currently sees (from

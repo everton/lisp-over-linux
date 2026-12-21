@@ -14,8 +14,9 @@
 ;;;;
 ;;;; The pieces, in the order a frame meets them:
 ;;;;
-;;;;   PRESENT-REPAIR / PRESENT-FRAME   call *FRAME-TAP* (fb-browser.lisp): "the canvas
-;;;;                     changed". Nothing is copied there.
+;;;;   PRESENT-REPAIR / PRESENT-FRAME   call each of *FRAME-TAPS* (fb-browser.lisp);
+;;;;                     ours, REC-NOTE-FRAME, notes "the canvas changed". Nothing
+;;;;                     is copied there (except in log mode, below).
 ;;;;   the SAMPLER       a service in the poll loop (:TIMEOUT / :RUN): every 1/30 s,
 ;;;;                     copy the canvas into a pooled buffer if it changed or the
 ;;;;                     pointer moved, draw the pointer on the copy (the arrow is
@@ -23,8 +24,8 @@
 ;;;;                     if nothing changed, the last frame is queued AGAIN. So the
 ;;;;                     number of frames is always 30 x the time recorded — the video's
 ;;;;                     clock is the frame count, exact, which is what keeps it in step
-;;;;                     with the sound (file:../doc/screencast.org::#live-encoding: measured on the host, a constant 32 ms
-;;;;                     and no drift over 3 minutes).
+;;;;                     with the sound (file:../doc/screencast.org::#live-encoding: measured on the host, a constant
+;;;;                     26.7 ms and no drift over 3 minutes).
 ;;;;   the WRITER        a thread: pops (buffer . copies) and writes the raw pixels to
 ;;;;                     ffmpeg's stdin. The environment's thread NEVER writes to the
 ;;;;                     pipe, so a slow encoder or disk cannot freeze the screen
@@ -35,12 +36,21 @@
 ;;;;                     H.264 (ultrafast) + AAC into seg-NNN.mp4, and a second output,
 ;;;;                     the mic as 8 kHz mono s16 into a FIFO in /tmp (the container
 ;;;;                     shares our /tmp), which the METER thread reads for the level.
-;;;;   PAUSE             ends the segment: close ffmpeg's stdin; with -shortest it
-;;;;                     ends the file when the video ends. RESUME starts the next.
+;;;;   PAUSE             ends the segment, on a thread: close ffmpeg's stdin, then
+;;;;                     SIGINT (the meter output never ends by itself, so -shortest
+;;;;                     alone would wait forever); exit 255 counts as success when
+;;;;                     ffprobe finds a video. RESUME starts the next segment.
 ;;;;   STOP              ends the last segment, then (a thread) joins them with
 ;;;;                     `ffmpeg -f concat -c copy` — no re-encoding — reading its
 ;;;;                     -progress file for the percentage, and asks ffprobe what came
 ;;;;                     out. RESULT.LISP beside the video keeps that for the list.
+;;;;
+;;;; LOG MODE (*REC-MODE* :LOG, m in the recorder pane; file:../doc/screencast.org::#damage-log):
+;;;; nothing is encoded while recording. The tap cuts the repaired rects out of the
+;;;; canvas and a log thread writes them into a .dmg (damage-log.lisp); the mic goes
+;;;; to FLAC through an audio-only ffmpeg, whose "start:" line (the wall clock of its
+;;;; first sample) lines it up later (-itsoffset). STOP replays each log at 30 fps
+;;;; into ffmpeg, then joins the segments as above.
 ;;;;
 ;;;; Files: ~/.lol/rec/<stamp>/ (0700) holds the segments while recording, then
 ;;;; screencast-<stamp>.mp4, result.lisp and ffmpeg.log. Without a home on a disk

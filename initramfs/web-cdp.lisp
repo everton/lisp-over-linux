@@ -30,6 +30,15 @@
 ;;;; a command meant for that tab carries "sessionId" beside "method", and every event
 ;;;; FROM that tab carries it too. One pipe, many tabs, multiplexed by one string.
 ;;;;
+;;;; What is here, in order: the subset of JSON the traffic needs and base64 (a
+;;;; screencast frame arrives as base64 JPEG); the Chrome process (START-CHROME-
+;;;; PROCESS, the /bin/sh wrapper, CHROME-CLOSE); writing commands (CDP-SEND, and
+;;;; CDP-WRITE-OCTETS: the pipe is non-blocking, and a Chrome that stops reading
+;;;; costs at most +CDP-WRITE-SECONDS+ without progress, then gets SIGTERM — the
+;;;; environment's thread must never block on it); and the non-blocking pump
+;;;; (CDP-PUMP) that hands each response to the callback its command named. Only
+;;;; CDP-CALL / CDP-EVAL wait for an answer, for tests and the REPL.
+;;;;
 ;;;; Everything here is pure Lisp over sb-unix/sb-alien (no sb-posix, per
 ;;;; file:../doc/processes.org::#sb-posix-audit-nothing) and runs unchanged on the host — poc/web-test.lisp drives
 ;;;; the host's Chrome with it.

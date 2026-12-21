@@ -2,11 +2,13 @@
 ;;;;
 ;;;;     (load (merge-pathnames "host-logging.lisp" <poc dir>))   ; before any initramfs module
 ;;;;
-;;;; Since 2026-10-16 several modules log (initramfs/session-log.lisp): tls.lisp and
-;;;; agent.lisp name their locks to the stall watcher, dhcp.lisp's NETWORK-LOG writes
-;;;; through APPEND-LOG-LINE, the agent logs its turns. In the image session-log.lisp
-;;;; loads early (build.sh); a host test that loads modules one by one must load it
-;;;; too, or the first such call is an undefined function.
+;;;; Most image modules log (initramfs/session-log.lisp): SESSION-LOG lines from the
+;;;; agent, the web pane, the journal, the mixer, power, the lock and more; tls.lisp
+;;;; and agent.lisp name their locks to the stall watcher; dhcp.lisp's NETWORK-LOG
+;;;; writes through APPEND-LOG-LINE. In the image session-log.lisp loads early
+;;;; (build.sh, after lol-home.lisp and deflate.lisp, which it needs); a host test that
+;;;; loads modules one by one must load the three too, or the first such call is an
+;;;; undefined function. This file loads them in that order.
 ;;;;
 ;;;; It also points the logs at a scratch directory: a host test must never write
 ;;;; into the developer's real ~/.lol/log, which is where the LAPTOP's sessions are

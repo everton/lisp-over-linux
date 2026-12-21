@@ -31,15 +31,17 @@
 ;;;;
 ;;;; No pixels here. This file loads before canvas.lisp; the drawing lives in
 ;;;; poc/shell.lisp (draw-stage-body), the same way present.lisp describes and the shell
-;;;; paints. The tick is driven by the browser's own poll loop (fb-browser.lisp) — there
-;;;; is no thread.
+;;;; paints. The pane showing a running stage is stepped by the world (STEP-STAGE-PANE,
+;;;; poc/morphic.lisp; file:../doc/morphic.org::#stepping), inside the browser's own
+;;;; poll loop (fb-browser.lisp) — there is no thread. The screensaver (lock.lisp)
+;;;; runs a stage of its own from MAKE-COLLIDE-STAGE.
 ;;;;
 ;;;; Its own package, LOL.STAGE, for the same reason as rule 1 from the other side:
 ;;;; the stage is a CLIENT of lol.examples (it calls COLLIDE and makes the instances),
 ;;;; not part of the specimen, so it must not crowd lol.examples' package view — and
 ;;;; out of CL-USER, its BODY struct's accessors (BODY-X, BODY-P …) no longer share a
-;;;; namespace with every other module's. It imports the five names of the present
-;;;; protocol it speaks; the shell, which paints the stage, writes lol.stage:… for what
+;;;; namespace with every other module's. It imports the six names of present.lisp
+;;;; it speaks (the present protocol, SUBJ-MATRIX, *STAGE-SUBJECT-FN*); the shell, which paints the stage, writes lol.stage:… for what
 ;;;; it reads, exactly as it writes lol.examples:name.
 ;;;;
 ;;;; All original code, under this project's MIT licence.

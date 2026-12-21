@@ -22,6 +22,12 @@
 ;;;;   INDICATORS (file:../doc/agent.org::#modes-because-actors-now): the tray says the authority and the session's cost, the tab
 ;;;;     of a conversation carries a dot (its colour the authority; it pulses while
 ;;;;     working), and the status line says when the agent is waiting for you.
+;;;;   FAILURES in the pane (file:../doc/agent.org::#failure-reporting): every one a red
+;;;;     ";; !!" block with its cause and what to do; C-c C-a on an empty draft asks again.
+;;;;   THE ACTIVITY PANEL (SUBJ-AGENT-ACTIVITY): the plan, what waits for you, the
+;;;;     subagents and what changed, in the conversation pane's side split.
+;;;;   THE DEBUGGER'S ASK restart (file:../doc/agent.org::#debugger-where-converges): a
+;;;;     read-only conversation about the condition, streamed over the standing stack.
 ;;;;
 ;;;; Never steal focus (file:../doc/agent.org::#can-show-things): asking from elsewhere opens the conversation's tab
 ;;;; BEHIND you; an approval is only asked while you are looking at the conversation.

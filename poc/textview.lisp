@@ -15,8 +15,19 @@
 ;;;;   - Scrolling is a first visible line + "keep the caret on screen".
 ;;;;
 ;;;; The buffer is a vector of line strings, rebuilt on edit. Real editors use a
-;;;; gap buffer or a rope; at the scale of one definition (tens of lines) this is
-;;;; clearer and plenty fast — the same call the line editor already makes.
+;;;; gap buffer or a rope; at the scale of a definition, or a doc of a few thousand
+;;;; lines, this is clearer and plenty fast — the same call the line editor already
+;;;; makes. And because no edit ever writes into a lines vector, the buffer is
+;;;; PERSISTENT, which makes Emacs-style undo nearly free ("Undo, the Emacs way").
+;;;;
+;;;; What grew on top, each in its own section below: Emacs keys and the mark (C-SPC,
+;;;; C-x C-x, rectangle mode); hidden LINES (folding, for Org) and hidden COLUMNS
+;;;; (concealed text: Org links drawn as their descriptions, *CONCEALERS*);
+;;;; incremental search (C-s / C-r, checked against Emacs's isearch); the Lisp lexer
+;;;; and *SYNTAXES*, where other files register colourers (:org, :diff); and the
+;;;; view row by row (TV-FRAME-KEY, TV-ROW-KEYS), so the morph that holds a view
+;;;; damages only the rows that changed (file:../doc/morphic.org::#text-view-damages-rows).
+;;;; The clipboard verbs and Paredit are wired in by poc/shell.lisp, not here.
 
 (defpackage :lol.textview
   (:use :cl :lol.canvas)

@@ -1,16 +1,28 @@
 ;;;; agent.lisp — an LLM client that lives in the image: the conversation, the
 ;;;; Messages protocol, and a tool surface made of the image's own introspection.
 ;;;;
-;;;; doc/agent.org is the design; this is its agent track (A0 + A1). The layers, from
-;;;; the bottom (file:../doc/agent.org::#layers):
+;;;; doc/agent.org is the design; this file is the agent's core, with the pane in
+;;;; agent-ui.lisp, more tools in agent-tools.lisp and saving in agent-store.lisp. The
+;;;; layers, from the bottom (file:../doc/agent.org::#layers):
 ;;;;
 ;;;;   transport   HTTP-REQUEST (initramfs/http.lisp, the networking track: https via
 ;;;;               the host's libssl, loaded at runtime from /mnt/host)
 ;;;;   wire        JSON (json.lisp, package LOL.JSON) and SSE (agent-wire.lisp)
 ;;;;   protocol    the Messages API, streamed: request shaping, the SSE events
 ;;;;               assembled back into content blocks, retries, cancellation, usage
-;;;;   tools       file:../doc/agent.org::#tool-surface — LISP-SOURCE is SOURCE-OF, LISP-SENDERS is the compiler's xref,
-;;;;               LISP-ACCEPT is the very ACCEPT-SOURCE that C-c C-c calls
+;;;;   tools       file:../doc/agent.org::#tool-surface — reading: LISP-APROPOS, LISP-SOURCE
+;;;;               (the registry's text), LISP-SENDERS (the compiler's xref),
+;;;;               LISP-DESCRIBE(-CLASS/-GF), LISP-MODULES, FILE-READ, FILE-LIST;
+;;;;               gated writes: LISP-EVAL, LISP-ACCEPT (the very ACCEPT-SOURCE that
+;;;;               C-c C-c calls), FILE-WRITE, CONTAINER-RUN; and UPDATE-PLAN,
+;;;;               SPAWN-SUBAGENT, AWAIT-SUBAGENTS (file:../doc/agent.org::#plans-subagents)
+;;;;
+;;;; A tool cannot freeze the environment (file:../doc/agent.org::#tools-can-t-freeze):
+;;;; an :OFF-MAIN tool is only APPROVED on the environment's thread and runs on the
+;;;; turn's, where C-g reaches it; LISP-EVAL stops after *LISP-EVAL-SECONDS*; tool
+;;;; output is capped as it is written (CAPPED-OUTPUT). Before any request, a preflight
+;;;; (AGENT-PREFLIGHT: route, lease, DNS, key, OpenSSL) turns "cannot work" into a
+;;;; FAILURE that says why and what to do (file:../doc/agent.org::#failure-reporting).
 ;;;;
 ;;;; The conversation is a CLOS object (file:../doc/agent.org::#conversation-live-object), so it can be driven from the REPL, from
 ;;;; a browser tab or from the debugger without any of them owning it, and so PRESENT
@@ -22,9 +34,9 @@
 ;;;; *AGENT-AUTHORITY*. Bind them with LET for a dynamic extent, SETF them globally.
 ;;;;
 ;;;; CL-USER like the other initramfs modules (the tools call SOURCE-OF, SENDERS, … by
-;;;; their plain names). doc/agent.org once asked (now file:../doc/agent.org::#model-told) whether the agent should get its
-;;;; own package so that LISP-APROPOS can skip it; it filters by FILE instead (the
-;;;; registry knows which file every definition came from), which needs no package.
+;;;; their plain names). No package of its own (file:../doc/agent.org::#model-told):
+;;;; LISP-APROPOS skips the agent's definitions by FILE (the registry knows which file
+;;;; every definition came from), which needs no package.
 ;;;;
 ;;;; THE KEY. Read at RUNTIME from ~/.lol/agent/anthropic-api-key (on /home, so it
 ;;;; is never in the frozen heap build.sh saves — file:../doc/agent.org::#key), kept in one special variable,

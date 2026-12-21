@@ -109,7 +109,7 @@ Sizes measured on 2026-10-12 against the tag #26 kernel: preinit 62,864 bytes, l
 <p>An SBCL "core" is a snapshot of the whole Lisp heap: every function, class, hash table and string that
 exists at the moment of saving. <code>save-lisp-and-die</code> writes the running process's heap to a file and
 exits. With <code>:executable t</code> the runtime is prepended, so the result is a program that wakes up with that
-heap already in memory and calls <code>:toplevel</code>, here <a class="ref" data-ref="initramfs/supervisor.lisp#init-toplevel" href="../../initramfs/supervisor.lisp"><code>init-toplevel</code><span class="loc">initramfs/supervisor.lisp:181</span></a>.</p>
+heap already in memory and calls <code>:toplevel</code>, here <a class="ref" data-ref="initramfs/supervisor.lisp#init-toplevel" href="../../initramfs/supervisor.lisp"><code>init-toplevel</code><span class="loc">initramfs/supervisor.lisp:199</span></a>.</p>
 <p>So the image's contents are fixed when it is saved. Hence a rule from AGENTS.md: anything the image needs must
 be loaded <em>before</em> the save. The two SBCL contribs (<code>sb-bsd-sockets</code>, <code>sb-introspect</code>)
 are <code>require</code>d by the build script and frozen in, because there are no contrib fasls in the guest.
@@ -117,21 +117,21 @@ Three things do not survive a save, and the code handles each one:</p>
 <ul>
   <li><strong>File descriptors.</strong> <code>lol.fb</code> caches the open <code>/dev/fb0</code> and pushes a
     function on <code>sb-ext:*init-hooks*</code> to forget the cache at startup
-    (<a class="ref" data-ref="poc/fb.lisp#&quot;pushnew (lambda () (setf *fb* nil))&quot;" data-label="*init-hooks*" href="../../poc/fb.lisp"><code>*init-hooks*</code><span class="loc">poc/fb.lisp:91</span></a>).</li>
+    (<a class="ref" data-ref="poc/fb.lisp#&quot;pushnew (lambda () (setf *fb* nil))&quot;" data-label="*init-hooks*" href="../../poc/fb.lisp"><code>*init-hooks*</code><span class="loc">poc/fb.lisp:98</span></a>).</li>
   <li><strong>Threads.</strong> The net REPL thread is started at run time by
-    <a class="ref" data-ref="initramfs/net.lisp#start-net-repl" href="../../initramfs/net.lisp"><code>start-net-repl</code><span class="loc">initramfs/net.lisp:398</span></a>, never at build time.</li>
+    <a class="ref" data-ref="initramfs/net.lisp#start-net-repl" href="../../initramfs/net.lisp"><code>start-net-repl</code><span class="loc">initramfs/net.lisp:404</span></a>, never at build time.</li>
   <li><strong>The time zone.</strong> The image has no zoneinfo, so the build bakes in one UTC offset
     (<code>(set-utc-offset …)</code> above; <a href="../systray.org">systray.org</a>).</li>
 </ul>
 <p>Values computed at build time <em>do</em> survive. <code>*sbcl-source-root*</code>
-(<a class="ref" data-ref="initramfs/sbcl-source.lisp#*sbcl-source-root*" href="../../initramfs/sbcl-source.lisp"><code>*sbcl-source-root*</code><span class="loc">initramfs/sbcl-source.lisp:35</span></a>) and <code>*tour-root*</code>
+(<a class="ref" data-ref="initramfs/sbcl-source.lisp#*sbcl-source-root*" href="../../initramfs/sbcl-source.lisp"><code>*sbcl-source-root*</code><span class="loc">initramfs/sbcl-source.lisp:36</span></a>) and <code>*tour-root*</code>
 (<a class="ref" data-ref="initramfs/tour.lisp#*tour-root*" href="../../initramfs/tour.lisp"><code>*tour-root*</code><span class="loc">initramfs/tour.lisp:30</span></a>) both remember a path from the build host, and on
 the laptop that path exists again under the mounted <code>/home</code>.</p>
 
 <h2><code>load-recording</code> and the registry</h2>
 <p>The compiled image keeps no source files, and the source locations SBCL records point at the build host.
 So how does the browser show source? The build loads each module through
-<a class="ref" data-ref="initramfs/registry.lisp#load-recording" href="../../initramfs/registry.lisp"><code>load-recording</code><span class="loc">initramfs/registry.lisp:185</span></a> instead of <code>load</code>:</p>
+<a class="ref" data-ref="initramfs/registry.lisp#load-recording" href="../../initramfs/registry.lisp"><code>load-recording</code><span class="loc">initramfs/registry.lisp:194</span></a> instead of <code>load</code>:</p>
 <figure>
 <svg viewBox="0 0 960 300" role="img" aria-label="load-recording first LOADs the file, which compiles and defines everything; then record-source reads the same text again with *read-eval* off, and for each top-level form that is a definition, register-source pushes a DEFN record holding the verbatim text into *registry*, keyed by name. save-lisp-and-die freezes the table; at run time source-of reads it and accept-source updates it.">
   <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
@@ -158,15 +158,15 @@ So how does the browser show source? The build loads each module through
 pass needs them. The read pass evaluates nothing. Its only output is text, filed under each definition's name.</figcaption>
 </figure>
 <ul>
-  <li>The DEFN record: <a class="ref" data-ref="initramfs/registry.lisp#defn" href="../../initramfs/registry.lisp"><code>defn</code><span class="loc">initramfs/registry.lisp:22</span></a>. What counts as a definition:
-    <a class="ref" data-ref="initramfs/registry.lisp#defn-name-and-kind" href="../../initramfs/registry.lisp"><code>defn-name-and-kind</code><span class="loc">initramfs/registry.lisp:90</span></a>. A method is told apart from its
-    siblings by <a class="ref" data-ref="initramfs/registry.lisp#method-label" href="../../initramfs/registry.lisp"><code>method-label</code><span class="loc">initramfs/registry.lisp:77</span></a>, the one printer shared with
+  <li>The DEFN record: <a class="ref" data-ref="initramfs/registry.lisp#defn" href="../../initramfs/registry.lisp"><code>defn</code><span class="loc">initramfs/registry.lisp:31</span></a>. What counts as a definition:
+    <a class="ref" data-ref="initramfs/registry.lisp#defn-name-and-kind" href="../../initramfs/registry.lisp"><code>defn-name-and-kind</code><span class="loc">initramfs/registry.lisp:99</span></a>. A method is told apart from its
+    siblings by <a class="ref" data-ref="initramfs/registry.lisp#method-label" href="../../initramfs/registry.lisp"><code>method-label</code><span class="loc">initramfs/registry.lisp:86</span></a>, the one printer shared with
     <code>model.lisp</code>.</li>
   <li>A source span runs from the end of the previous form to the end of this one, so the comment
     <em>above</em> a <code>defun</code> is captured with it.</li>
   <li><code>registry.lisp</code> itself is loaded with plain <code>load</code>, because it is the file that defines
     <code>load-recording</code>. Its last form records its own text
-    (<a class="ref" data-ref="initramfs/registry.lisp#&quot;(when *load-truename* (record-source&quot;" data-label="self-record" href="../../initramfs/registry.lisp"><code>self-record</code><span class="loc">initramfs/registry.lisp:462</span></a>).</li>
+    (<a class="ref" data-ref="initramfs/registry.lisp#&quot;(when *load-truename* (record-source&quot;" data-label="self-record" href="../../initramfs/registry.lisp"><code>self-record</code><span class="loc">initramfs/registry.lisp:471</span></a>).</li>
 </ul>
 <div class="ruled-out">Until 2026-10-12, <code>registry.lisp</code> was the one module missing from its own
 registry. Drilling <code>accept-source</code> showed a "reference — SBCL's own, compiled into the core" view
@@ -188,7 +188,7 @@ constraint. Here is how each kind of dependency behaves:</p>
     needs the package to exist to read the symbol at all.</td></tr>
   <tr><td>reaches B <strong>by name</strong>: <code>(find-package "LOL.IMAGE")</code></td><td>No</td><td>On purpose, so
     A still loads when B is absent. See <code>optional-fn</code> in
-    <a class="ref" data-ref="initramfs/file-views.lisp#optional-fn" href="../../initramfs/file-views.lisp"><code>optional-fn</code><span class="loc">initramfs/file-views.lisp:75</span></a>.</td></tr>
+    <a class="ref" data-ref="initramfs/file-views.lisp#optional-fn" href="../../initramfs/file-views.lisp"><code>optional-fn</code><span class="loc">initramfs/file-views.lisp:77</span></a>.</td></tr>
   <tr><td>specialises a method on B's <strong>class/struct</strong></td><td>Yes</td><td><code>defmethod</code> needs the
     class when it is evaluated.</td></tr>
 </table>

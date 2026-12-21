@@ -1,12 +1,17 @@
 ;;;; deflate.lisp — DEFLATE, zlib and gzip WRITERS, in Common Lisp.
 ;;;;
 ;;;; poc/inflate.lisp READS deflate (every PNG, every .gz preview). This is the other
-;;;; direction, and it serves two masters:
+;;;; direction, and it serves three masters:
 ;;;;
 ;;;;   - host-client/png.lisp, which wraps it in ZLIB for a PNG's IDAT chunk (the
-;;;;     build and screenshot scripts' PPM -> PNG); and
+;;;;     build and screenshot scripts' PPM -> PNG);
 ;;;;   - initramfs/session-log.lisp, which gzips the previous boot's logs in the
-;;;;     image, so ~/.lol/log stays small without anyone remembering it exists.
+;;;;     image, so ~/.lol/log stays small without anyone remembering it exists; and
+;;;;   - initramfs/damage-log.lisp, which ZLIB-compresses each damaged rect of a
+;;;;     screencast's damage log (file:../doc/screencast.org::#damage-log).
+;;;;
+;;;; In the image it loads third, right after lol-home.lisp and before
+;;;; session-log.lisp (build.sh's LISP_SOURCES).
 ;;;;
 ;;;; It lived inside png.lisp until the image needed it too; the rest of png.lisp is a
 ;;;; host tool and stays out of the image.

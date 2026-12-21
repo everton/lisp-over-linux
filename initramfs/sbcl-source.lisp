@@ -3,7 +3,8 @@
 ;;;; Our modules are captured into the image by load-recording (registry.lisp), so
 ;;;; their source is always there. SBCL's are not: the core is compiled machine code,
 ;;;; and its src/ tree is 34 MB of text we deliberately do not freeze into the heap
-;;;; (doc/code-browser.org, "Two kinds of subject"). What the core DOES keep, for
+;;;; (file:../doc/code-browser.org::#model-layer-unit-code, "Two kinds of subject").
+;;;; What the core DOES keep, for
 ;;;; every definition, is a *source location*: a logical pathname such as
 ;;;; SYS:SRC;CODE;LIST.LISP plus where in that file the form starts.
 ;;;;

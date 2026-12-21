@@ -18,7 +18,9 @@
 ;;;; (Lisp-coloured when it is Lisp), images (through lol.image, when that module is
 ;;;; loaded), gzip (decompressed through lol.inflate), tar / .tar.gz / zip (member
 ;;;; lists), ELF (a header summary), everything else a hex dump with a file(1)-style
-;;;; name for what it is. Every read is CAPPED (see the +…-CAP+ parameters): a preview
+;;;; name for what it is. A video and a PDF are handed to modules loaded later,
+;;;; called by name when they are there: player.lisp's VIDEO-VIEW (a frame and
+;;;; ffprobe's facts) and pdf.lisp's PDF-VIEW (its pages, by the host's poppler). Every read is CAPPED (see the +…-CAP+ parameters): a preview
 ;;;; of a 4 GB file is a 64 KB read, never the file.
 ;;;;
 ;;;; Loaded via load-recording after files.lisp and before shell.lisp.

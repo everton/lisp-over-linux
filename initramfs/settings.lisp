@@ -15,10 +15,21 @@
 ;;;;   * writing never signals either, and is skipped entirely when there is no real
 ;;;;     home (a diskless boot runs with HOME=/, a tmpfs that dies at power-off).
 ;;;;
-;;;; Keys so far: :FONT-SIZE (file:../doc/fonts.org::#size-change-reaches-every), :TAP-TO-CLICK (doc/input.org; T
-;;;; lets a touchpad tap click, absent means off), :VOLUME and :MUTED (mixer.lisp: the
-;;;; sound card's level in percent, restored at boot). Any other module may add its own:
-;;;; SETTING reads one, SAVE-SETTING writes one and keeps the rest.
+;;;; Bare words read as keywords, so a saved NIL or T would come back as the TRUE
+;;;; :NIL / :T; READ-SETTINGS maps those two back.
+;;;;
+;;;; Keys in use, by owner:
+;;;;   the shell     :FONT-SIZE (file:../doc/fonts.org::#size-change-reaches-every),
+;;;;                 :PAREDIT (C-c ( turns it off/on), :TAP-TO-CLICK (fb-browser.lisp;
+;;;;                 T lets a touchpad tap click), :ORG-CONFIRM-EVALUATE (org-mode.lisp),
+;;;;                 :DESK-CLIPBOARD N (desk.lisp: keep N clipboard entries)
+;;;;   the machine   :VOLUME :MUTED :CAPTURE-DB (mixer.lisp), :BRIGHTNESS (backlight.lisp),
+;;;;                 :RESTART-VIA :FIRMWARE (process.lisp)
+;;;;   idle & power  :SCREENSAVER-MINUTES :BLANK-MINUTES :LOCK-ON-IDLE (lock.lisp),
+;;;;                 :LID-ACTION :SUSPEND-MINUTES :BATTERY-WARN :BATTERY-SUSPEND
+;;;;                 :BATTERY-OFF (power.lisp)
+;;;; Any other module may add its own: SETTING reads one, SAVE-SETTING writes one and
+;;;; keeps the rest.
 
 (in-package :cl-user)
 

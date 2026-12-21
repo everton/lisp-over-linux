@@ -1,7 +1,7 @@
 ;;;; overlays.lisp — the browser's modal cards as morphs (file:../doc/morphic.org::#overlays-modal-cards-loop).
 ;;;;
-;;;; The Spotter, the menus and the halo, the clipboard manager and the value prompt
-;;;; were once loops of their own in the framebuffer backend (fb-browser.lisp's
+;;;; The Spotter, the menus and the halo (and a web page's <select>, through the same
+;;;; chooser), the clipboard manager and the value prompt were once loops of their own in the framebuffer backend (fb-browser.lisp's
 ;;;; RUN-SPOTTER-FB, RUN-CHOOSER-FB, RUN-CLIPBOARD-FB, DBG-PROMPT-VALUE): each polled
 ;;;; the input itself, drew whole frames itself, and froze everything else while it was
 ;;;; up. Here each is an OVERLAY (poc/morphic.lisp): a morph on top of the desk that the

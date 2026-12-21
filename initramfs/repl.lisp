@@ -1,9 +1,14 @@
 ;;;; repl.lisp — the Lisp read-eval-print loop, driven by the line editor.
 ;;;;
-;;;; This is the "r) run a Lisp REPL" menu action, NOT the supervisor loop.
-;;;; It uses read-line-edited (line-editor.lisp) for input on a real TTY, and
-;;;; falls back to plain line-buffered READ when stdin is a pipe/file. Every
-;;;; read and eval is guarded so a bad form cannot kill PID 1.
+;;;; RUN-REPL is the supervisor menu's "r" (the fallback menu you reach when you
+;;;; leave the environment) and the "repl" role (/sbin/lisp repl, the terminal
+;;;; pane's last resort) — NOT the supervisor loop itself. EDITING-REPL is also what
+;;;; net.lisp serves on the TCP network REPL. It uses read-line-edited
+;;;; (line-editor.lisp) for input on a real TTY, with Tab completing symbols, and
+;;;; falls back to plain line-buffered READ when stdin is a pipe/file. A line
+;;;; starting with ? is a question for the agent, not a form (agent.lisp,
+;;;; file:../doc/agent.org::#repl-character). Every read and eval is guarded so a
+;;;; bad form cannot kill PID 1.
 
 ;;; ---- <Tab> symbol completion (the *completer* hook for line-editor.lisp) ----
 

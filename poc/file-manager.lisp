@@ -4,10 +4,15 @@
 ;;;; as views; this file is the part of the shell that ACTS: it binds the letters in a
 ;;;; folder (r rename, d delete, / filter, …), asks its questions in the minibuffer
 ;;;; (shell.lisp), runs the operation, turns any FS-ERROR into a status-line message,
-;;;; and re-presents every pane the change touched. Nothing here draws.
+;;;; and re-presents every pane the change touched. Nothing here draws. FM-RUN is the
+;;;; one entry point the keys and the commands (menu, halo, palette) share. An opened
+;;;; FILE has keys too: a PDF's are initramfs/pdf.lisp's (asked first), p / w play a
+;;;; video (initramfs/player.lisp), y / Y copy its path; and SAVE-FILE-PANE is the
+;;;; editor's C-x C-s (temp file + rename; a file changed on disk asks twice).
 ;;;;
-;;;; It is the ONLY way to change the user's disk on this machine — there is no shell —
-;;;; so three rules run through it:
+;;;; It is the file system's own interface, and the one a click reaches without a
+;;;; shell (the terminal pane's shell is the other way in, doc/terminal.org), so three
+;;;; rules run through it:
 ;;;;   1. every operation is guarded: an EACCES is a sentence, never a dead PID 1;
 ;;;;   2. nothing destructive happens without a question: delete always asks, and
 ;;;;      deleting a non-empty folder asks you to TYPE "yes", quoting what is inside;

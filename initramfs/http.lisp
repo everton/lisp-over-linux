@@ -23,7 +23,8 @@
 ;;;; costs a handshake per request and buys simplicity — no pool, no "is this
 ;;;; connection still good" — which is the right trade until something measures it.
 ;;;;
-;;;; Public API (the agent track consumes it; package CL-USER):
+;;;; Public API (the agent and its web-fetch tool, and Quicklisp's fetches through
+;;;; quicklisp.lisp, consume it; package CL-USER):
 ;;;;
 ;;;;   (http-request url &key (method :get) headers body (want :string) on-chunk
 ;;;;                          (timeout 30) connect-timeout (redirects 5))
@@ -31,8 +32,9 @@
 ;;;;
 ;;;;   URL      "http://…" or "https://…" (TLS through tls.lisp; needs /mnt/host)
 ;;;;   HEADERS  an alist (("Authorization" . "…") …); Host, Connection and
-;;;;            Content-Length are ours. Authorization, Cookie and X-Api-Key are
-;;;;            dropped when a redirect leaves the origin (STRIP-CREDENTIALS)
+;;;;            Content-Length are ours. Authorization, Proxy-Authorization, Cookie
+;;;;            and X-Api-Key are dropped when a redirect leaves the origin
+;;;;            (STRIP-CREDENTIALS)
 ;;;;   BODY     a string (sent as UTF-8) or an octet vector, or NIL
 ;;;;   WANT     :string (decoded per the Content-Type charset, UTF-8 by default),
 ;;;;            :octets, or :stream — an octet input stream over the body; the caller

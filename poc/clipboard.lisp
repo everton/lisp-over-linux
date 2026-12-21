@@ -9,7 +9,9 @@
 ;;;; no daemon, no ownership hand-off. Design and the rationale for every rule:
 ;;;; doc/clipboard.org.
 ;;;;
-;;;; Three things live here, all pure enough to test on the host with plain SBCL:
+;;;; Three things live here, all pure enough to test on the host with plain SBCL
+;;;; (poc/clipboard-test.lisp), plus the plain-text edits over a lines vector that
+;;;; C-w, M-w, C-k and C-y need (REGION-TEXT, INSERT-TEXT, KILL-LINE-SPAN):
 ;;;;
 ;;;;   1. The HISTORY — Parcellite's copy history and Emacs's kill ring are the
 ;;;;      same idea (newest first, bounded, browsable), so they are ONE list.

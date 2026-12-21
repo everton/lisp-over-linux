@@ -1,10 +1,12 @@
 ;;;; inflate.lisp — DEFLATE decompression (RFC 1951), with its ZLIB (RFC 1950) and
 ;;;; GZIP (RFC 1952) wrappers, in plain Common Lisp.
 ;;;;
-;;;; host-client/png.lisp WRITES deflate (LZ77 + the fixed Huffman code). This is the
+;;;; poc/deflate.lisp WRITES deflate (LZ77 + the fixed Huffman code). This is the
 ;;;; other half: reading it. It exists because a file manager wants to preview a PNG,
 ;;;; and every PNG's pixels are a ZLIB stream — and because the image is a frozen SBCL
-;;;; heap with no zlib.so to call. So: pure Lisp, no FFI, no dependencies, loadable
+;;;; heap with no zlib.so to call. Its callers: poc/image.lisp (PNG), the .gz preview
+;;;; in initramfs/file-views.lisp (GUNZIP) and the screencast's damage-log replay
+;;;; (initramfs/damage-log.lisp). So: pure Lisp, no FFI, no dependencies, loadable
 ;;;; into the image and into a bare host SBCL alike. Design notes: file:../doc/previews.org::#deflate-decompressor-everything-else.
 ;;;;
 ;;;; What a DEFLATE stream is, in one paragraph. A sequence of BLOCKS. Each starts
@@ -34,8 +36,8 @@
 ;;;; (MACROLET, not closures), so SBCL keeps them in registers.
 ;;;;
 ;;;; Errors: corrupt input signals INFLATE-ERROR (and never runs off the end of an
-;;;; array — SAFETY stays at 1). The caller (poc/image.lisp) catches it; nothing
-;;;; here needs to know it might run inside PID 1.
+;;;; array — SAFETY stays at 1). The callers that read a stranger's bytes (a PNG, a
+;;;; .gz) catch it; nothing here needs to know it might run inside PID 1.
 
 (defpackage :lol.inflate
   (:use :cl)

@@ -1,17 +1,22 @@
 ;;;; render-frame.lisp — render ONE browser frame, headless, on the host.
 ;;;;
 ;;;;   sbcl --script poc/render-frame.lisp SUBJECT [-o FILE] [-s WxH] [-k "KEYS"]
+;;;;        [--spotter Q] [--halo X,Y[,D]] [--size N] [--font PATH]     (-h lists them)
 ;;;;
 ;;;; The verification harness. Every visual change to the code browser is checked
 ;;;; by rendering a frame and LOOKING at it — which, before this file existed, meant
 ;;;; booting QEMU and driving the guest over QMP for a two-pixel colour tweak.
 ;;;;
-;;;; It loads the real stack in the real order (registry -> model -> present ->
-;;;; canvas -> textview -> shell — the same list build.sh uses, minus the parts that
-;;;; touch hardware), seeds the environment on a subject named on the command line,
-;;;; optionally replays a script of keystrokes and clicks, has the real world repair
-;;;; itself into a canvas — every morph drawing itself, as in the guest — and dumps
-;;;; the pixels as a PPM.
+;;;; It loads the real stack in the real order (registry first, then *STACK*: build.sh's
+;;;; LISP_SOURCES from model and present through the toolkit, the shell, the agent's
+;;;; panes and the desk's morphs and overlays — minus the parts that touch hardware or
+;;;; the network: fb, fb-browser, the supervisor, net), seeds the environment on a
+;;;; subject named on the command line, optionally replays a script of keystrokes and
+;;;; clicks, has the real world repair itself into a canvas — every morph drawing
+;;;; itself, as in the guest — and dumps the pixels as a PPM. --spotter draws the
+;;;; Spotter over it; --halo opens the halo at a point and lists the layers under it.
+;;;; Several host tests load it as a library — the real shell, no frame written — with
+;;;; CL-USER::*RENDER-FRAME-LIBRARY* bound first (poc/morphic-test.lisp, org-mode-test, …).
 ;;;;
 ;;;; It is pixel-identical to /dev/fb0 by construction rather than by luck: the guest
 ;;;; runs THIS canvas through lol.fb:present-fb, which is a byte-for-byte copy of the

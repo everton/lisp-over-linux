@@ -1,6 +1,6 @@
 ;;;; update.lisp — install the next build of this image, from inside it, and restart.
 ;;;;
-;;;; doc/sbcl-init.org, "Updating from inside". The environment's terminal builds
+;;;; file:../doc/sbcl-init.org::#updating-from-inside. The environment's terminal builds
 ;;;; the image as well as Debian does (build.sh in a container, doc/containers.org),
 ;;;; but it cannot install it: the host's GRUB boots /boot/lisp/{bzImage,
 ;;;; initramfs.cpio}, which are root's, on a filesystem we only see read-only, and a
@@ -10,7 +10,9 @@
 ;;;;   1. build.sh leaves the pair in the checkout's iso_root/, then build-info, a
 ;;;;      plist naming the build and the two sizes, written only once both are final;
 ;;;;   2. PENDING-BUILD compares the checkout's build-info with /boot/lisp's, and
-;;;;      the leave menu (SuperL-q) offers "Install the new build and restart";
+;;;;      the leave menu (SuperL-q, key 5) offers "Install the new build and
+;;;;      restart" — and so does the supervisor's console menu, as u, for when the
+;;;;      environment is what broke;
 ;;;;   3. INSTALL-PENDING-BUILD copies the three files into ~/.lol/stage/ and sends
 ;;;;      lol-rootd one signal (42, preinit.c's ROOTD_SIG_INSTALL): it reads the
 ;;;;      stage as the user, checks each file looks like what it claims, writes

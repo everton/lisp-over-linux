@@ -2,7 +2,7 @@
 ;;;; in the running image
 ;;;;
 ;;;; THE ONE TREE. Quicklisp lives in the checkout, gitignored like ./linux and ./sbcl:
-;;;;   sources/quicklisp/    the client and its dists (deps.sh --quicklisp installs it)
+;;;;   sources/quicklisp/    the client and its dists (./deps.sh quicklisp installs it)
 ;;;;   sources/fasl-cache/   every library's compiled files (ASDF's output translations)
 ;;;; The build host and the running image see the same files — the checkout is under
 ;;;; /home, which the image shares with Debian — and run the same SBCL (./sbcl, the
@@ -13,7 +13,8 @@
 ;;;; module may use them. In the running image, (quickload "x") loads one more — the
 ;;;; guest compiles at runtime — and records it in ~/.lol/libraries.lisp, so the next
 ;;;; boot loads it again from the fasl cache (initramfs/libraries.lisp), until a build
-;;;; bakes it (add it to libraries.lisp: the libraries view's "add to the build").
+;;;; bakes it (add it to libraries.lisp: b in the libraries view, "bake it in the
+;;;; next build").
 ;;;;
 ;;;; OVER TLS. Quicklisp fetches over plain HTTP; its dist files name http:// URLs,
 ;;;; and the checksums of the archives arrive the same way. beta.quicklisp.org also
@@ -23,7 +24,8 @@
 ;;;; quicklisp.lisp, is checked against Quicklisp's release key by deps.sh.
 ;;;;
 ;;;; Only SBCL is used here, and nothing of ours but what is called by name when it
-;;;; exists: deps.sh loads this file into a plain ./sbcl to install.
+;;;; exists: deps.sh loads this file into a plain ./sbcl to install, and build.sh
+;;;; loads it right after registry.lisp, before any module of ours.
 ;;;; file:../doc/libraries.org
 
 (defvar *lol-checkout*
@@ -115,7 +117,7 @@
   "Quicklisp loaded and configured, from sources/quicklisp/. -> T, or (values NIL WHY)."
   (cond
     ((not (quicklisp-installed-p))
-     (values nil (format nil "no Quicklisp in ~a (deps.sh --quicklisp installs it)" (quicklisp-home))))
+     (values nil (format nil "no Quicklisp in ~a (./deps.sh quicklisp installs it)" (quicklisp-home))))
     (t
      (unless (find-package "ASDF") (require :asdf))
      (unless (find-package "QL") (load (merge-pathnames "setup.lisp" (quicklisp-home))))

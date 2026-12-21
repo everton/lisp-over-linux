@@ -7,7 +7,8 @@
 <!--
   doc/status.html — one page: what is built, what is in progress, what is owed.
   Hand-written from each doc's own status lines (2026-10-20, kernel tag #32,
-  main at 5b9e073; the daily-driver gaps added 2026-11-22, tag #34). The docs stay the truth: when a row here and a doc disagree,
+  main at 5b9e073; the daily-driver gaps added 2026-11-22, tag #34; checked
+  against every cited doc 2026-12-20, tag #35, main at 73a77bb). The docs stay the truth: when a row here and a doc disagree,
   fix this page. Everything on it is drawn from the EFFORTS table in the script
   below, so the map, the open list and the details cannot disagree. Offline by
   design, like doc/guide/: no fonts, no CDN.
@@ -123,7 +124,7 @@ footer { margin-top: 2.5rem; font-size: .82rem; color: var(--dim); }
 
 <header>
   <h1>Project status</h1>
-  <div class="meta">2026-10-20 · kernel tag <strong>#32</strong> · <code>main</code> @ 5b9e073 ·
+  <div class="meta">2026-12-20 · kernel tag <strong>#35</strong> · <code>main</code> @ 73a77bb ·
     theme <button type="button" id="theme">auto</button></div>
 </header>
 <p class="verdict" id="verdict"></p>
@@ -171,7 +172,7 @@ var LAYERS = [
 ];
 var EFFORTS = [
   // ---- the machine ----
-  { id: "base", layer: "machine", name: "EFISTUB + SBCL as PID 1", tag: "7.3.4 (#34) · SBCL 2.6.10",
+  { id: "base", layer: "machine", name: "EFISTUB + SBCL as PID 1", tag: "7.3.4 (#35) · SBCL 2.6.10",
     what: "The bzImage as the EFI app, separate initrd, C preinit shim, Lisp supervisor, <code>logcount-fix</code> patching SBCL; also boots from the host's GRUB.",
     docs: [["micro-distro.org"], ["sbcl-init.org"], ["kernel-config.org"]],
     items: [] },
@@ -228,8 +229,8 @@ var EFFORTS = [
   { id: "inspector", layer: "env", name: "Inspector powers", tag: "10-16",
     what: "<code>all-instances</code>, “why is this alive”, eval in the object's context, settable frame locals + restart-frame.",
     docs: [["inspector-history.org"]],
-    items: [ { s: "wip", t: "Report the SBCL indirect-variable setter bug upstream (draft in <code>sbcl-bug-report/</code>, yours to file; still faults on 2.6.10)", src: ["inspector-history.org", "“Set a local in a debugger frame — and re-enter it”"] },
-             { s: "owed", t: "Known gap since SBCL 2.6.10: a <code>fixnum</code>-declared local sits in a boxed register, so setting it to a non-fixnum is not refused (documented, not guarded)", src: ["inspector-history.org", "“Set a local in a debugger frame — and re-enter it”"] } ] },
+    items: [ { s: "wip", t: "Report the SBCL indirect-variable setter bug upstream (draft in <code>sbcl-bug-report/</code>, yours to file; still faults on 2.6.10)", src: ["inspector-history.org", "“Set a local in a debugger frame (#9) — and re-enter it”"] },
+             { s: "owed", t: "Known gap since SBCL 2.6.10: a <code>fixnum</code>-declared local sits in a boxed register, so setting it to a non-fixnum is not refused (documented, not guarded)", src: ["inspector-history.org", "“Set a local in a debugger frame (#9) — and re-enter it”"] } ] },
   { id: "persist", layer: "env", name: "Session persistence", tag: "phases 0–4",
     what: "Per-Accept journal with guarded replay at boot, the desk (tabs, Workspace text), file-out into the checkout, the leave menu; all under <code>~/.lol/</code>.",
     docs: [["session-persistence.org"]],
@@ -250,9 +251,10 @@ var EFFORTS = [
     items: [
       { s: "owed", t: "A child's closures crossing processes (remote inspectors are read-only)", src: ["processes.org", "“The four things that need designing”"] },
       { s: "owed", t: "Sandbox: catch a definition that is wrong to <em>call</em>, not only to load", src: ["processes.org", "“Accept tries a definition in a child first”"] },
+      { s: "owed", t: "Sandbox TODO: the trial is blind to the session's earlier definitions, so a text dangerous only through one (<code>(defparameter *x* (f1))</code>, <code>f1</code> looping) is let through as an <code>:error</code>", src: ["processes.org", "“The trial is blind to this session's earlier definitions”"] },
       { s: "idea", t: "A socket for a peer we did not start (none exists)", src: ["processes.org", "“Transport and security for a foreign peer”"] } ] },
   { id: "org", layer: "env", name: "Org in the environment", tag: "10-18, 11-10",
-    what: "A stated subset of Org: colouring, folding, heading motion, subtree edits, links, the outline as a subject; live code — <code>=name=</code> drills into the definition, <code>C-c C-c</code> runs a Lisp block and writes its results; checked against Emacs 30.2 / Org 9.7.11.",
+    what: "A stated subset of Org: colouring, folding, heading motion, subtree edits, links, the outline as a subject; live code — <code>=name=</code> drills into the definition, <code>C-c C-c</code> runs a Lisp block and writes its results; checked against Emacs 30.2 / Org 9.7.11. The project's own docs in the Spotter, by title.",
     docs: [["org.org"]], items: [] },
   { id: "fonts", layer: "env", name: "Fonts, resizable", tag: "TrueType",
     what: "TrueType reader + anti-aliased rasteriser in pure Lisp, resized at run time, saved in <code>~/.lol/settings</code>.",
@@ -301,7 +303,7 @@ var EFFORTS = [
   { id: "term", layer: "apps", name: "Terminal pane", tag: "",
     what: "A VT engine in pure Lisp, ptys via <code>posix_spawn</code> + setsid, xterm-256color, scrollback, alt screen, OSC 52, mouse and paste.",
     docs: [["terminal.org"]],
-    items: [ { s: "wip", t: "<code>check-terminal.lisp</code>: 5 failures, the same at <code>-smp 1</code> (older than #30)", src: ["kernel-config.org", "#30 entry"] } ] },
+    items: [ { s: "wip", t: "<code>check-terminal.lisp</code>: rewritten for the clean-exit cases (10-20) and not run since; its last run had 5 failures, the same at <code>-smp 1</code> (older than #30)", src: ["terminal.org", "“Testing”"] } ] },
   { id: "ct", layer: "apps", name: "Containers", tag: "#26 · in use",
     what: "<code>lol-ct</code>: a user-namespace container over the host's Debian, overlays per directory, run panes, the Lisp API. No <code>apt</code> by design (single-uid namespace).",
     docs: [["containers.org"]],
@@ -329,9 +331,8 @@ var EFFORTS = [
     docs: [["previews.org"]], items: [] }
 ];
 var DRIFT = [
-  ["previews.org", "“Not yet in the image” (2026-10-03).", "Wired in: <code>libstbi.so</code> ships at <code>/usr/lib/lol/</code>; <code>check-files.lisp</code> decodes a JPEG in the guest."],
-  ["guide/in-progress.html", "State on 2026-10-12: agent being built, web browser a WPE exploration, terminal no doc, persistence awaiting decisions, tag #26.", "All four built; tag #32. This page carries the status now."],
-  ["kernel-config.org", "#25–#28: “Not yet booted on the laptop”.", "#29 and #30 were booted on the laptop, and Wi-Fi (#26) is in use there."],
+  ["guide/in-progress.html", "State on 2026-10-12: agent being built, web browser a WPE exploration, terminal no doc, persistence awaiting decisions, tag #26.", "All four built; tag #35. This page carries the status now."],
+  ["terminal.org", "“Testing”: <code>check-terminal.lisp</code>, 20 checks.", "Rewritten 2026-10-20 (a clean <code>exit</code> closes the pane) and not run since; the doc does not say so."],
   ["sbcl-init.org", "“Next steps / ideas” wants a debugger that cannot kill PID 1, a remote REPL, reaping.", "The framebuffer debugger, <code>log-unhandled</code> and the TCP REPL exist; the list predates them."]
 ];
 

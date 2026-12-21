@@ -41,6 +41,11 @@
 ;;;; prefix is kept, the tail is moved to changes-damaged.lisp beside it, and the
 ;;;; report says so.
 ;;;;
+;;;; THE VIEW (SUBJ-JOURNAL; Spotter "journal", and opened by itself at boot when an
+;;;; entry did not go through — JOURNAL-NEEDS-ATTENTION-P) lists the boot's outcomes:
+;;;; a Accepts a pending or failed entry by hand, d drops it, F files the journal out
+;;;; (file-out.lisp), D discards it.
+;;;;
 ;;;; NEVER on a diskless boot. There HOME is "/" — the initramfs, which evaporates —
 ;;;; and writing there would be the silent failure that looks like success. So
 ;;;; PERSISTENCE-AVAILABLE-P asks for a real home on a mounted, writable /home, and

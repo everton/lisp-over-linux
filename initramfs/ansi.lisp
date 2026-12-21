@@ -1,4 +1,11 @@
-;;;; ansi.lisp — ANSI SGR color for the REPL and line editor.
+;;;; ansi.lisp — ANSI SGR color: WRITTEN for the REPL and line editor, and READ back
+;;;; for the run panes.
+;;;;
+;;;; Two halves. The first (below) writes colour for the kernel VT to draw; the
+;;;; second, ANSI-READER / ANSI-FEED, is the reverse: it reads the colour a program
+;;;; in a run pane (runs.lisp) writes, into coloured runs for our own canvas, where
+;;;; 256-colour and 24-bit colour come out exactly (see its own section). What
+;;;; follows here is about the first half.
 ;;;;
 ;;;; The framebuffer console (fbcon) is a VT/ANSI emulator, but the mainline
 ;;;; kernel VT only renders the SIXTEEN classic colors — the 8 normal (SGR

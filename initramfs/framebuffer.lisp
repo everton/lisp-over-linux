@@ -4,7 +4,9 @@
 ;;;; y*stride + x*4 (we assume 32 bpp). We read the live geometry from sysfs,
 ;;;; then copy our sprite into the top-right corner. Transparency is honoured
 ;;;; by reading each background row first and only overwriting opaque pixels.
-;;;; See framebuffer.org for the efifb/fbcon background.
+;;;; The supervisor's console menu paints it each time (its `a` too); the environment draws
+;;;; through poc/fb.lisp instead. See doc/framebuffer.org for the efifb/fbcon
+;;;; background.
 
 (defparameter +fb-dev+      "/dev/fb0")
 (defparameter +alien-path+  "/alien.rgba")   ; raw RGBA, top-to-bottom

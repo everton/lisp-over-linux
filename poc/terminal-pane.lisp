@@ -17,12 +17,17 @@
 ;;;;    everywhere in the browser), middle-click pastes PRIMARY — unless the program
 ;;;;    asked for the mouse (vim's `mouse=a', htop), in which case it gets the clicks,
 ;;;;    and Shift held takes them back for selecting, as in xterm.
-;;;;  - THE LOOP: TERMINAL-FDS gives fb-browser.lisp's poll(2) the masters to watch;
-;;;;    TERMINAL-SERVICE drains whichever are ready; TERMINAL-PAINT-DIRTY repaints only
-;;;;    the ROWS that changed and returns their rectangles, so a shell echoing one
-;;;;    character sends one row to /dev/fb0, not the frame.
+;;;;  - THE LOOP: the terminals are one of fb-browser.lisp's services (*FB-SERVICES*,
+;;;;    which the X11 host loop runs too): TERMINAL-FDS gives the poll(2) the masters
+;;;;    to watch; TERMINAL-SERVICE drains whichever are ready; TERMINAL-PAINT-DIRTY
+;;;;    repaints only the ROWS that changed and returns their rectangles — into the
+;;;;    screen, or a window's backing store (morphic.lisp's TERMINAL-ROWS-TO-WORLD) —
+;;;;    so a shell echoing one character sends one row to /dev/fb0, not the frame.
+;;;;  - OPENING one: OPEN-TERMINAL (any argv), OPEN-DEFAULT-TERMINAL (SuperL-Return: a
+;;;;    login shell in the default container, else the fallbacks doc/terminal.org lists).
 ;;;;
-;;;; CL-USER, after shell.lisp and file-manager.lisp. The tour: doc/terminal.org.
+;;;; CL-USER, after shell.lisp and file-manager.lisp (build.sh: after the agent's
+;;;; modules, before morphic.lisp). The tour: doc/terminal.org.
 
 (in-package :cl-user)
 

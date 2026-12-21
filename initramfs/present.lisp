@@ -3,9 +3,18 @@
 ;;;; This is the browser's SPINE, built headless first (like registry.lisp and
 ;;;; model.lisp): one generic function turns any subject into a VIEW of items, and
 ;;;; a second turns it into the COMMANDs it affords. Both are PURE — subject in,
-;;;; data out, no side effects — so they are fully REPL-testable long before any
-;;;; pixels. The eventual UI is a thin renderer over these; the shell (the one
-;;;; stateful layer) is what interprets the affordances and mutates trails/menus.
+;;;; data out, no side effects — so they are fully REPL-testable without pixels
+;;;; ((show-view subject) prints one). The shell (poc/shell.lisp, the one stateful
+;;;; layer) renders the views into panes and interprets the affordances.
+;;;;
+;;;; Besides the protocol, this file holds the code-level subjects: definitions and
+;;;; their xrefs, packages, classes, the module index (the browser's default root),
+;;;; generic functions (dispatch matrix, method onion), conditions, the function
+;;;; view (a closure's captures as fields), instances / retention / disassembly,
+;;;; SUBJ-OBJECT (a value as an object: the halo's Inspect), the inspector fallback
+;;;; for any other value, the Workspace and its primer, the change set, and the
+;;;; Spotter's candidates and ranking. Other modules add their own subjects with
+;;;; PRESENT methods of their own.
 ;;;;
 ;;;;   (present SUBJECT)      -> a VIEW  (title, kind, items[, text])
 ;;;;   (commands-for SUBJECT) -> list of COMMAND

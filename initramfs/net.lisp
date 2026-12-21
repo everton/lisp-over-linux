@@ -1,18 +1,23 @@
 ;;;; net.lisp — bring the network up from Lisp, and serve the REPL over TCP.
 ;;;;
-;;;; Two halves of networking.org's userland plan:
-;;;;   1. CONFIGURE the interface (give eth0 an IP, bring it UP) with the classic
-;;;;      ioctl path — SIOCSIFADDR / SIOCSIFNETMASK / SIOCSIFFLAGS on a throwaway
-;;;;      UDP socket. Pure FFI into the libc we already ship (the same trick as
-;;;;      power-off's reboot(2) and the line editor's termios) — no `ip`/`ifconfig`
-;;;;      binary, no new native library.
-;;;;   2. USE the network: a tiny TCP REPL server, built on the sb-bsd-sockets
-;;;;      contrib baked into the image at build time (build.sh requires it before
-;;;;      save-lisp-and-die). Reachable from the host over QEMU's hostfwd.
+;;;; The kernel side of networking, from Lisp, in three parts:
+;;;;   1. CONFIGURE an interface with the classic ioctl path — SIOCSIFADDR /
+;;;;      SIOCSIFNETMASK / SIOCSIFFLAGS on a throwaway UDP socket — and the default
+;;;;      route (SIOCADDRT / SIOCDELRT). Pure FFI into the libc we already ship (the
+;;;;      same trick as power-off's reboot(2) and the line editor's termios) — no
+;;;;      `ip'/`ifconfig' binary, no new native library. dhcp.lisp's APPLY-LEASE is
+;;;;      the caller: the address, mask and router come from a lease.
+;;;;   2. READ the state back: interfaces from /sys/class/net, IPv4 routes from
+;;;;      /proc/net/route, IPv6 addresses and routes from /proc/net — what the
+;;;;      network view (net-views.lisp) shows.
+;;;;   3. USE the network: a tiny TCP REPL server on :4005, built on the
+;;;;      sb-bsd-sockets contrib baked into the image at build time (build.sh
+;;;;      requires it before save-lisp-and-die). OFF unless the boot asks for it
+;;;;      (NET-REPL-WANTED-P, below); reached from the host over QEMU's hostfwd.
 ;;;;
 ;;;; Under QEMU user-mode (SLIRP) networking the guest is 10.0.2.15, gateway
-;;;; 10.0.2.2 — so the address below is hard-coded for that first test (static IP;
-;;;; DHCP is a later stage, see file:../doc/networking.org::#userland-half-reaching-network).
+;;;; 10.0.2.2, which is why those addresses appear in the examples below
+;;;; (file:../doc/networking.org::#userland-half-reaching-network).
 
 ;;; ---- interface configuration via ioctl (no `ifconfig` binary) ------------
 
@@ -344,11 +349,12 @@
 ;;; ---- a TCP REPL server (sb-bsd-sockets, baked into the image) ------------
 ;;;
 ;;; SECURITY: this is plaintext, unauthenticated remote =eval= — i.e. remote
-;;; ROOT, since the REPL is PID 1. Only safe when every wire that can reach the
-;;; port is trusted: the QEMU hostfwd (host loopback) or a direct dev cable.
-;;; NEVER expose it to an untrusted LAN. (file:../doc/networking.org::#exposing-repl-over-network.) It starts ON at boot
-;;; for convenience and can be toggled off from the menu ('t') — acceptable only
-;;; because the one wire that can reach it is the trusted QEMU hostfwd.
+;;; PID 1: root on a diskless boot, the user with PID 1's five capabilities
+;;; otherwise. Only safe when every wire that can reach the port is trusted: the
+;;; QEMU hostfwd (host loopback) or a direct dev cable. NEVER expose it to an
+;;; untrusted LAN (file:../doc/networking.org::#exposing-repl-over-network). So it
+;;; is OFF unless the boot asks for it (the section after this one), and the
+;;; supervisor menu's `t' toggles it by hand.
 ;;;
 ;;; We serve with the FULL line editor (editing-repl), not plain-repl: the host
 ;;; client (host-client/lol-repl-client.c) puts the *host* terminal in raw mode

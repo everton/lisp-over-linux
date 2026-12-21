@@ -24,7 +24,7 @@
  *          to the Lisp and to every other process.
  *   PID    our own process numbering: the first process in it is PID 1 of the
  *          container, and when it exits the kernel kills everything else in it.
- *   UTS    our own hostname ("lol-default"), so a shell prompt says where you are.
+ *   UTS    our own hostname ("lol-NAME": "lol-default"), so a shell prompt says where you are.
  *   (NET is NOT created: the container shares our network, so `rails s` on :3000
  *   is reachable from the Lisp and the resolver works the same inside and out.)
  *

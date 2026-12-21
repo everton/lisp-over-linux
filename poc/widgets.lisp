@@ -22,8 +22,14 @@
 ;;;; from y after group headers made row N no longer item N). A hit map cannot
 ;;;; disagree with the picture, because it IS the picture's own record.
 ;;;;
+;;;; What lives here: the one PALETTE (*UI-BG* … and the Lisp-concept colours); the
+;;;; METRICS, read from the current font at draw time (CHAR-W, LINE-H, and +ROW-H+ &
+;;;; co. as symbol macros over them — never a constant, file:../doc/fonts.org::#size-change-reaches-every);
+;;;; ROWs; and the widgets DRAW-PANEL, DRAW-BAR, DRAW-SCROLLBAR, DRAW-LIST, DRAW-GRID,
+;;;; DRAW-CARD, DRAW-QUERY-LINE, with HIT-ROW / HIT-CELL to read their hit maps.
+;;;;
 ;;;; Backend-blind, like canvas.lisp: nothing here knows whether the buffer ends up
-;;;; on /dev/fb0 or in an X11 window.
+;;;; on /dev/fb0 or in an X11 window. Baked into the image (build.sh).
 
 (defpackage :lol.widgets
   (:use :cl)

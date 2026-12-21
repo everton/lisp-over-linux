@@ -1,4 +1,4 @@
-;;;; sysinfo.lisp — the DATA behind the browser's systray: battery and clock.
+;;;; sysinfo.lisp — the DATA behind the browser's systray: battery, clock, temperature.
 ;;;;
 ;;;; The browser's tab strip ends, top right, in a small tray (the drawing
 ;;;; lives in the shell; this file only answers "what should it say?"). The
@@ -7,12 +7,15 @@
 ;;;;
 ;;;;     BAT -45% 1:20  |  <wifi SSID>  |  2026-10-02 09:01:52  |  <tray icons>
 ;;;;
-;;;; This module supplies the first and the third. (Wi-Fi waits on a Wi-Fi
-;;;; driver the kernel does not have; the icons are the shell's.) The full
-;;;; story, and the roadmap for the missing fields, is doc/systray.org.
+;;;; This module supplies the first and the third, plus the CPU's temperature
+;;;; when it runs hot. TRAY-ITEMS assembles the whole row: the SSID comes from
+;;;; wifi.lisp (NETWORK-TRAY-ITEM), and the items later modules add between it
+;;;; and the clock — the agent's authority and cost, the BR layout, REC, a
+;;;; shared screen, the network REPL, the volume — are each asked by name when
+;;;; loaded. The full story is doc/systray.org.
 ;;;;
-;;;; Two sources, both of them files or the kernel's own clock — no daemons,
-;;;; no ioctls, no FFI:
+;;;; Its own sources are files or the kernel's own clock — no daemons, no
+;;;; ioctls, no FFI:
 ;;;;
 ;;;;  * BATTERY: the kernel's power_supply class. ACPI_BATTERY and ACPI_AC
 ;;;;    (both built in since tag #19, when CONFIG_ACPI went on) each register
@@ -27,6 +30,9 @@
 ;;;;    laptop keeps its RTC in UTC. There is no time-zone database in the
 ;;;;    image, so local time is UTC plus *UTC-OFFSET*, which the build bakes
 ;;;;    in from the host's `date +%z`.
+;;;;
+;;;;  * TEMPERATURE: the thermal class, /sys/class/thermal/, shown only from
+;;;;    *TEMP-SHOW* degrees up (amber, then red from *TEMP-HOT*).
 ;;;;
 ;;;; Everything here degrades to "show less": no battery directory (QEMU, a
 ;;;; desktop) means no battery item, never an error. A tray that crashed the

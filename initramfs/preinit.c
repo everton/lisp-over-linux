@@ -16,9 +16,14 @@
  *      Our / stays the tiny initramfs; the host's / is never our /.
  *   2. fork a tiny root helper, "lol-rootd", that keeps the few privileged
  *      jobs the Lisp cannot do as a user: chown hotplugged devices to the
- *      user, remount the disk read-only before power-off, set the clock,
- *      copy the host's Wi-Fi profiles for the user, install a new build
- *      into the host's /boot/lisp, and set the panel's brightness.
+ *      user, remount the disk read-only before power-off (SIGUSR1), and
+ *      one request per real-time signal (40, 43 and 44 carry sigqueue's
+ *      one-word payload): 40 set the clock, 41 copy the host's Wi-Fi
+ *      profiles for the user, 42 install a new build into the host's
+ *      /boot/lisp, 43 set the panel's brightness, 44 suspend to idle, 45
+ *      check the user's password for the screen lock — the one request whose
+ *      data does not fit in a word, so the password comes over a FIFO only
+ *      the user can open.
  *   3. become the USER (e.g. everton, uid 1000) before exec'ing the Lisp,
  *      keeping only five named capabilities. Everything the environment
  *      creates on the real disk is then owned by the user — and it cannot

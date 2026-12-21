@@ -1,11 +1,14 @@
 ;;;; files.lisp — the file system as plain data: the file manager's MODEL layer.
 ;;;;
-;;;; The machine has no shell and no console, so the browser's file manager is the
-;;;; ONLY way to make, rename or delete anything on the user's real disk. This file
-;;;; is its headless half, built the way model.lisp was: no pixels, no keys, every
+;;;; The image itself has no shell (a shell runs only inside a container, in the
+;;;; terminal pane), so the browser's file manager is how the environment makes,
+;;;; renames and deletes things on the user's real disk. This file is its headless
+;;;; half, built the way model.lisp was: no pixels, no keys, every
 ;;;; function REPL-testable on the host against a scratch directory
 ;;;; (poc/files-test.lisp does exactly that). The views live in file-views.lisp,
-;;;; the keys and prompts in poc/file-manager.lisp. See doc/file-manager.org.
+;;;; the keys and prompts in poc/file-manager.lisp. See doc/file-manager.org. Its
+;;;; safe save, WRITE-FILE-ATOMICALLY (temp file + fsync + rename), is what every
+;;;; module that writes under ~/.lol uses too (settings, the journal, the desk, ...).
 ;;;;
 ;;;; How we reach the kernel. Not sb-posix: its entry points are DECLAIM INLINE over
 ;;;; groveled alien structs, and code that calls them cannot be recompiled inside
@@ -17,7 +20,7 @@
 ;;;;     copies the libc struct into a fixed layout, so we never count its offsets),
 ;;;;     UNIX-READLINK, UNIX-MKDIR, UNIX-RENAME, UNIX-UNLINK, UNIX-OPEN, UNIX-REALPATH.
 ;;;;   - EXTERN-ALIEN straight to libc for the rest — symlink(2), link(2), rmdir(2),
-;;;;     chmod(2), fsync(2), renameat2(2), opendir(3)/readdir(3), statvfs(3) — with
+;;;;     chmod(2), fchmod(2), fsync(2), renameat2(2), opendir(3)/readdir(3), statvfs(3) — with
 ;;;;     only INT / C-STRING / pointer types, which survive save-lisp-and-die and so
 ;;;;     recompile in the guest (process.lisp's reboot(2) is the precedent).
 ;;;;

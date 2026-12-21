@@ -24,9 +24,9 @@
 ;;;;      again, so it can never flood a parent that is not looking.
 ;;;;
 ;;;;   3. THE PIPE IS A POLL SLOT. The child's output joins fb-browser.lisp's
-;;;;      poll(2) through the *FB-SERVICES* hook web.lisp already uses (a service is
-;;;;      :fd + :run). The browser sleeps until a key, a click — or the child
-;;;;      writing. Idle stays idle: no timer, no polling, zero CPU while nothing
+;;;;      poll(2) as the :workers service (FB-REGISTER-SERVICE, as web.lisp registers
+;;;;      :web; a service is :fd + :run). The browser sleeps until a key, a click —
+;;;;      or the child writing. Idle stays idle: no timer, no polling, zero CPU while nothing
 ;;;;      changes. That is the property file:../doc/processes.org::#four-things-need-designing claimed this design keeps, and it is the
 ;;;;      reason this is not runs.lisp's shape (a reader thread + a 100 ms tick).
 ;;;;
@@ -41,6 +41,10 @@
 ;;;; ours. run-program gives us both directions as pipes, no listening socket, no
 ;;;; accept loop, no file in /tmp for someone else to connect to. A socket earns its
 ;;;; place when the peer is a process we did NOT start; that is still nobody.
+;;;;
+;;;; A child no pane has shown for +WORKER-IDLE-SECONDS+ is quit and reaped
+;;;; (WORKER-SWEEP): closing the tab is how you let a worker go. The same wire also
+;;;; carries sandbox.lisp's "try" child, which Accepts a definition before PID 1 does.
 ;;;;
 ;;;; The wire is NUL-framed READable forms — the same framing web-cdp.lisp uses for
 ;;;; Chrome's DevTools pipe, with s-expressions where Chrome has JSON. Read with

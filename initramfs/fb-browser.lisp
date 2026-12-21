@@ -1,18 +1,34 @@
-;;;; fb-browser.lisp — run the code browser on /dev/fb0 (the guest; no X).
+;;;; fb-browser.lisp — the environment on /dev/fb0 (the guest; no X).
 ;;;;
 ;;;; The same shell (poc/shell.lisp) that drives the browser in an X11 window on
-;;;; the dev host runs here on the bare framebuffer, launched from the supervisor
-;;;; menu. Output is lol.fb:present-fb into /dev/fb0 (under KD_GRAPHICS so fbcon
-;;;; stops scribbling); input is BOTH the raw console keyboard AND the evdev mouse,
-;;;; multiplexed with poll(2), decoded into the world's events (poc/morph.lisp) and
-;;;; routed there; one turn of that loop is FB-CYCLE, which a waiting overlay turns
-;;;; too (doc/morphic.org). It returns to the menu when you leave (SuperL-q). Esc is
-;;;; the Meta prefix, so it does not quit.
+;;;; the dev host runs here on the bare framebuffer. The image boots straight into it
+;;;; (the supervisor calls RUN-BROWSER-FB, on the Workspace); its console menu offers
+;;;; it again after you leave. Output is lol.fb:present-fb / present-fb-rect into
+;;;; /dev/fb0 (under KD_GRAPHICS so fbcon stops scribbling), only the rects the world
+;;;; repaired; the pointer is drawn over them, not into the frame. Input is the raw
+;;;; console keyboard AND every evdev device, multiplexed with poll(2), decoded into
+;;;; the world's events (poc/morph.lisp) and routed there; one turn of that loop is
+;;;; FB-CYCLE, which a waiting overlay turns too
+;;;; (file:../doc/morphic.org::#overlays-modal-cards-loop), and GUARDED-FB-CYCLE
+;;;; survives a turn that fails. SuperL-q is the leave menu; Esc is the Meta prefix,
+;;;; so it does not quit.
 ;;;;
-;;;; Keyboard: raw fd 0, signals OFF (so C-c C-c Accepts). Mouse: /dev/input/eventN
-;;;; (the pointer, found via /proc/bus/input/devices) — relative (PS/2 / USB), absolute
-;;;; (usb-tablet) or a laptop touchpad, whose absolute finger position is integrated
-;;;; rather than mapped, left button drills. CL-USER, after the toolkit + line-editor.
+;;;; Keyboard: raw fd 0, signals OFF (so C-c C-c Accepts). The evdevs
+;;;; (file:../doc/input.org::#every-device-once-ones): every keyboard and pointer at
+;;;; once, re-scanned on hotplug (inotify on /dev/input). The evdevs give what the tty
+;;;; sends no byte for — bare modifiers, Menu, Caps Lock (the layout), the volume keys
+;;;; and the brightness keys (Dell's WMI hotkeys device); the lid and the power and
+;;;; sleep buttons go to power.lisp. Pointers:
+;;;; relative (PS/2 / USB), absolute (usb-tablet) or a touchpad, whose finger position
+;;;; is integrated rather than mapped (tap-to-click, emulated buttons:
+;;;; PAD-PRESS-BUTTON). The pointer hides when idle and takes one of three shapes
+;;;; (*CURSOR-SHAPES*).
+;;;;
+;;;; Also here: *FB-SERVICES*, other fds and timers that wake the loop (web pages,
+;;;; terminals, workers, the recorder, ...); *FRAME-TAPS* and *SCREEN-LENT* for the
+;;;; recorder and player; the live debugger as an overlay (RUN-DEBUGGER-FB, with the
+;;;; agent's ASK view); the SuperL-? cheatsheet; and the input devices as a subject
+;;;; (Spotter "input devices"). CL-USER, after the toolkit + line-editor.
 
 (in-package :cl-user)
 

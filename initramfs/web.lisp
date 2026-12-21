@@ -17,9 +17,12 @@
 ;;;;   WEB-TAB           one Chrome tab (a CDP "target" we are attached to): its URL,
 ;;;;                     title, loading state, and the last frame, decoded.
 ;;;;   *WEB-CHROME*      the one Chrome process, started on first use.
-;;;;   WEB-SERVICE       run by the browser's event loop every turn: read what Chrome
-;;;;                     sent, keep the visible tab screencasting at the pane's size,
-;;;;                     decode its newest frame, close tabs whose trail was closed.
+;;;;   WEB-SERVICE       run by the browser's event loop every turn (WEB-LOOP-SERVICE,
+;;;;                     registered as the :web entry of fb-browser.lisp's services, so
+;;;;                     Chrome's pipe wakes the poll): read what Chrome sent, keep the
+;;;;                     visible tab screencasting at the pane's size, decode its newest
+;;;;                     frame, close tabs whose trail was closed. A new frame alone is
+;;;;                     painted into its pane's canvas, wherever that pane is.
 ;;;;   DRAW-WEB-BODY     the toolbar (back, forward, reload/stop, address) + the frame.
 ;;;;   WEB-KEY, WEB-CLICK, WEB-DRAG, WEB-RELEASE, WEB-HOVER, WEB-WHEEL
 ;;;;                     input, translated into CDP.
@@ -34,7 +37,19 @@
 ;;;; NOTHING BLOCKS. Starting Chrome takes a second on the laptop and many under QEMU,
 ;;;; so every conversation with it is a chain of CALLBACKS run from WEB-SERVICE as the
 ;;;; replies arrive; the browser keeps drawing (a "starting Chrome…" line) meanwhile.
-;;;; Only the test helpers (WEB-EVAL) wait for an answer.
+;;;; Only the test and REPL helper WEB-JS waits for an answer.
+;;;;
+;;;; WHAT ELSE IS HERE, each a section below with its doc section beside it: the
+;;;; history and the address prompt's candidates (paths and pages, with previews);
+;;;; page zoom (an upscaled frame, then a sharp screenshot); reaping Chrome's
+;;;; orphans; the loading strip; the PICKERS (<select>, colour, date: headless Chrome
+;;;; draws those popups outside the screencast, so a page script hands them to our
+;;;; chooser); the pointer's shape from the page's CSS cursor; UPLOADS
+;;;; (<input type=file> through a minibuffer file dialog); the INSPECTOR (F12:
+;;;; Chrome's own DevTools as one more tab, beside the page in the same pane); and
+;;;; CALLS (camera and microphone asked for in the minibuffer, a shared screen
+;;;; painted from the frame taps). WEB-SHUTDOWN lets Chrome flush its profile
+;;;; before power-off.
 ;;;;
 ;;;; All original code, under this project's MIT licence.
 

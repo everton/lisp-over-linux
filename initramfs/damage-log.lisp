@@ -21,7 +21,8 @@
 ;;;;     2  u32 t  u16 x  u16 y  u8 hidden                       the pointer
 ;;;;
 ;;;; A u32 of microseconds is 71 minutes — longer than a segment between two pauses
-;;;; will be; the writer refuses a later record rather than wrap.
+;;;; is expected to be. Nothing enforces it: DMG-U32 keeps the low 32 bits, so a
+;;;; longer segment's times would wrap.
 ;;;;
 ;;;; All original code, under this project's MIT licence.
 

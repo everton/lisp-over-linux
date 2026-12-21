@@ -7,6 +7,9 @@
 ;;;;
 ;;;; It knows NOTHING about X11 or /dev/fb0. It draws into a canvas. That is the
 ;;;; entire architectural claim, in one file.
+;;;;
+;;;; Only poc/run-host.lisp and poc/run-guest.lisp draw it; the real browser that grew
+;;;; out of it is poc/shell.lisp and poc/morphic.lisp, and this mock is not in the image.
 
 (defpackage :lol.scene
   (:use :cl :lol.canvas)

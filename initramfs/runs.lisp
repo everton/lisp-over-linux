@@ -2,7 +2,8 @@
 ;;;;
 ;;;; file:../doc/containers.org::#run-panes, "run panes": the cheap half of a terminal.
 ;;;; A command runs; its output appears in a pane as it arrives, in its own colours;
-;;;; the pane's title says whether it is still running and how it ended; k stops it.
+;;;; the pane's title says whether it is still running and how it ended; k stops it,
+;;;; r runs it again, G follows the end. The Spotter's "runs" lists every one.
 ;;;; That covers `git status`, `bundle install`, `rails test`, a server's log — and it
 ;;;; asks nothing of a terminal emulator, which is the separate, larger piece.
 ;;;;
@@ -14,15 +15,19 @@
 ;;;;      opposite of live. Behind a pty (SB-EXT:RUN-PROGRAM's :PTY, which opens
 ;;;;      /dev/ptmx — preinit mounts devpts for it) they believe a person is
 ;;;;      watching: colours on, a flush at every line. Its stdin is /dev/null all
-;;;;      the same (lol-ct -N): a read-only pane has nothing to type, and a program
+;;;;      the same (:INPUT NIL; lol-ct -N inside a container): a read-only pane has
+;;;;      nothing to type, and a program
 ;;;;      that waited for input would wait forever.
 ;;;;
 ;;;;   2. A READER THREAD per run, and the UI only ever looks at a snapshot. The
 ;;;;      thread blocks in read(2) on the pty and feeds what comes through the ANSI
 ;;;;      line reader (ansi.lisp), under a mutex. The browser's poll loop never
-;;;;      touches the fd: while a run is live it wakes every +RUN-TICK-MS+ (the way a
-;;;;      running stage does, fb-browser.lisp), and TICK-RUNS copies the new lines
-;;;;      into whichever pane shows them. So output keeps being collected while you
+;;;;      touches the fd: a pane showing a live run is STEPPED every +RUN-TICK-MS+ by
+;;;;      the morph that holds it (RUN-PANE-STEP-MS / STEP-RUN-PANES, poc/morphic.lisp;
+;;;;      file:../doc/morphic.org::#stepping), the way a running stage is, and copies
+;;;;      the new lines in. A hidden run costs nothing; the loop itself wakes only for
+;;;;      a stop awaiting its SIGKILL (RUNS-TIMEOUT). TICK-RUNS is the same step for a
+;;;;      REPL or a backend without a world. So output keeps being collected while you
 ;;;;      look at something else — a pipe nobody drains fills at 64 KB and stalls
 ;;;;      the program, which is exactly the bug this shape cannot have.
 ;;;;

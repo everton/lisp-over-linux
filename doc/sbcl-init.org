@@ -702,6 +702,9 @@ ESP/USB layout — TWO files, the point of the separate initrd:
 #+end_src
 
 * Updating from inside — build, install, restart
+:PROPERTIES:
+:CUSTOM_ID: updating-from-inside
+:END:
 
 The image can install its own successor (tag #31). When it boots through the
 host's GRUB from =/boot/lisp= ([[file:micro-distro.org::Booting from the host's GRUB][micro-distro.org → Booting from the host's GRUB]]),

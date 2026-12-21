@@ -16,7 +16,7 @@
 ;;;; otherwise says "rendering…" and asks the maker thread for it; the :PDF-PAGES
 ;;;; service re-presents the panes whose page arrived. Each file remembers its page
 ;;;; for the session (*PDF-PAGE*). The keys, in a PDF's pane: n / p (or PageDown /
-;;;; PageUp) a page on or back, Home / End the first and last, g go to a page, t the
+;;;; PageUp; Space too goes on) a page on or back, Home / End the first and last, g go to a page, t the
 ;;;; whole text in a pane of its own — a text view, so C-s searches it.
 ;;;; file:../doc/file-manager.org::#pdf
 

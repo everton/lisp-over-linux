@@ -9,11 +9,17 @@
 ;;;;     #+begin_src lisp block by the source lexer itself;
 ;;;;   - the OUTLINE as a subject, SUBJ-ORG: a file's headings are a drill-down, the
 ;;;;     nav split previews a heading's section, a heading drills into its children,
-;;;;     its links and "Edit here"; the Spotter's "headings" source;
-;;;;   - LINKS: C-c C-o (and a link row) opens what Org would open;
+;;;;     its links and "Edit here"; the Spotter's "headings" source, and its "docs"
+;;;;     source — every .org of the checkout by #+TITLE (file:../doc/org.org::#docs-in-the-spotter);
+;;;;   - LINKS: drawn as their descriptions (ORG-CONCEAL, file:../doc/org.org::#descriptive-links);
+;;;;     C-c C-o, a click on one, or a link row opens what Org would open — and C-c C-o
+;;;;     on a plain file: link works in any text pane (FOLLOW-LINK-ANYWHERE);
+;;;;   - FOLDING in a pane: every pane opened on an .org file is prepared by
+;;;;     ORG-PREPARE-PANE (on *PANE-OPENED-HOOKS*), #+STARTUP applied;
 ;;;;   - the KEYS of an Org file pane (ORG-KEY, offered every key first by
 ;;;;     EDIT-PANE-COMMAND): TAB / S-TAB folding, heading motion, M-RET, the M-arrows,
-;;;;     C-c C-t, C-c C-j, C-c C-l, and C-c C-c, which runs a Lisp source block;
+;;;;     C-c C-t, C-c C-j, C-c C-l, and C-c C-c, which runs a Lisp source block (asking
+;;;;     first) and writes its #+RESULTS: where Emacs would;
 ;;;;   - MENTIONS: inline code that names a definition (=draw-string=) is a link to the
 ;;;;     live one — M-. and M-, on it, and a heading's "code it mentions" rows.
 ;;;;

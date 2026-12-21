@@ -10,7 +10,10 @@
 ;;;; whole architectural claim of file:../doc/code-browser.org::#framebuffer-x-question-answered, and this file is the
 ;;;; half of the proof that runs on the metal.
 ;;;;
-;;;; This is PID 1, so it must never return: we draw, then park forever.
+;;;; This is PID 1, so it must never return: we draw, then park forever. It is not
+;;;; part of the real image: poc/build-poc.sh saves a throwaway lisp-init whose
+;;;; toplevel is POC-MAIN and boots it headless in QEMU. (The real image presents
+;;;; through the same lol.fb, from initramfs/fb-browser.lisp.)
 
 (defun poc-main ()
   (format t "~&~%[poc] lisp-over-linux graphics POC — PID ~a~%" (sb-unix:unix-getpid))

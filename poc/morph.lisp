@@ -3,8 +3,8 @@
 ;;;; doc/morphic.org is the design; this file is its backend-blind core (Phase 7 of
 ;;;; the code browser, steps 1–5). It knows nothing about the browser, the
 ;;;; framebuffer or X11 — only rectangles, a canvas to draw into and events to route.
-;;;; The browser's side (the tiled shell as one morph, trails torn off into windows)
-;;;; is poc/morphic.lisp; the loops that feed events in and send pixels out are
+;;;; The browser's side (the tiled shell as a tree of morphs, trails torn off into
+;;;; windows) is poc/morphic.lisp; the loops that feed events in and send pixels out are
 ;;;; initramfs/fb-browser.lisp (the guest) and poc/run-browser.lisp (X11).
 ;;;;
 ;;;; In one paragraph, the vocabulary (Maloney & Smith, UIST 1995, carried into
@@ -12,8 +12,10 @@
 ;;;; CHILDREN, and it answers "draw yourself" and "here is an event". The WORLD is the
 ;;;; root morph, the whole screen; the order of its children is the Z-ORDER, later on
 ;;;; top. The HAND is the pointer as an object: it remembers which morph a press went
-;;;; to (so the drag and the release go there too) and which morph it is CARRYING
-;;;; (a window being dragged). DAMAGE: a morph that changed says which rectangle of
+;;;; to (so the drag and the release go there too), counts clicks (HAND-PRESS,
+;;;; HAND-CLICKS), and what it is CARRYING: a window being dragged, or a PAYLOAD for
+;;;; drag and drop, which WORLD-DROP offers the morph under it, then its owners
+;;;; (ACCEPT-DROP). DAMAGE: a morph that changed says which rectangle of
 ;;;; the screen is now wrong (INVALIDATE); once per cycle the world redraws only those
 ;;;; rectangles, and in each one only the morphs that overlap it (WORLD-REPAIR).
 ;;;; STEPPING: a morph that changes on its own asks to be stepped every N ms; the

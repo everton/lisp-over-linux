@@ -31,8 +31,13 @@
 ;;;;
 ;;;; The honest weakness, said out loud (file:../doc/agent.org::#security): SNTP is unauthenticated, so
 ;;;; anyone on the path can lie about the time, and we then use that time to judge
-;;;; certificates. Universally accepted, still a weakness; the RTC is the cross-check
-;;;; (we refuse to step to a time before 2026, and lol-rootd refuses it too).
+;;;; certificates. Universally accepted, still a weakness; the RTC is the cross-check,
+;;;; and lol-rootd refuses to step to a time before 2026. (A diskless boot, which sets
+;;;; the clock itself as root, has no such floor.)
+;;;;
+;;;; When it runs: on every lease, in the background (SYNC-CLOCK-ON-LEASE, one of
+;;;; dhcp.lisp's *LEASE-HOOKS*); after a wake from suspend (power.lisp); and on t in
+;;;; the network view (net-views.lisp).
 
 (defconstant +ntp-unix-delta+ 2208988800 "Seconds from 1900-01-01 to 1970-01-01.")
 (defvar *ntp-servers* '("pool.ntp.org" "time.cloudflare.com")

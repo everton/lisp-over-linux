@@ -1,9 +1,19 @@
 ;;;; process.lisp — process lifecycle helpers for the supervisor.
 ;;;;
-;;;; The non-menu "actions" PID 1 can take: spawn a throwaway worker child,
-;;;; and power the machine off. Both lean on the kernel directly — fork+exec
-;;;; via run-program, and reboot(2) via a libc FFI call (no new native lib;
-;;;; same trick the line editor uses for termios).
+;;;; The "actions" PID 1 takes on processes and on the machine itself:
+;;;;   - spawn a throwaway WORKER child (SPAWN-WORKER; WORKER-MAIN is the "worker"
+;;;;     role) — fork+exec of /sbin/lisp via run-program;
+;;;;   - talk to lol-rootd, the one root process preinit.c leaves behind (ROOTD-PID,
+;;;;     ROOTD-SIGNAL; preinit.c says which signal asks for what), and RELEASE-DISK,
+;;;;     its read-only remount of /home before the power goes;
+;;;;   - POWER-OFF and RESTART-MACHINE, both after STOP-FOR-REBOOT (Chrome closed, the
+;;;;     session log's last line, sync, the disk released). A restart is a kexec of
+;;;;     /boot/lisp's pair (kexec_file_load, tag #31) when the kernel can, else the
+;;;;     firmware (and GRUB's first entry), or the firmware when :restart-via says so.
+;;;; All through the kernel directly: reboot(2), kill(2) and kexec_file_load(2) are
+;;;; libc FFI calls (no new native lib; same trick the line editor uses for termios),
+;;;; and the two that end the machine need only CAP_SYS_BOOT, one of the five
+;;;; capabilities PID 1 keeps.
 
 (defun worker-main (id)
   "A throwaway child: prints who it is, does a little Lisp, then exits."
@@ -58,8 +68,10 @@
   (ignore-errors (parse-integer (sb-ext:posix-getenv "LOL_ROOTD_PID"))))
 
 (defun rootd-signal (signal)
-  "Send lol-rootd one request. A request is a bare signal number (preinit.c says
-   which means what); there is nothing else to send. True when it was delivered."
+  "Send lol-rootd one request that carries nothing but its signal number (preinit.c
+   says which means what). The requests that carry a word — 40 the clock, 43 the
+   backlight, 44 suspend — go by sigqueue (sntp.lisp's %SIGQUEUE), and 45, the
+   password check, sends its data over a FIFO (lock.lisp). True when delivered."
   (let ((pid (rootd-pid)))
     (and pid
          (zerop (sb-alien:alien-funcall

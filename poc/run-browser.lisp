@@ -3,15 +3,19 @@
 ;;;;   sbcl --script poc/run-browser.lisp
 ;;;;
 ;;;; Wires the real headless layers (registry -> model -> present, from initramfs/)
-;;;; to the pixel toolkit (canvas/x11/textview) via the shell. It load-RECORDS the
-;;;; whole stack — including the browser's own source — so you can browse the
-;;;; browser: root at CL-USER, drill a definition, read its code, drill its senders.
+;;;; to the pixel toolkit (canvas/x11/textview/widgets) via the shell and the desk's
+;;;; morphs (morph/morphic/overlays) — build.sh's LISP_SOURCES order, minus what needs
+;;;; the guest. It load-RECORDS the whole stack — including the browser's own source —
+;;;; so you can browse the browser: a CL-USER tab and a Workspace tab, drill a
+;;;; definition, read its code, drill its senders.
 ;;;;
 ;;;; Keys: up/down move · Enter drill · Backspace back · click a breadcrumb to pop
 ;;;; to that level · PageUp/PageDown and the mouse WHEEL scroll · SuperL-q quits (q is back).
 ;;;;
 ;;;; Esc does NOT quit — it is the Emacs Meta prefix (so Esc . is M-., jump to
-;;;; definition, and Esc , is M-, Senders). Quit with q, or SuperL-q from anywhere.
+;;;; definition, and Esc , is M-, Senders). Quit with SuperL-q from anywhere: the
+;;;; leave menu opens, and any choice in it ends the window (there is nothing here to
+;;;; power off).
 ;;;;
 ;;;; Every overlay works here as in the guest — the Spotter, the menus and the halo, the
 ;;;; value prompt, the clipboard manager, the cheatsheet, the debugger — because they

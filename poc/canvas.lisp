@@ -10,6 +10,14 @@
 ;;;; server wants on this machine. So the same buffer ships to both backends
 ;;;; with no conversion at all. That is not luck; it is why this format was
 ;;;; chosen.
+;;;;
+;;;; What lives here, in order: the !#RRGGBB colour reader; the modifier predicates
+;;;; (SHIFT-P …, the X11 state bits both backends synthesise); the CANVAS and its CLIP
+;;;; rectangle (WITH-CLIP — every writer below honours it, file:../doc/morphic.org::#canvas-clip-rectangle);
+;;;; the primitives (FILL-RECT, DRAW-LINE, BLIT-PIXELS, BLIT-CANVAS, …); and the FONT —
+;;;; one object, a TrueType outline face (poc/ttf.lisp) or the bitmap fallback, resizable
+;;;; at run time, with a glyph cache and fallback faces for the characters it lacks
+;;;; (file:../doc/fonts.org::#font-object-glyph-cache). Baked into the image (build.sh).
 
 (defpackage :lol.canvas
   (:use :cl)

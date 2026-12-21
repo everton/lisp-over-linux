@@ -5,7 +5,7 @@
 ;;;; The image is a frozen heap in a RAM-only initramfs; a conversation is a CLOS object
 ;;;; in that heap, so it died with every power-off. The only part of the laptop's disk
 ;;;; we may write is /home (doc/storage.org), so a conversation is written there, under
-;;;; ~/.lol/ beside the containers' state (~/.lol/ct) and the network log (~/.lol/log).
+;;;; ~/.lol/ beside the containers' state (~/.lol/ct) and the logs (~/.lol/log).
 ;;;;
 ;;;; WHAT IS SAVED is what it takes to CONTINUE the conversation, not only to read it:
 ;;;;   - the messages, every content block exactly as the API knows it — a thinking

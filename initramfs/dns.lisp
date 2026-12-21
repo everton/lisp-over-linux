@@ -30,8 +30,9 @@
 ;;;;   - a TTL cache, positive and negative, so a page of 30 requests to one host is
 ;;;;     one query;
 ;;;;   - timeouts and retries across every server the lease named;
-;;;;   - overrides first, /etc/hosts-style: our /etc/hosts, then ~/.lol/hosts
-;;;;     (yours to edit), then anything (setf (dns-override ...)) said at the REPL;
+;;;;   - overrides before DNS: anything (setf (dns-override ...)) said at the REPL
+;;;;     wins; else every match in /etc/hosts and ~/.lol/hosts (yours to edit),
+;;;;     both read in the hosts(5) format;
 ;;;;   - AAAA (IPv6) only when there is an IPv6 default route — asking for addresses
 ;;;;     we cannot reach just makes every connect try a dead path first.
 ;;;;
@@ -39,7 +40,7 @@
 ;;;; that use glibc's resolver — the host's tools run in a container (the containers
 ;;;; track binds our resolv.conf in) — resolve through the same servers.
 ;;;;
-;;;; Public API (consumed by http.lisp and the agent track; package CL-USER):
+;;;; Public API (consumed by http.lisp and sntp.lisp; package CL-USER):
 ;;;;   (resolve-host "example.com")            => #(93 184 215 14)   or signals DNS-ERROR
 ;;;;   (resolve-addresses "example.com")       => list of #(...) vectors, v4 first
 ;;;;   (dns-query "example.com" :mx)           => the raw records, for the curious

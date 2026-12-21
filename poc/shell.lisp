@@ -7,9 +7,27 @@
 ;;;; an item pushes a pane; clicking a breadcrumb pops back. The shell is the ONE
 ;;;; stateful layer — present/commands-for stay pure (file:../doc/code-browser.org::#drill-down-protocol-present).
 ;;;;
-;;;; CL-USER (like the initramfs modules), using lol.canvas for drawing and
-;;;; lol.textview for source panes. Loaded by run-browser.lisp after those + the
-;;;; model/present layers.
+;;;; A PANE is a morph (file:../doc/morphic.org::#pane-morph) and so is its BODY — list, text, grid, stage,
+;;;; image, web, terminal (PANE-BODY, file:../doc/morphic.org::#pane-s-body-morph): each draws itself and keeps the
+;;;; hit map of what it drew. The tree they sit in — tab strip, tray, trail areas,
+;;;; windows, status line, overlays — is poc/morphic.lisp's; DRAW-BROWSER is only
+;;;; "paint that whole world afresh". No backend here: the guest's loop is
+;;;; initramfs/fb-browser.lisp, X11's poc/run-browser.lisp.
+;;;;
+;;;; Besides the trails and the panes, the shell holds what every subject shares: the
+;;;; browser font (SET-BROWSER-FONT, resized at run time); the Workspace verbs (Do /
+;;;; Print / Inspect / Debug it); the editor's keys (EDIT-PANE-COMMAND, BROWSER-KEY),
+;;;; incremental search, the minibuffer (MINIBUFFER-READ and its candidate panel);
+;;;; the drawers of the tab strip, tray, status line, Spotter card, menus, halo and
+;;;; clipboard manager (the overlays in poc/overlays.lisp call them); the press, drag
+;;;; and drop (a subject's two readings, DROP-VALUE / DROP-REFERENCE); the clipboard
+;;;; and Paredit wired into the editor (lol.clipboard, lol.paredit). Sections below
+;;;; follow that order.
+;;;;
+;;;; CL-USER (like the initramfs modules), using lol.canvas for drawing, lol.widgets
+;;;; for the chrome and lol.textview for text panes. Baked into the image (build.sh,
+;;;; after file-views.lisp and pty.lisp), and loaded the same way by run-browser.lisp
+;;;; and render-frame.lisp on the host.
 
 (in-package :cl-user)
 

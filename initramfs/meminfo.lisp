@@ -1,4 +1,5 @@
-;;;; meminfo.lisp — the "m) memory" menu action: how much RAM we use.
+;;;; meminfo.lisp — the "m) memory" action of the supervisor's fallback menu (the
+;;;; console you land on after leaving the environment): how much RAM we use.
 ;;;;
 ;;;; On this box SBCL *is* userspace — PID 1 is the frozen Lisp image — so
 ;;;; "memory" has several honest layers, from the Lisp heap out to the whole
@@ -16,7 +17,10 @@
 ;;;; "System RAM" ranges (the real RAM the kernel sees, kernel image included)
 ;;;; and report consumed = physical - MemFree. That is the honest whole-"distro"
 ;;;; footprint: kernel image + reserved + kernel dynamic + userland, vs real RAM.
-;;;; (Reading real addresses out of /proc/iomem needs root — PID 1 has it.)
+;;;; (Reading real addresses out of /proc/iomem needs CAP_SYS_ADMIN — kernel/
+;;;; resource.c's r_show prints every range as 0-0 without it. PID 1 has it only on
+;;;; a diskless boot, where it stays root; with the laptop's disk it runs as the
+;;;; user (doc/storage.org) and these two lines are not real.)
 ;;;;
 ;;;; Deliberately COMPACT. tty0 is 80x25 with NO fbcon scrollback (mainline
 ;;;; dropped it; see doc/framebuffer.org), so once output scrolls off it is

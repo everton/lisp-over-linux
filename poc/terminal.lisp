@@ -8,7 +8,10 @@
 ;;;; This file is both translators and nothing else. It knows no pixels, no file
 ;;;; descriptors and no fonts: TERM-FEED takes octets and updates a grid of cells
 ;;;; (character + colours + attributes); ENCODE-KEY / ENCODE-MOUSE / ENCODE-PASTE turn
-;;;; the environment's input events into the octets a program expects. Everything
+;;;; the environment's input events into the octets a program expects. Two things
+;;;; flow back out of the parser besides the grid, for the pane to collect: answers
+;;;; the terminal owes the program (DSR, DA, …: TERM-TAKE-OUTPUT, written to the pty)
+;;;; and texts the program put on the clipboard with OSC 52 (TERM-TAKE-COPIES). Everything
 ;;;; here is pure data, so the whole engine is tested on the host with a stock SBCL
 ;;;; (poc/terminal-test.lisp) against output recorded from real programs. The pty
 ;;;; plumbing is initramfs/pty.lisp; the pane that draws a TERM is

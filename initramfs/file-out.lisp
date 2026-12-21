@@ -9,8 +9,8 @@
 ;;;; "File-out to the repo's source").
 ;;;;
 ;;;; Why that is possible at all: build.sh loads each module by its ABSOLUTE path in
-;;;; the checkout, so DEFN-FILE is e.g. /home/everton/lisp-over-linux/poc/textview.lisp
-;;;; — and on the laptop the image's /home IS the host's (doc/storage.org), so that
+;;;; the checkout, so DEFN-FILE is e.g. <checkout>/poc/textview.lisp — and on the
+;;;; laptop the image's /home IS the host's (doc/storage.org), so that
 ;;;; path exists, writable by us, inside the running image.
 ;;;;
 ;;;; The rule is VERBATIM, and it is deliberately the only rule. For an EDITED
@@ -23,12 +23,14 @@
 ;;;;                                                 change to changes-unfolded.lisp
 ;;;;
 ;;;; A definition BORN this session has no home text to replace, and choosing a file
-;;;; for it is a judgement (open question 4 in the doc, decided by default: always
-;;;; unfolded, for you to place). Every file written goes through
+;;;; for it is a judgement the tool should not make for you: always unfolded, for you
+;;;; to place. The comment block above a definition is kept (REPLACEMENT-TEXT: an
+;;;; Accept sends only the form). Every file written goes through
 ;;;; WRITE-FILE-ATOMICALLY: a crash leaves the old file or the new one.
 ;;;;
-;;;; Then, from Debian: git diff, commit, rebuild. On the next boot each journal record
-;;;; whose text is now the build's own is RETIRED by replay, by itself.
+;;;; It runs from the journal view's F (FILE-OUT-AND-REPORT). Then git diff, commit
+;;;; (SuperL-Space "git", git.lisp, or from Debian), rebuild. On the next boot each
+;;;; journal record whose text is now the build's own is RETIRED by replay, by itself.
 
 (in-package :cl-user)
 

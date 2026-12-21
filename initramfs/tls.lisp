@@ -2,9 +2,10 @@
 ;;;;
 ;;;; TLS (the "S" in HTTPS) is a handshake — agree on keys, check the server's
 ;;;; certificate chain up to a trusted root, check the name — and then a record layer
-;;;; that encrypts every byte. Writing it ourselves is the sub-project of file:../doc/agent.org::#tls-1-3-lisp —
-;;;; sub-project (~1500 lines of carefully tested crypto). Until then we do what the
-;;;; project allows when writing it ourselves is unrealistic (common.md, steps.org):
+;;;; that encrypts every byte. Writing it ourselves is a sub-project of its own
+;;;; (~1500 lines of carefully tested crypto), scoped but not built:
+;;;; file:../doc/agent.org::#tls-1-3-lisp. Until then we do what the project allows
+;;;; when writing it ourselves is unrealistic (doc/steps.org, ours vs conformance):
 ;;;; call a host library. The laptop's Debian has OpenSSL 3 (libssl.so.3 +
 ;;;; libcrypto.so.3), mounted read-only at /mnt/host (doc/storage.org).
 ;;;;
