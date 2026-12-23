@@ -286,10 +286,12 @@ and encodes after stop:
   hands them to a log-writer thread, which compresses them with =lol.deflate=
   ([[file:../poc/deflate.lisp][poc/deflate.lisp]]) and appends them to =seg-NNN.dmg=. The sampler's slots only note
   the pointer when it moved.
-- *The format.* [[file:../initramfs/damage-log.lisp][damage-log.lisp]]: magic =LOLDMG1=, the screen's size, then records of
-  rects (zlib) or of the pointer, each stamped in µs since the log began.
+- *The format.* [[file:../initramfs/damage-log.lisp][damage-log.lisp]]: magic =LOLDMG2=, the screen's size, then records of
+  rects (zlib) or of the pointer, each stamped in µs since the log began (a u64).
   =dmg-replay= turns a log into frames at a rate: every record up to frame k's time,
-  the pointer drawn on a copy.
+  the pointer drawn on a copy. A rect that does not inflate to its own size, or does
+  not fit the screen, is skipped and counted, and the encoding goes on; the recorder
+  says how many in its log. Version 1 logs (=LOLDMG1=, u32 times) still read.
 - *The sound.* An audio-only ffmpeg (=rec-audio-argv=): the mic into =seg-NNN.flac=
   (lossless) plus the meter FIFO, with =-loglevel info=, its stderr kept as
   =seg-NNN.alog=.
@@ -601,7 +603,7 @@ mplayer -really-quiet -nolirc -ao alsa:device=plughw=0.0 -vo fbdev2 \
 |------------------------------------------+-------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [[file:../check-sound.lisp][check-sound.lisp]] (15)                   | guest | The card, =/dev/snd= owned by PID 1's user, the mixer and =restore-audio=, the volume keys over QMP moving the level, status line and tray, ffmpeg recording from =plughw:0,0= in the container, and the =play= form of [[#playing-file-hand-checking][Playing a file by hand, and checking the sound]] playing a 440 Hz tone that arrives in QEMU's WAV at ~440 Hz.                                                                                                                                             |
 | [[file:../check-recorder.lisp][check-recorder.lisp]] (39)                | guest | The preflight (its 1 GB rule refusing QEMU's 0.3 GB tmpfs home, then lowered), =SuperL-r= start / pause / resume and =SuperL-S-r= stop by real keys, the tray, the result as long as the two spans by the host's clock, 2 segments joined, H.264 + AAC at the screen's size, 30 fps, a decoded frame's colours against the canvas, the silent flag, the pane; the player (48 grid points: none while playing, all after =q=); the same take from a damage log; =p= on a video in the file manager. |
-| [[file:../poc/damage-log-test.lisp][poc/damage-log-test.lisp]] (16)           | host  | A scripted screen logged and replayed at 10 fps equals the screen at every frame's time, pixel for pixel with the pointer; a torn log replays without error; a non-log is refused.                                                                                                                                                                                                                                                    |
+| [[file:../poc/damage-log-test.lisp][poc/damage-log-test.lisp]] (24)           | host  | A scripted screen logged and replayed at 10 fps equals the screen at every frame's time, pixel for pixel with the pointer; a torn log replays without error; a non-log is refused; a record past 2^32 µs replays at its own time; damaged and off-screen rects are skipped and counted; a version 1 log reads.                                                                                                                                                                                                                                                    |
 | [[file:../poc/mixer-test.lisp][poc/mixer-test.lisp]]                      | host  | The control ioctls against the host's card, read-only.                                                                                                                                                                                                                                                                                                                                                                              |
 
 *QEMU's sound cards.* QEMU's =wav= backend records only what the guest /plays/ — a
@@ -651,6 +653,9 @@ headphone out 0x21, inputs =Internal Mic=0x12=, =Headset Mic=0x19=, =Headphone M
 - *=-copyts= into Matroska doesn't keep epoch timestamps.* Tried for the log's
   alignment: ffmpeg wrote a file it couldn't read back ("Duplicate element", "End of
   file"). Hence =-itsoffset= from =start:= ([[#damage-log][The damage log (the second mode)]]).
+- *A log's times wrapped after 71.6 minutes.* Version 1 of the damage log stamped µs
+  in a u32, and nothing checked: a longer segment's records jumped back to time 0 and
+  its replay with them. Version 2 stamps a u64 ([[#damage-log][The damage log (the second mode)]]).
 - *A saved =NIL= setting read back as =:NIL=* (true), so a boot after a volume key
   started muted. =settings.lisp= now maps =:nil= / =:t= back.
 - *QEMU's home under =LOL_GUEST_HOSTROOT=1= is a tmpfs* with 0.3 GB free; the 1 GB rule

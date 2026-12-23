@@ -20,7 +20,10 @@
 ;;;; (Reading real addresses out of /proc/iomem needs CAP_SYS_ADMIN — kernel/
 ;;;; resource.c's r_show prints every range as 0-0 without it. PID 1 has it only on
 ;;;; a diskless boot, where it stays root; with the laptop's disk it runs as the
-;;;; user (doc/storage.org) and these two lines are not real.)
+;;;; user (doc/storage.org). SCAN-IOMEM tells the zeroed file apart, and then the
+;;;; kernel image is reported as unreadable and the machine line falls back to
+;;;; MemTotal, saying so — it once summed the zeroed ranges as one byte each and
+;;;; printed "kernel img: 0.0 MiB" and a negative "used".)
 ;;;;
 ;;;; Deliberately COMPACT. tty0 is 80x25 with NO fbcon scrollback (mainline
 ;;;; dropped it; see doc/framebuffer.org), so once output scrolls off it is
@@ -51,14 +54,15 @@
         (this already INCLUDES the kernel image, which is nested inside them);
      2. the resident kernel image — sum of the nested 'Kernel code/rodata/data/
         bss' ranges.
-   Both NIL if /proc/iomem is unreadable. Note the values are only real when we
-   run as root (else the kernel zeroes the addresses); PID 1 qualifies.
+   Both NIL if /proc/iomem is unreadable, and also when its addresses are all
+   zero — what the kernel shows a reader without CAP_SYS_ADMIN, i.e. PID 1 once it
+   runs as the user; a third value :HIDDEN then says which.
    Each line is 'START-END : LABEL' with START/END hex and inclusive, so a
    range spans (1+ (- END START)) bytes."
   (ignore-errors
     (with-open-file (s "/proc/iomem" :if-does-not-exist nil)
       (when s
-        (let ((ram 0) (kern 0))
+        (let ((ram 0) (kern 0) (real nil))
           (loop for line = (read-line s nil nil) while line
                 for colon = (search " : " line)
                 for dash  = (and colon (position #\- line :end colon))
@@ -69,13 +73,14 @@
                                                    :radix 16 :junk-allowed t))
                         (label (string-trim " " (subseq line (+ colon 3)))))
                     (when (and start end)
+                      (when (plusp end) (setf real t))   ; a zeroed file is all 0-0
                       (let ((size (- (1+ end) start)))
                         (cond
                           ((string= label "System RAM") (incf ram size))
                           ((and (>= (length label) 7)
                                 (string= "Kernel " label :end2 7))
                            (incf kern size)))))))
-          (values ram kern))))))
+          (if real (values ram kern) (values nil nil :hidden)))))))
 
 (defun report-memory ()
   "The 'm) memory' action: a fixed, compact readout sized for 80x25.
@@ -85,25 +90,34 @@
    Machine    — consumed / physical RAM: physical is the sum of /proc/iomem
                 'System RAM' (real RAM the kernel sees, kernel image included),
                 consumed = physical - MemFree. Everything the distro is using,
-                kernel and all, against real RAM — not a MemTotal-relative view."
+                kernel and all, against real RAM — not a MemTotal-relative view.
+                Without CAP_SYS_ADMIN /proc/iomem hides its addresses: then the
+                kernel image is unreadable and the machine line is against
+                MemTotal, marked as such (it leaves the kernel image out)."
   (let* ((live   (sb-kernel:dynamic-usage))
          (consed (sb-ext:get-bytes-consed))
          (rss    (proc-field-kib "/proc/self/status" "VmRSS:"))
-         (free   (proc-field-kib "/proc/meminfo"     "MemFree:")))
-    (multiple-value-bind (ram kern) (scan-iomem)
+         (free   (proc-field-kib "/proc/meminfo"     "MemFree:"))
+         (total  (proc-field-kib "/proc/meminfo"     "MemTotal:")))
+    (multiple-value-bind (ram kern hidden) (scan-iomem)
       (format t "~&~%---- memory ----~%")
       (format t "  lisp heap : ~a MiB live  (~a MiB consed since boot)~%"
               (mib live) (mib consed))
       (format t "  this proc : ~a MiB resident (RSS)~%"
               (mib (and rss (* rss 1024))))
-      (if (and kern (plusp kern))
-          (format t "  kernel img: ~a MiB (code+rodata+data+bss)~%" (mib kern))
-          (format t "  kernel img: (/proc/iomem unavailable)~%"))
-      (if (and ram (plusp ram) free)
-          (let ((used (- ram (* free 1024))))
-            (format t "  machine   : ~a / ~a MiB used  (~d%)  free ~a~%"
-                    (mib used) (mib ram) (round (* 100 used) ram)
-                    (mib (* free 1024))))
-          (format t "  machine   : (physical RAM unavailable)~%"))
+      (cond ((and kern (plusp kern))
+             (format t "  kernel img: ~a MiB (code+rodata+data+bss)~%" (mib kern)))
+            (hidden
+             (format t "  kernel img: (hidden: /proc/iomem needs CAP_SYS_ADMIN)~%"))
+            (t (format t "  kernel img: (/proc/iomem unavailable)~%")))
+      ;; real RAM when /proc/iomem gave it, else MemTotal (kernel image left out)
+      (let ((whole (cond ((and ram (plusp ram)) ram)
+                         (total (* total 1024)))))
+        (if (and whole free)
+            (let ((used (- whole (* free 1024))))
+              (format t "  machine   : ~a / ~a MiB used  (~d%)  free ~a~:[~; [MemTotal]~]~%"
+                      (mib used) (mib whole) (round (* 100 used) whole)
+                      (mib (* free 1024)) (not (and ram (plusp ram)))))
+            (format t "  machine   : (physical RAM unavailable)~%")))
       (format t "----------------~%")
       (finish-output))))
