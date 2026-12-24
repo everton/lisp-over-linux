@@ -745,11 +745,46 @@ report.
    - =cfg80211: loaded regulatory.db is malformed or signature is missing/invalid=
      → the Debian-signed database got in ([[#firmware-copied-host-keyed][Firmware: copied from the host, keyed by card, never committed]]).
    - =rfkill-radios= shows =:hard t= → the hardware switch or BIOS setting is off.
+   - =probe with driver iwlwifi failed with error -110= → a kexec found the card
+     still running ([[#wi-fi-across-kexec][Wi-Fi across a kexec]]); power off and on.
    - No =wlan0= and no iwlwifi lines → the driver never probed:
      =(kernel-log "0000:00:14.3")=.
 6. *Optional.* =i= in the view imports NetworkManager's profiles again; the
    =preinit: lol-rootd: nm import: N profile(s)= line in =(kernel-log "nm import")=
    should match the number of files in =/etc/NetworkManager/system-connections=.
+
+** Wi-Fi across a kexec
+:PROPERTIES:
+:CUSTOM_ID: wi-fi-across-kexec
+:END:
+
+A restart from inside the environment is a kexec
+([[file:kernel-config.org::#restarting-kexec-new-tag][kernel-config.org, Restarting — kexec]]): nothing resets the hardware between the
+two kernels. =iwlwifi= has no =.shutdown= hook (=iwl_pci_driver= in its
+=pcie/drv.c=), and the PCI core only clears the card's bus-master bit, so the next
+kernel meets a card still running the old firmware. Of the 11 kexecs logged on the
+XPS 13 between 2026-10-20 and 2026-12-24, two ended in
+
+: iwlwifi 0000:00:14.3: probe with driver iwlwifi failed with error -110
+
+(=ETIMEDOUT=; no =wlan0= until the next restart through the firmware) and two more
+logged a microcode error during a probe that then succeeded. All 20 boots through
+the firmware brought the card up.
+
+So [[file:../initramfs/process.lisp::defun restart-machine][=restart-machine=]] calls [[file:../initramfs/wifi.lisp::defun wifi-quiesce][=wifi-quiesce=]] before a kexec: it ends the supplicant and
+takes the interface down. Closing the last interface makes mac80211 stop the
+driver, which halts DMA and resets the card (=__iwl_mvm_mac_stop= →
+=iwl_trans_stop_device=). It needs only =CAP_NET_ADMIN=. If the interface won't go
+down, the restart goes through the firmware. =session.log= says =wifi: wlan0 down,
+the card stopped for the kexec=. Not yet confirmed on the laptop; since the failure
+is intermittent, one good restart proves little.
+
+- *Recovering by hand.* Power off and on, or restart from GRUB. =(save-setting
+  :restart-via :firmware)= avoids kexec altogether.
+- *Telling the boots apart.* After a kexec, =kernel.log= has an empty =Command line:=
+  and no =iwlwifi … enabling device (0000 -> 0002)=.
+- *Pitfall.* The firmware files are not the cause: a missing one is reported as
+  =no suitable firmware found=, not as =-110=.
 
 ** 7.5 Related kernel options
 :PROPERTIES:

@@ -66,5 +66,26 @@
 (check "tray: no radio, no lease -> nothing"
        (let ((*wifi-state* nil) (*leases* nil)) (null (network-tray-item))))
 
+;;; WIFI-QUIESCE with the interfaces and the ioctl faked: this host's own Wi-Fi is not
+;;; to be touched.
+(defun quiesce-with (ifaces lowers-p)
+  "(values result interfaces-asked-down) of WIFI-QUIESCE over fake IFACES."
+  (let ((asked '()) (*wpa-process* nil) (*wpa-iface* nil) (*wifi-enabled* t)
+        (names (fdefinition 'wireless-interfaces)) (set-up (fdefinition 'set-interface-up)))
+    (unwind-protect
+         (handler-bind ((warning #'muffle-warning))
+           (setf (fdefinition 'wireless-interfaces) (lambda () ifaces)
+                 (fdefinition 'set-interface-up)
+                 (lambda (i &optional (up t)) (unless up (push i asked)) lowers-p))
+           (let ((r (wifi-quiesce))) (values r asked *wifi-enabled*)))
+      (setf (fdefinition 'wireless-interfaces) names
+            (fdefinition 'set-interface-up) set-up))))
+(check "quiesce: takes wlan0 down, netd kept off it"
+       (equal '(t ("wlan0") nil) (multiple-value-list (quiesce-with '("wlan0") t))))
+(check "quiesce: an interface that stays up is reported"
+       (null (quiesce-with '("wlan0") nil)))
+(check "quiesce: no radio -> fine, nothing touched"
+       (equal '(t nil t) (multiple-value-list (quiesce-with '() t))))
+
 (format t "~&~:[ALL PASS~;~:*~d FAILURE~:p~]~%" (and (plusp *fails*) *fails*))
 (sb-ext:exit :code (if (zerop *fails*) 0 1))

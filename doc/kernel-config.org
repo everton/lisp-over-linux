@@ -432,10 +432,11 @@ cores" means in hardware — the BSP, INIT–SIPI–SIPI, the APIC — is
   passes only what isn't built in: =/proc/cmdline= minus =console==, =initrd== and
   GRUB's =BOOT_IMAGE== ([[file:../initramfs/process.lisp::defun kexec-cmdline][=kexec-cmdline=]]).
 - *Tested.* [[file:../check-update.lisp][=check-update.lisp=]] kexecs a QEMU guest (it comes back in the same
-  QEMU). On the XPS 13 a kexec is not yet verified: the EFI framebuffer should
-  survive (the old kernel's =screen_info= is handed over, =kexec-bzimage64.c=), and
-  NVMe, the AX201 and HD-Audio all have shutdown paths. If a device doesn't come
-  back, the =:restart-via :firmware= setting (=~/.lol/settings=) restarts through
+  QEMU). On the XPS 13 kexecs work: the EFI framebuffer survives (the old
+  kernel's =screen_info= is handed over, =kexec-bzimage64.c=), and so do the disk
+  and the sound. The AX201 has no shutdown hook and sometimes failed to probe, so
+  userland stops it first ([[file:networking.org::#wi-fi-across-kexec][networking.org, Wi-Fi across a kexec]]). If a device doesn't
+  come back, the =:restart-via :firmware= setting (=~/.lol/settings=) restarts through
   the firmware instead.
 
 * 12. The webcam — V4L2 + USB Video Class, NEW in tag #32

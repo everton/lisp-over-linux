@@ -187,11 +187,16 @@
   "Restart into the image installed in /boot/lisp: by kexec when this kernel can
    load it, else through the firmware (and GRUB's first entry). The setting
    :restart-via :firmware skips kexec, for hardware that comes back from it badly.
+   The Wi-Fi card is one unless it is stopped first (wifi.lisp, WIFI-QUIESCE); if it
+   will not stop, the firmware resets it instead.
    Returns to the caller only if the kernel refused both."
   (multiple-value-bind (loaded why)
       (if (eq (setting :restart-via) :firmware)
           (values nil "the :restart-via setting says :firmware")
           (kexec-load))
+    (when (and loaded (fboundp 'wifi-quiesce)
+               (not (ignore-errors (funcall 'wifi-quiesce))))
+      (setf loaded nil why "the Wi-Fi card could not be stopped"))
     (format t "~&Syncing disks and restarting ~:[through the firmware (~a)~;by kexec~*~]...~%"
             loaded why)
     (finish-output)
@@ -199,5 +204,6 @@
     (when loaded (%reboot +reboot-kexec+))
     (%reboot +reboot-restart+)
     (session-log-reopen "reboot(2) refused the restart")
+    (when (fboundp 'wifi-on) (funcall 'wifi-on))
     (format t "~&Restart failed (need privileges?). Back to the menu.~%")
     (finish-output)))

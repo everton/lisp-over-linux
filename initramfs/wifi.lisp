@@ -499,6 +499,30 @@
 
 (defun wifi-on () (setf *wifi-enabled* t *wifi-last-start* 0 *wifi-message* "Wi-Fi on"))
 
+;;; A kexec hands the hardware to the next kernel AS IT IS: there is no firmware pass
+;;; to reset it, and iwlwifi has no shutdown hook (iwl_pci_driver in its pcie/drv.c), so
+;;; the card would still be running this kernel's firmware when the next one probes
+;;; it. Sometimes that probe then fails with -110 and there is no wlan0 at all
+;;; (file:../doc/networking.org::#wi-fi-across-kexec). Taking the interface DOWN is the
+;;; way to stop the card that needs no root: with the last interface closed, mac80211
+;;; calls the driver's stop, which halts DMA and resets the device.
+
+(defun wifi-quiesce ()
+  "Before a kexec: stop the supplicant and take every wireless interface down, so the
+   card is stopped. True when all are down (or there are none); undone by WIFI-ON."
+  (let ((ifaces (wireless-interfaces))
+        (process *wpa-process*))
+    (when ifaces
+      (wifi-off)
+      ;; its P2P device counts as an open interface until it has exited: wait for that
+      (when process
+        (loop repeat 30 while (sb-ext:process-alive-p process) do (sleep 0.1))))
+    (let ((up (remove-if (lambda (i) (set-interface-up i nil)) ifaces)))
+      (when ifaces
+        (session-log "wifi: ~{~a~^, ~} ~:[down, the card stopped for the kexec~;NOT all down: ~:*~{~a~^, ~}~]"
+                     ifaces up))
+      (null up))))
+
 ;;; ---- events ------------------------------------------------------------------------------
 
 (defvar *wifi-event-thread* nil)

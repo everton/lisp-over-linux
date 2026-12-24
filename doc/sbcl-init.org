@@ -753,7 +753,8 @@ back to the same tabs and Workspace text.
   reboots into it (=LINUX_REBOOT_CMD_KEXEC=, [[file:kernel-config.org::#restarting-kexec-new-tag][kernel-config.org, Restarting — kexec, NEW in tag #31]]). A kernel
   without kexec answers =ENOSYS=, and it restarts through the firmware instead,
   whose GRUB boots our entry first. =(save-setting :restart-via :firmware)= skips
-  kexec. Both share =stop-for-reboot= with =power-off=: Chrome closed, the session
+  kexec. Before a kexec it stops the Wi-Fi card, which the next kernel may
+  otherwise fail to probe ([[file:networking.org::#wi-fi-across-kexec][networking.org, Wi-Fi across a kexec]]). Both share =stop-for-reboot= with =power-off=: Chrome closed, the session
   log's last line (=shutdown: restart (kexec)=, so the next boot reads a clean
   end), sync, the disk read-only.
 
@@ -779,7 +780,7 @@ back to the same tabs and Workspace text.
   =test-disk.img=, presses =SuperL-q= =5=, and asserts the same QEMU comes back
   (=-no-reboot= would end QEMU on a firmware restart): the previous session ended
   cleanly by "restart (kexec)", =/boot/lisp= holds the planted stamp, its three
-  files root's, the desk restored. A kexec on real hardware is not yet verified.
+  files root's, the desk restored.
 
 * /tmp — what it took
 

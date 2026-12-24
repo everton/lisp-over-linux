@@ -183,7 +183,7 @@ var EFFORTS = [
     what: "<code>./build.sh</code> in the terminal's container, then <code>SuperL-q</code> 5: <code>lol-rootd</code> installs the build into <code>/boot/lisp</code> (old pair kept as <code>*.prev</code>) and the running kernel kexecs the new one; the firmware is the fallback. <code>check-update.lisp</code> passes in QEMU.",
     docs: [["sbcl-init.org", "“Updating from inside”"], ["kernel-config.org", "“Restarting — kexec”"]],
     items: [
-      { s: "wip", t: "An install + kexec on the laptop", src: ["sbcl-init.org", "“Updating from inside”"] } ] },
+      { s: "wip", t: "Wi-Fi after a kexec on the laptop: the card is now stopped first, to be confirmed", src: ["networking.org", "“Wi-Fi across a kexec”"] } ] },
   { id: "storage", layer: "machine", name: "Storage, running as the user", tag: "#25",
     what: "NVMe + ext4, the host root read-only at <code>/mnt/host</code>, only <code>/home</code> shared, PID 1 dropped to the user with five ambient capabilities, <code>lol-rootd</code> for the rest.",
     docs: [["storage.org"]], items: [] },
