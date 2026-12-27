@@ -117,8 +117,8 @@ term is and then where <em>this</em> code uses it. Grouped from the metal up.</p
     (<a class="ref" data-ref="poc/canvas.lisp#&quot;(set-macro-character #\!&quot;" data-label="!# in canvas.lisp" href="../../poc/canvas.lisp"><code>!# in canvas.lisp</code><span class="loc">poc/canvas.lisp:48</span></a>), installed in the
     readtable that is saved into the image.</dd>
   <dt>POPCNT, the LOGCOUNT fix</dt>
-  <dd>A CPU instruction QEMU's default CPU lacks. SBCL's fallback routine (2.6.8 onward) has a register mismatch, so compiling arithmetic
-    crashed the guest. <a class="ref" data-ref="initramfs/logcount-fix.lisp#patch-logcount-routine" href="../../initramfs/logcount-fix.lisp"><code>patch-logcount-routine</code><span class="loc">initramfs/logcount-fix.lisp:124</span></a> patches the machine
+  <dd>A CPU instruction QEMU's default CPU lacks. SBCL's fallback routine (2.6.8 to 2.6.10; fixed in 2.6.11) had a register mismatch, so compiling arithmetic
+    crashed the guest. <a class="ref" data-ref="initramfs/logcount-fix.lisp#patch-logcount-routine" href="../../initramfs/logcount-fix.lisp"><code>patch-logcount-routine</code><span class="loc">initramfs/logcount-fix.lisp:129</span></a> patches the machine
     code at build time (<a href="../inspector-history.org">inspector-history.org</a>, “Runtime arithmetic did not compile in the guest”).</dd>
 </dl>
 

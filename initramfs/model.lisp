@@ -838,8 +838,9 @@
 ;;;
 ;;; Measured against ./sbcl 2.6.8 first (the numbers and the cases are in the doc):
 ;;;   * at (debug 0) a frame's locals are ARG-0, ARG-1 ... and :UNKNOWN — not settable;
-;;;   * at (debug 1), our image's default, only the ARGUMENTS survive as debug vars —
-;;;     a LET-bound temporary is simply not there to set;
+;;;   * at (debug 1), our image's default, only the ARGUMENTS survived as debug vars up
+;;;     to 2.6.10. From 2.6.11 most LET-bound locals still in use are there too, and a
+;;;     write to one is seen on CONTINUE;
 ;;;   * at (debug 2)+ every local is listed, valid, and a write is seen on CONTINUE.
 ;;; And three traps, each guarded below rather than left to bite:
 ;;;   1. A variable the compiler keeps as a FIXNUM (storage class ANY-REG) will take a

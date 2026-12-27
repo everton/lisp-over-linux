@@ -31,7 +31,7 @@ its shared libraries inside an initramfs, the thing static linking avoided.
 
 * Findings from the ./sbcl tree
 
-SBCL is a *built source tree*, version 2.6.10, reached through the gitignored
+SBCL is a *built source tree*, version 2.6.11, reached through the gitignored
 =./sbcl= symlink ([[file:../deps.sh][deps.sh]]):
 
 | Piece    | Path                          | Notes                                 |
@@ -140,7 +140,7 @@ the truth. In order:
 | Module                                       | Role                                                                                                                                                                                                                                                       |
 |----------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [[file:../initramfs/registry.lisp][=registry.lisp=]]          | =load-recording= + the definition registry (=source-of=, =senders=). Loaded first, plainly (not in =LISP_SOURCES=); its last form records its *own* source (=record-source=), since =load-recording= can't load the file that defines it               |
-| [[file:../initramfs/logcount-fix.lisp][=logcount-fix.lisp=]]      | *first* in =LISP_SOURCES=: patches SBCL's =LOGCOUNT= routine (broken since 2.6.8, still in 2.6.10) for CPUs without POPCNT (QEMU's default qemu64), then self-tests with POPCNT off — without it, compiling arithmetic at runtime faults the guest ([[file:inspector-history.org::#runtime-arithmetic-did-compile][inspector-history.org, Runtime arithmetic did not compile in the guest (fixed)]]) |
+| [[file:../initramfs/logcount-fix.lisp][=logcount-fix.lisp=]]      | *first* in =LISP_SOURCES=: patches SBCL's =LOGCOUNT= routine (broken in 2.6.8 to 2.6.10; 2.6.11 has the same fix, so there it only self-tests) for CPUs without POPCNT (QEMU's default qemu64), then self-tests with POPCNT off — without it, compiling arithmetic at runtime faults the guest ([[file:inspector-history.org::#runtime-arithmetic-did-compile][inspector-history.org, Runtime arithmetic did not compile in the guest (fixed)]]) |
 | [[file:../initramfs/lol-home.lisp][=lol-home.lisp=]]          | =~/.lol=: the /one/ place that names where things are kept (=lol-path=, =NIL= with no real home), and =migrate-lol-home=, which renames files from older XDG places into =~/.lol= ([[file:session-persistence.org::#where-things-live-when][session-persistence.org, Where things live, and when there is no disk]])                    |
 | [[file:../poc/deflate.lisp][=poc/deflate.lisp=]]       | =lol.deflate=: the DEFLATE / zlib / gzip *writer* (=inflate.lisp= is the reader) — gzips the previous boot's logs; =host-client/png.lisp= loads it too                                                                                                    |
 | [[file:../initramfs/session-log.lisp][=session-log.lisp=]]       | =~/.lol/log=: the session log, the pulse and STALL watcher, unhandled errors ending only their thread, LDB off, fd 2 into =stderr.log=, per-boot archiving — early, so every later module can log ([[file:diagnostics.org][diagnostics.org]])                      |
@@ -897,7 +897,7 @@ save the 3.4 MB of =ld-linux= + =libc= + =libm= (about 5% of the cpio) and cost:
 
 * Toolchain currency (both external trees)
 
-The image is built against SBCL =2.6.10= on Linux =7.3.11= (tag #36), each taken from whatever
+The image is built against SBCL =2.6.11= on Linux =7.3.11= (tag #36), each taken from whatever
 the gitignored =./sbcl= / =./linux= symlinks point at ([[file:../deps.sh][deps.sh]]), so either can
 move independently. A bump is routine: re-point the symlink, rebuild, boot-test.
 
@@ -908,6 +908,15 @@ move independently. A bump is routine: re-point the symlink, rebuild, boot-test.
   =sb-kernel::restart-interactive-function= (the debugger) — the ones a release
   could quietly move.
 - *Re-check the =LOGCOUNT= patch.* =logcount-fix.lisp= refuses to touch an
-  unfamiliar routine and warns; then see whether upstream fixed the bug.
+  unfamiliar routine and warns; then see whether upstream fixed the bug (2.6.11 did:
+  the build log says =already-patched=).
+- *Rebuild the stand-in disk.* =test-disk.img= holds a copy of the =./sbcl= sources at their
+  real path, so after a bump =check-files.lisp= fails on =car= and =mapcar= until
+  [[file:../make-test-disk.sh][make-test-disk.sh]] is run again. A disk that =build.sh --interactive= has written to
+  (a journal, a desk) also fails =check-files=, =check-persist= and =check-crash=.
+- *Build a clone of a release tag with =SBCL_BUILDING_RELEASE_FROM=HEAD=.* In a shallow
+  clone =generate-version.sh= finds no =origin/master= and names the build
+  =2.6.11.HEAD.1-<hash>=, a name that also ends up on the library fasl cache's folder:
+  =SBCL_BUILDING_RELEASE_FROM=HEAD sh make.sh=.
 - *Kernel bumps.* Audit the chosen options by name after =make olddefconfig=
   ([[file:kernel-config.org][kernel-config.org]], the #23 and #24 change-log entries).

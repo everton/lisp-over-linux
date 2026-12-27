@@ -119,9 +119,9 @@ cannot take PID 1 down.</p>
     <a class="ref" data-ref="initramfs/model.lisp#frame-locals" href="../../initramfs/model.lisp"><code>frame-locals</code><span class="loc">initramfs/model.lisp:807</span></a>.</li>
   <li>A frame's locals are places, as an object's fields are: <kbd>Tab</kbd> to them, <kbd>Enter</kbd> or
     <kbd>C-c C-c</kbd> writes a value into the standing frame
-    (<a class="ref" data-ref="initramfs/model.lisp#set-frame-var" href="../../initramfs/model.lisp"><code>set-frame-var</code><span class="loc">initramfs/model.lisp:934</span></a>), then CONTINUE runs on with it, or <kbd>R</kbd>
+    (<a class="ref" data-ref="initramfs/model.lisp#set-frame-var" href="../../initramfs/model.lisp"><code>set-frame-var</code><span class="loc">initramfs/model.lisp:935</span></a>), then CONTINUE runs on with it, or <kbd>R</kbd>
     calls the frame again with the arguments it now holds
-    (<a class="ref" data-ref="initramfs/model.lisp#restart-frame" href="../../initramfs/model.lisp"><code>restart-frame</code><span class="loc">initramfs/model.lisp:1013</span></a>). Why only some locals can be set, and the SBCL
+    (<a class="ref" data-ref="initramfs/model.lisp#restart-frame" href="../../initramfs/model.lisp"><code>restart-frame</code><span class="loc">initramfs/model.lisp:1014</span></a>). Why only some locals can be set, and the SBCL
     setter that faults on one kind: <a href="../inspector-history.org">inspector-history.org</a>, “Set a local in a debugger frame — and re-enter it”.</li>
   <li>The stage arms the same handler around every simulation tick
     (<a class="ref" data-ref="poc/morphic.lisp#step-stage-pane" href="../../poc/morphic.lisp"><code>step-stage-pane</code><span class="loc">poc/morphic.lisp:1953</span></a>), so a collision with no method opens the

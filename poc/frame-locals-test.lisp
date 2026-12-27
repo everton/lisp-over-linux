@@ -100,8 +100,13 @@
 (format t "~&== which locals exist, and which can be set ==~%")
 (with-debugger (lambda () (fl-default 7)) 'fl-default
   (lambda (f c) (declare (ignore c))
-    (ok "(debug 1): only the argument is a debug variable"
-        (mapcar (lambda (p) (getf p :name)) (frame-local-places f)) '("x"))
+    ;; The argument always survives as a debug variable. The LET-bound Y is there from
+    ;; SBCL 2.6.11 on; 2.6.8 and 2.6.10 drop it.
+    (let ((names (mapcar (lambda (p) (getf p :name)) (frame-local-places f))))
+      (ok "(debug 1): the argument is a debug variable"
+          (remove "y" names :test #'string=) '("x"))
+      (format t "~&        (~a: the LET local y is ~:[not listed~;listed~])~%"
+              (lisp-implementation-version) (find "y" names :test #'string=)))
     (ok "...and it is settable" (functionp (getf (place f "x") :set)) t)))
 (with-debugger (lambda () (fl-debug0 7)) 'fl-debug0
   (lambda (f c) (declare (ignore c))
@@ -116,6 +121,14 @@
     (with-debugger (lambda () (fl-default 7)) 'fl-default
       (lambda (f c) (declare (ignore c)) (funcall (getf (place f "x") :set) 21)))
     '(21 21))                                          ; y was computed before the error
+(let (listed)
+  (ok "LET local, default policy: where it is listed, a write to it is used"
+      (let ((result (with-debugger (lambda () (fl-default 7)) 'fl-default
+                      (lambda (f c) (declare (ignore c))
+                        (let ((y (place f "y")))
+                          (when y (setf listed t) (funcall (getf y :set) 1000)))))))
+        (equal result (if listed '(7 1000) '(7 21))))
+      t))
 (ok "LET locals at (debug 2): a number and a string"
     (with-debugger (lambda () (fl-debug2 7)) 'fl-debug2
       (lambda (f c) (declare (ignore c))
@@ -131,7 +144,7 @@
 
 (format t "~&== trap 1: the storage class decides what may be written ==~%")
 ;;; Whether N's storage says "fixnum" depends on the SBCL: 2.6.8 keeps it in ANY-REG
-;;; (guarded), 2.6.10 in a boxed DESCRIPTOR-REG (the documented GAP — a string goes in).
+;;; (guarded), 2.6.10 and 2.6.11 in a boxed DESCRIPTOR-REG (the documented GAP — a string goes in).
 ;;; The bad writes go first and the good ones last, so the result is the same either way.
 (let (msgs n-raw)
   (ok "a fixnum and a double-float written as themselves"

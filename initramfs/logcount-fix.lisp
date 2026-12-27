@@ -1,5 +1,10 @@
 ;;;; logcount-fix.lisp — repair SBCL's LOGCOUNT (2.6.8 to 2.6.10) on CPUs without POPCNT.
 ;;;;
+;;;; FIXED UPSTREAM in SBCL 2.6.11 (bug #2173766), by the same change: the routine takes
+;;;; its argument in RDX, and its bytes are exactly the ones this patch writes. On that
+;;;; SBCL the patch finds nothing to do (:ALREADY-PATCHED) and only the self-test runs.
+;;;; It stays so that a build against 2.6.8 to 2.6.10 still works.
+;;;;
 ;;;; THE SYMPTOM. In QEMU, compiling almost anything with untyped arithmetic —
 ;;;; (lambda (x) (* x 2)) — killed the image with "Unhandled memory fault at
 ;;;; #x1A", and compiling an AREF on an (unsigned-byte 32) vector signalled
@@ -22,7 +27,7 @@
 ;;;;       call LOGCOUNT             ; ... a hand-written assembly routine ...
 ;;;;                                 ; ... answer expected back in RDX
 ;;;;
-;;;; THE BUG (upstream, in SBCL 2.6.8 itself, still in 2.6.10 — not ours). The
+;;;; THE BUG (upstream, in SBCL 2.6.8 to 2.6.10 — not ours). The
 ;;;; assembly routine declares its argument as "Lisp argument register 0".
 ;;;; In SBCL 2.6.6 those registers were RDX RDI RSI (SB-VM::*REGISTER-ARG-
 ;;;; OFFSETS* is (2 7 6) there), so register 0 was RDX and both sides agreed.
@@ -124,7 +129,8 @@
 (defun patch-logcount-routine ()
   "Rewrite SBCL's LOGCOUNT assembly routine in place to take and return its
    argument in RDX, the register its only caller uses. Idempotent. Returns
-   :PATCHED, :ALREADY-PATCHED, or :UNRECOGNISED (and then changes nothing)."
+   :PATCHED, :ALREADY-PATCHED (also what SBCL 2.6.11's own fixed routine gives), or
+   :UNRECOGNISED (and then changes nothing)."
   (let ((now (logcount-routine-bytes)))
     (cond ((equalp now (logcount-routine-patched)) :already-patched)
           ((not (equalp now +logcount-routine-original+))

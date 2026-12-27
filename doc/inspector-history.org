@@ -404,15 +404,19 @@ whether the /frame/ — not just sb-di — saw the write:
 |------------------------------------------+-----------------------------------------------+-------------------------|
 | =(debug 0)=                              | =ARG-0=, validity =:UNKNOWN=                  | not settable            |
 | =(debug 1)= — *our image's default*      | the argument =X= only; a =LET= temp is absent | =x=: used, =(21 21)=    |
+| the same under SBCL 2.6.11               | =X= and the =LET= local =Y=, both valid       | =y=: used, =(7 1000)=   |
 | =(debug 2)= and =3=                      | every local, =:VALID=                         | all used                |
 | a =fixnum=-declared local (SC =ANY-REG=) | valid; a /string/ is accepted                 | =(+ n 1)= ⇒ 38663474160 |
-| the same local under SBCL 2.6.10         | SC =DESCRIPTOR-REG=; a /string/ is accepted   | =(+ n 1)= ⇒ 38661541752 |
+| the same local, SBCL 2.6.10 and 2.6.11   | SC =DESCRIPTOR-REG=; a /string/ is accepted   | =(+ n 1)= ⇒ 38661541752 |
 | a =double-float= local                   | valid; =2.5d0= ok, ="str"= refused by sb-di   | used                    |
 | closed over *and* set (a value cell)     | valid; written through the cell               | the closure sees it     |
 | closed over, never set                   | valid; the frame's own copy                   | the closure does /not/  |
 | closed over and used only by closures    | =:INVALID= in the frame                       | not settable            |
 | an internal error's frame (escaped)      | valid; read from the signal context           | (not resumable)         |
 | *an indirect variable*                   | valid                                         | *memory fault*          |
+
+SBCL 2.6.11 keeps more locals at =(debug 1)=, though not all: a =LET= value the compiler
+folds away is still absent.
 
 The default is =(debug 1)= although =examples.lisp= declaims =(debug 3)=: SBCL's =LOAD=
 rebinds the policy per file, so the declaim ends with the file.
@@ -425,7 +429,7 @@ rebinds the policy per file, so the declaim ends with the file.
    mismatch with a reason (=n is stored as a raw fixnum in this frame; "a string" is
    not one=). A type the compiler /derived/ for a boxed slot it can't know — the same
    hazard as SBCL's own debugger.
-   - *The gap since SBCL 2.6.10.* 2.6.10 keeps the same =fixnum=-declared local in a
+   - *The gap since SBCL 2.6.10.* 2.6.10 (and 2.6.11) keeps the same =fixnum=-declared local in a
      general, boxed register (=DESCRIPTOR-REG=, saved to =CONTROL-STACK=), so its
      storage class no longer says "fixnum" and the guard lets a string through. The
      frame then computes =(+ n 1)= on the string's address (38661541752): trap 1
@@ -445,7 +449,7 @@ rebinds the policy per file, so the declaim ends with the file.
    - *Upstream status.* A 30-line reproduction against stock 2.6.8 and a
      one-function fix to =set-compiled-debug-var-slot= (write through the parent
      frame pointer, as reading does) work when loaded into stock 2.6.8. The
-     reproduction still faults on 2.6.10 (=Memory fault at 0xa8=). The fix is not tested as a
+     reproduction still faults on 2.6.11 (=Memory fault at 0xa8=). The fix is not tested as a
      rebuilt SBCL, and not yet reported upstream. Until then =set-indirect-frame-var=
      stays.
 3. *A copy is not a place.* A variable closed over but never assigned is /copied/ into
@@ -604,10 +608,13 @@ use RDX, the contract its caller relies on. RDI (7) and RDX (2) need no REX chan
 13 ModRM bytes change and no instruction changes length. It refuses anything that
 isn't byte-for-byte the 2.6.8 routine, and at build time clears the POPCNT bit and
 re-asks the questions that used to fail, so a non-working patch stops the build.
-Patching =./sbcl= would be the upstream fix, but we carry no changes in that tree.
-SBCL 2.6.10 still has the bug: its =arith.lisp= declares the routine's argument as
-Lisp register 0 (RDI) while the =DEF-IT= caller still uses RDX, the routine's bytes
-are unchanged, and the patch applies and passes its self-test.
+SBCL 2.6.8 to 2.6.10 have the bug: =arith.lisp= declares the routine's argument as
+Lisp register 0 (RDI) while the =DEF-IT= caller uses RDX.
+
+*Fixed upstream in SBCL 2.6.11* ([[https://bugs.launchpad.net/sbcl/+bug/2173766][bug #2173766]]), the same way: the routine's argument is now
+declared at =rdx-offset=. Its bytes equal our patched ones, so on 2.6.11 the patch
+reports =already-patched= and only runs its self-test. The file is kept for builds
+against the older versions.
 
 *Verified* in the guest by [[file:../check-compile.lisp][check-compile.lisp]] (qemu64; fails first if the CPU /has/
 POPCNT): =(* x 2)= compiles and returns 42, =+ - < 1+= compile, the =AREF= probe
