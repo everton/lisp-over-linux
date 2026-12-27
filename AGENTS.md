@@ -150,7 +150,7 @@ created by `deps.sh` (never hardcode a path):
 - `./linux` → a Linux kernel tree (`.config`, `arch/x86/boot/bzImage`, `usr/gen_init_cpio`).
 - `./sbcl` → a built SBCL tree (`src/runtime/sbcl`, `output/sbcl.core`).
 
-On this machine they currently point at `./sources/linux-7.3.4` and `./sources/sbcl-2.6.10`
+On this machine they currently point at `./sources/linux-7.3.11` and `./sources/sbcl-2.6.10`
 (both source trees live under the project's gitignored `sources/` dir).
 
 ## Keep the docs in sync with reality — REQUIRED
@@ -163,7 +163,7 @@ system, update the matching doc **in the same turn**:
   and add a line to its "Change log". Re-run the audit `grep`s documented in
   that file's "How to regenerate / audit" section and reconcile differences.
   **Also refresh the tracked snapshot** in the same turn (run from the project
-  root): `cp linux/.config kernel/config-7.3.4` (the live `.config` lives outside
+  root): `cp linux/.config kernel/config-7.3.11` (the live `.config` lives outside
   the repo behind the `./linux` symlink; `kernel/config-<version>` is our copy).
 - **Changed the boot chain / USB / EFISTUB** → update `doc/micro-distro.org`.
 - **Changed `preinit.c`, the Lisp modules, the initramfs list, or `build.sh`** →
@@ -269,7 +269,7 @@ Prefer a few well-placed sections over one-liners scattered about.
   citation, which `./check-links.sh` lists. Write docs neutrally, for any reader:
   the subject, not the story of how it was built (dated narrative and
   machine-specific detail out; ruled-out findings kept, as "Pitfalls").
-- Kernel build tags are `#NN` (currently **#35**). Always say which tag a claim
+- Kernel build tags are `#NN` (currently **#36**). Always say which tag a claim
   refers to.
 - The external trees are **gitignored symlinks** (`./linux`, `./sbcl`); reference
   them via those names, never an absolute/`$HOME` path. `build.sh` derives its own

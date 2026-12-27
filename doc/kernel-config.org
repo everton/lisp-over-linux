@@ -9,11 +9,11 @@ This file is the *single source of truth* for which kernel features the image
 turns on, and *why each one is there*. Read it top to bottom when you (re)build
 the kernel from scratch.
 
-- *Kernel.* =linux-7.3.4=, config at [[file:../linux/.config][=./linux/.config=]] (the gitignored symlink);
-  the tracked copy is [[file:../kernel/config-7.3.4][=kernel/config-7.3.4=]].
-- *Current tag: #35* — suspend to idle, a tickless idle and Intel's idle driver, the CMOS RTC as a device ([[#suspend-new-tag-35][Suspend — NEW in tag #35]]). The tags before it, one line each, are in
+- *Kernel.* =linux-7.3.11=, config at [[file:../linux/.config][=./linux/.config=]] (the gitignored symlink);
+  the tracked copy is [[file:../kernel/config-7.3.11][=kernel/config-7.3.11=]].
+- *Current tag: #36* — #35 rebased onto 7.3.11, no option changed. #35 brought suspend to idle, a tickless idle and Intel's idle driver, the CMOS RTC as a device ([[#suspend-new-tag-35][Suspend — NEW in tag #35]]). The tags before it, one line each, are in
   the change log at the end.
-- *Size.* 1,256 =CONFIG_= lines are set at #35; most are auto-selected defaults.
+- *Size.* 1,257 =CONFIG_= lines are set at #36; most are auto-selected defaults.
   The tables list only the ones chosen on purpose.
 - *Reference hardware.* Where a row names a device, it's the one the image is
   tested on: a Dell XPS 13 9300 (Ice Lake i7-1065G7, NVMe, Intel AX201 Wi-Fi,
@@ -88,12 +88,12 @@ grep -cE '^CONFIG_NO_HZ_IDLE=y' .config      # expect 1 (the 250 Hz tick no long
 grep -cE '^CONFIG_INTEL_IDLE=y' .config      # expect 1
 grep -cE '^CONFIG_RTC_SYSTOHC=y' .config     # expect 0 (the host's clock is Debian's to set)
 
-# how many options are set (1,256 at #35):
+# how many options are set (1,257 at #36):
 grep -c '^CONFIG_' .config
 #+end_src
 
 After any change, refresh the tracked snapshot from the project root:
-=cp linux/.config kernel/config-7.3.4=.
+=cp linux/.config kernel/config-7.3.11=.
 
 * 1. Boot — how the kernel becomes the EFI application
 
@@ -669,7 +669,8 @@ QEMU+OVMF unless noted.
 | #32 | Webcam: =MEDIA_SUPPORT= + filter, =MEDIA_CAMERA_SUPPORT=, =MEDIA_USB_SUPPORT=, =VIDEO_DEV=, =USB_VIDEO_CLASS= ([[#webcam-v4l2-usb-video][The webcam — V4L2 + USB Video Class, NEW in tag #32]]). 1,203 =CONFIG_= lines, 4,555,776 bytes. Booted on the XPS 13 (camera in a video call); not in QEMU.     |
 | #33 | Rebased 7.2.5 → 7.3.4 (7.2 went EOL at 7.2.15). =olddefconfig= dropped 2 symbols and added 18, none of them chosen here: 7.3 folded =PROC_SYSCTL= into =SYSCTL= ("Sysctl support (/proc/sys)", still =y=, so preinit's =kernel.panic= write stands) and dropped the arch-internal =HAVE_GENERIC_VDSO=; the rest are arch/vendor/crypto-library defaults. The audit grep above gives the same 104 lines. 1,219 =CONFIG_= lines, 4,588,544 bytes. Tested by the guest suite in QEMU (=check-update.lisp= kexecs into it); not yet booted on the XPS 13. |
 | #34 | Brightness keys: =X86_PLATFORM_DEVICES=, =ACPI_WMI=, =X86_PLATFORM_DRIVERS_DELL=, =DELL_SMBIOS= (+ =_WMI=), =DELL_WMI= ([[#brightness-keys-new-tag][Brightness keys — Dell WMI hotkeys, NEW in tag #34]]); the other Dell drivers and =FW_LOADER_USER_HELPER= set off. 1,227 =CONFIG_= lines, 4,596,736 bytes. Booted on the XPS 13 (its "Dell WMI hotkeys" evdev present); the keys and the PWM write not yet checked there. |
-| #35 | Suspend to idle and its idle path: =SUSPEND= (+ =PM_SLEEP=, =PM=, =ACPI_SLEEP=), =NO_HZ_IDLE= (=HZ_PERIODIC= off), =INTEL_IDLE=, =CPU_IDLE_GOV_MENU= + =_TEO=, =RTC_CLASS= + =RTC_DRV_CMOS=; =RTC_SYSTOHC= set off ([[#suspend-new-tag-35][Suspend — NEW in tag #35]]). 1,256 =CONFIG_= lines, 4,711,424 bytes. Built; not yet booted. |
+| #35 | Suspend to idle and its idle path: =SUSPEND= (+ =PM_SLEEP=, =PM=, =ACPI_SLEEP=), =NO_HZ_IDLE= (=HZ_PERIODIC= off), =INTEL_IDLE=, =CPU_IDLE_GOV_MENU= + =_TEO=, =RTC_CLASS= + =RTC_DRV_CMOS=; =RTC_SYSTOHC= set off ([[#suspend-new-tag-35][Suspend — NEW in tag #35]]). 1,256 =CONFIG_= lines, 4,711,424 bytes. Booted on the XPS 13; the panel after a wake not yet checked there. |
+| #36 | Rebased 7.3.4 → 7.3.11, stable fixes only. =olddefconfig= dropped nothing and added one symbol nobody chooses, =ARCH_HAS_EXECMEM_ROX=. The AX201 still wants firmware API 77 and =iwlwifi= still has no shutdown hook ([[file:networking.org::#wi-fi-across-kexec][networking.org, Wi-Fi across a kexec]]). 1,257 =CONFIG_= lines, 4,727,808 bytes. Tested by the guest suite in QEMU; not yet booted on the XPS 13. |
 
 *Pitfalls seen across tags:*
 

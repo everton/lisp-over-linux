@@ -216,6 +216,11 @@ for link in "$KERNEL:linux" "$SBCL:sbcl"; do
   [ -e "$path" ] || { echo "ERROR: missing ./$name symlink (the $name source tree)." >&2
                       echo "       run  ./deps.sh  to fetch/link it — see README.org" >&2; exit 1; }
 done
+# A tree ./deps.sh has just fetched has no gen_init_cpio yet: the kernel build makes
+# it, but the cpio is packed (3) before the kernel is built (4). It is one C file.
+if [ ! -e "$GEN_INIT_CPIO" ] && [ -e "$GEN_INIT_CPIO.c" ]; then
+  cc -O2 -o "$GEN_INIT_CPIO" "$GEN_INIT_CPIO.c"
+fi
 for f in "$GEN_INIT_CPIO" "$SBCL_RUNTIME" "$SBCL_CORE" \
          "$INITRAMFS_DIR/preinit.c" "$INITRAMFS_DIR/lol-ct.c" "$REGISTRY_SRC" "${LISP_SOURCES[@]}" \
          "$INITRAMFS_DIR/initramfs.sbcl.list"; do

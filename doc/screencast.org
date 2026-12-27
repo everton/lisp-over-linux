@@ -14,7 +14,7 @@ logged take, a long take, the clap test for sync, a headset through the jack ([[
 
 Sound is a requirement, so this is kernel work as well as userland: tag #28 had no
 sound (=# CONFIG_SOUND is not set=); tag #29 adds it ([[file:kernel-config.org::#sound-new-tag-29][kernel-config.org, Sound — NEW in tag #29]], snapshot
-[[file:../kernel/config-7.3.4][kernel/config-7.3.4]]).
+[[file:../kernel/config-7.3.11][kernel/config-7.3.11]]).
 
 * 1. The shape
 

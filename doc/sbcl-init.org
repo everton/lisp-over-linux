@@ -9,7 +9,7 @@ userspace process. A small C shim does the privileged setup, then =execve=s a
 standalone SBCL image that stays PID 1 for the life of the machine.
 
 - *Status.* Works in QEMU + OVMF and on real hardware (a Dell XPS 13 9300).
-  Kernel tag *#35*; userland rebuilt by [[file:../build.sh][build.sh]].
+  Kernel tag *#36*; userland rebuilt by [[file:../build.sh][build.sh]].
 - *Shape.* A *separate initrd*: the kernel and =initramfs.cpio= are two files.
 - *Boot sequence.* preinit mounts =/proc /sys /dev /tmp /dev/pts /dev/shm= and the
   host's disk (only =/home= shared, [[file:storage.org][storage.org]]), drops to the user and execs
@@ -897,7 +897,7 @@ save the 3.4 MB of =ld-linux= + =libc= + =libm= (about 5% of the cpio) and cost:
 
 * Toolchain currency (both external trees)
 
-The image is built against SBCL =2.6.10= on Linux =7.3.4= (tag #33), each taken from whatever
+The image is built against SBCL =2.6.10= on Linux =7.3.11= (tag #36), each taken from whatever
 the gitignored =./sbcl= / =./linux= symlinks point at ([[file:../deps.sh][deps.sh]]), so either can
 move independently. A bump is routine: re-point the symlink, rebuild, boot-test.
 
