@@ -310,7 +310,7 @@ protocol in a tiled, keyboard-first shell. Progress:
    source: `(show-source 'draw-alien)`, `(senders 'read-fb-geometry)`.
 2. **Phase 1 — the CLOS/model layer** — *DONE* (`src/image/model.lisp`): class DAG,
    GF/method graph, `applicable-methods`, `categorize`, object inspector. Headless.
-3. **Phase 2/3 UI toolkit** — *DONE* in `poc/` (pure-Lisp X11 client, `/dev/fb0`
+3. **Phase 2/3 UI toolkit** — *DONE* in `src/graphics/` and `host/` (pure-Lisp X11 client, `/dev/fb0`
    backend, an editable syntax-colouring text view, and `src/graphics/widgets.lisp` —
    `lol.widgets`: panel, bar, list (sections + selection + viewport + scrollbar),
    scrollbar, grid, card, plus the palette and row metrics). Host-runnable. A widget
