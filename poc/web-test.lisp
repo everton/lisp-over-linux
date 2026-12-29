@@ -50,6 +50,7 @@
 (defvar *canvas* (lol.canvas:make-canvas *w* *h*))
 (defvar *cursor-x* 0 "fb-browser.lisp's pointer, which the wheel reads; not loaded on the host.")
 (defvar *cursor-y* 0)
+(defvar *button-down* nil "fb-browser.lisp's: the left button is held.")
 (defvar *results* '())
 
 (defun check (label ok)
@@ -696,6 +697,22 @@ function pixel(x, y){
                        (eq (hover-shape (+ (first (web-tab-page-rect (tab))) 5) (car (web-tab-bar-y (tab)))) :arrow)
                        (eq (multiple-value-call #'hover-shape (element-center "go")) :hand))))
          (frame) (write-ppm (format nil "~a/web-index.ppm" *out*))
+         ;; a drag as the page's pointer events see it: held, a mouse's pressure is 0.5
+         ;; (the protocol's default, 0, means hovering: file:../doc/web-browser.org::#input)
+         (js "window.PR=[]; for (const t of ['pointerdown','pointermove','pointerup'])
+                addEventListener(t, e => PR.push(t.slice(7) + e.buttons + ':' + e.pressure), true); 1")
+         (destructuring-bind (px py pw ph) (web-tab-page-rect (tab))
+           (let ((x (+ px (- pw 60))) (y (+ py (- ph 60))))      ; blank page
+             (flet ((ev (kind x)
+                      (setf *cursor-x* x *cursor-y* y *button-down* (not (eq kind :up)))
+                      (lol.morph:world-dispatch *world* (lol.morph:make-event :kind kind :x x :y y))
+                      (pump-until (lambda () nil) 0.1)))
+               (web-hover x y) (pump-until (lambda () nil) 0.1)
+               (ev :down x) (ev :drag (+ x 20)) (ev :up (+ x 20)))))
+         (check "a drag reaches the page with a held mouse's pressure (0.5), 0 before and after"
+                (pump-until (lambda () (equal (js "PR.join(' ')")
+                                              "move0:0 down1:0.5 move1:0.5 up0:0"))
+                            5))
          ;; a click on a link, through the shell
          (multiple-value-bind (x y) (element-center "go")
            (browser-click x y))

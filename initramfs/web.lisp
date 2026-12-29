@@ -3129,10 +3129,16 @@ function share(a){
 
 (defun web-mouse (tab type cx cy &key (button "none") (buttons 0) (count 0) (mods 0)
                                       (dx 0) (dy 0))
+  "Send TAB's page one mouse event at the CSS point CX,CY. \"force\" is what the page
+   reads as PointerEvent.pressure. A mouse has no pressure sensor, and for such a
+   device the Pointer Events spec wants 0.5 while a button is held and 0 otherwise.
+   The protocol's default is 0 always, and a page that takes 0 for \"hovering\" ignores
+   the whole drag (file:../doc/web-browser.org::#input)."
   (unless (string= type "mouseMoved") (web-note-input tab))
   (web-send tab "Input.dispatchMouseEvent"
             (apply #'jobj "type" type "x" cx "y" cy "modifiers" mods
                    "button" button "buttons" buttons "clickCount" count
+                   "force" (if (zerop buttons) 0 0.5)
                    (and (string= type "mouseWheel") (list "deltaX" dx "deltaY" dy)))))
 
 (defun web-click (pane x y &optional ctrl super)

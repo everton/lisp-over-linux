@@ -20,7 +20,7 @@ screen ([[#video-calls-google-meet][Video calls: Google Meet, with screen sharin
 
 - *Code.* [[file:../initramfs/web-cdp.lisp][initramfs/web-cdp.lisp]] (the wire),
   [[file:../initramfs/web.lisp][initramfs/web.lisp]] (the pane).
-- *Tests.* [[file:../poc/web-test.lisp][poc/web-test.lisp]] on the host (123 checks, about two
+- *Tests.* [[file:../poc/web-test.lisp][poc/web-test.lisp]] on the host (124 checks, about two
   minutes), [[file:../check-web.lisp][check-web.lisp]] in the guest ([[#asserted][What is asserted]]).
 - *Illustrated walk.* [[file:design/browser-and-terminal.html][design/browser-and-terminal.html]] covers this
   pane and the terminal, and reads well in the web pane itself.
@@ -267,6 +267,10 @@ to 20–96 ms.
   =mouseMoved= with the button held (text selection, sliders). Bare moves are sent
   too, for hover menus. A touchpad tap has no release of its own, so it goes as press
   and release together.
+- *Pressure.* While a button is held, =force= is sent as 0.5, which the page reads as
+  =PointerEvent.pressure=: the value the Pointer Events spec gives a device with no
+  pressure sensor. The protocol's default is 0, which means "hovering": a page that
+  tests it would take clicks and ignore every drag.
 - *The wheel.* A =mouseWheel= of 100 CSS pixels per notch (Chrome's own step on
   Linux) at the pointer, so the page scrolls whatever is under it.
 - *Keys.* =Input.dispatchKeyEvent=, a =keyDown= and a =keyUp=, filled in as a page's
