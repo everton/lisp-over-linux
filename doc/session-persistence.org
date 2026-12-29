@@ -125,7 +125,7 @@ moves in one step — and logs =lol-home: moved OLD -> NEW= to =session.log=.
   empty one.
 - *Idempotent, never signals.* A second boot finds nothing to move.
 
-Tested by [[file:../poc/lol-home-test.lisp][poc/lol-home-test.lisp]] (33 checks, fake =HOME=​s in =/tmp=) and in the
+Tested by [[file:../tests/host/lol-home-test.lisp][tests/host/lol-home-test.lisp]] (33 checks, fake =HOME=​s in =/tmp=) and in the
 guest by [[file:../tests/guest/check-persist.lisp][check-persist.lisp]]'s boot 5 and [[file:../tests/guest/check-files.lisp][check-files.lisp]] (the test disk keeps a
 settings file at the old place on purpose).
 
@@ -354,7 +354,7 @@ throw away. So the harness's =*disk-copy*= copies =test-disk.img= into a scratch
 dir (=LOL_PERSIST_DIR=, default =/tmp=) and attaches the *copy* writable; the
 pristine image is never touched ([[file:storage.org::#testing-under-qemu-never][storage.org, Testing under QEMU — never with the real disk]]).
 
-- *Host:* [[file:../poc/journal-test.lisp][poc/journal-test.lisp]] (=sbcl --script=, scratch =HOME=, 58 checks):
+- *Host:* [[file:../tests/host/journal-test.lisp][tests/host/journal-test.lisp]] (=sbcl --script=, scratch =HOME=, 58 checks):
   append + stamp + 0600 + package; the five replay outcomes, including a runaway
   =defparameter= stopped by =with-timeout= (host only — no guest entry loops); the
   torn tail; replay-off; pending Accept/drop; discard; file-out (exactly once,

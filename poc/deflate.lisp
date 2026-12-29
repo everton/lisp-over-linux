@@ -3,7 +3,7 @@
 ;;;; poc/inflate.lisp READS deflate (every PNG, every .gz preview). This is the other
 ;;;; direction, and it serves three masters:
 ;;;;
-;;;;   - host-client/png.lisp, which wraps it in ZLIB for a PNG's IDAT chunk (the
+;;;;   - tools/png.lisp, which wraps it in ZLIB for a PNG's IDAT chunk (the
 ;;;;     build and screenshot scripts' PPM -> PNG);
 ;;;;   - initramfs/session-log.lisp, which gzips the previous boot's logs in the
 ;;;;     image, so ~/.lol/log stays small without anyone remembering it exists; and

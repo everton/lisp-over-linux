@@ -375,7 +375,7 @@
 
 (defun scrim (canvas factor)
   "Darken every pixel of CANVAS to FACTOR/256 of its brightness — a modal scrim. The
-   canvas has no alpha channel (one pixel format, no compositor — poc/README.org), so
+   canvas has no alpha channel (one pixel format, no compositor — host/README.org), so
    \"behind a floating panel\" is spelled by multiplying the whole buffer down. Only
    ever run when an overlay is up, so a full-buffer pass is affordable.
 

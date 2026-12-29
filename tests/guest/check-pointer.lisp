@@ -32,7 +32,7 @@
 (load (merge-pathnames "../support/guest-harness.lisp"
                        (make-pathname :directory (pathname-directory *load-truename*))))
 (handler-bind ((warning #'muffle-warning))
-  (load (merge-pathnames "../../host-client/png.lisp"
+  (load (merge-pathnames "../../tools/png.lisp"
                          (make-pathname :directory (pathname-directory *load-truename*)))))
 
 (in-package :lol.guest)

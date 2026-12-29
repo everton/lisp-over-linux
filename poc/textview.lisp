@@ -752,7 +752,7 @@
 ;;; (search over, the key NOT taken: the caller handles it as if no search had run).
 ;;;
 ;;; The semantics are isearch.el's, and were checked key for key against Emacs 30 -Q
-;;; in batch (`execute-kbd-macro' on a temp buffer; the cases are poc/isearch-test.lisp):
+;;; in batch (`execute-kbd-macro' on a temp buffer; the cases are tests/host/isearch-test.lisp):
 ;;;
 ;;;   - a typed character extends the string and searches again from the START of the
 ;;;     current match (forward), so "fo" then "o" stays on the same word; backward, the

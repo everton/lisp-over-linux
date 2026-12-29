@@ -39,7 +39,7 @@ a plain SBCL on the host, a rendered frame, the docs' own checkers, and a booted
 <table>
   <tr><th>You changed…</th><th>Run</th><th>Time</th><th>What it proves</th></tr>
   <tr><td>a pure module (clipboard, files, image, sysinfo, undo)</td><td><code>sbcl --script poc/NAME-test.lisp</code></td><td>seconds</td><td>the data layer, on the host, in a scratch directory</td></tr>
-  <tr><td>anything you can see</td><td><code>sbcl --script poc/render-frame.lisp SUBJECT -k "keys"</code></td><td>~1-3 s</td><td>the exact pixels the guest would show (same canvas, same code)</td></tr>
+  <tr><td>anything you can see</td><td><code>sbcl --script tools/render-frame.lisp SUBJECT -k "keys"</code></td><td>~1-3 s</td><td>the exact pixels the guest would show (same canvas, same code)</td></tr>
   <tr><td>a doc</td><td><code>./tools/check-links.sh --quiet</code></td><td>seconds</td><td>every <code>[[file:…]]</code> link and <code>::anchor</code> resolves</td></tr>
   <tr><td>code this guide points at</td><td><code>sbcl --script doc/guide/regen.lisp</code></td><td>~2 s</td><td>every <code>file:line</code> here still names a real definition; the module map is current</td></tr>
   <tr><td>behaviour with real input, processes, the disk</td><td><code>./build.sh</code> then <code>LOL_PORT=40NN sbcl --script check-NAME.lisp</code></td><td>1-3 min</td><td>the booted image does it, under QEMU</td></tr>
@@ -47,25 +47,25 @@ a plain SBCL on the host, a rendered frame, the docs' own checkers, and a booted
 
 <h3>Host tests</h3>
 <ul>
-  <li><a class="ref" data-ref="poc/clipboard-test.lisp" href="../../poc/clipboard-test.lisp"><code>clipboard-test.lisp</code><span class="loc">poc/clipboard-test.lisp</span></a>, <a class="ref" data-ref="poc/undo-test.lisp" href="../../poc/undo-test.lisp"><code>undo-test.lisp</code><span class="loc">poc/undo-test.lisp</span></a>,
-    <a class="ref" data-ref="poc/files-test.lisp" href="../../poc/files-test.lisp"><code>files-test.lisp</code><span class="loc">poc/files-test.lisp</span></a>, <a class="ref" data-ref="poc/sysinfo-test.lisp" href="../../poc/sysinfo-test.lisp"><code>sysinfo-test.lisp</code><span class="loc">poc/sysinfo-test.lisp</span></a> (fake
-    <code>/sys/class/power_supply</code> trees, since QEMU has no battery), <a class="ref" data-ref="poc/image-test.lisp" href="../../poc/image-test.lisp"><code>image-test.lisp</code><span class="loc">poc/image-test.lisp</span></a>
+  <li><a class="ref" data-ref="tests/host/clipboard-test.lisp" href="../../tests/host/clipboard-test.lisp"><code>clipboard-test.lisp</code><span class="loc">tests/host/clipboard-test.lisp</span></a>, <a class="ref" data-ref="tests/host/undo-test.lisp" href="../../tests/host/undo-test.lisp"><code>undo-test.lisp</code><span class="loc">tests/host/undo-test.lisp</span></a>,
+    <a class="ref" data-ref="tests/host/files-test.lisp" href="../../tests/host/files-test.lisp"><code>files-test.lisp</code><span class="loc">tests/host/files-test.lisp</span></a>, <a class="ref" data-ref="tests/host/sysinfo-test.lisp" href="../../tests/host/sysinfo-test.lisp"><code>sysinfo-test.lisp</code><span class="loc">tests/host/sysinfo-test.lisp</span></a> (fake
+    <code>/sys/class/power_supply</code> trees, since QEMU has no battery), <a class="ref" data-ref="tests/host/image-test.lisp" href="../../tests/host/image-test.lisp"><code>image-test.lisp</code><span class="loc">tests/host/image-test.lisp</span></a>
     (fixtures generated with ImageMagick).</li>
-  <li><a class="ref" data-ref="poc/sbcl-source-test.lisp" href="../../poc/sbcl-source-test.lisp"><code>sbcl-source-test.lisp</code><span class="loc">poc/sbcl-source-test.lisp</span></a> must run under <code>./sbcl</code>'s own runtime:
-    <code>SBCL_HOME=sbcl/obj/sbcl-home sbcl/src/runtime/sbcl --core sbcl/output/sbcl.core --script poc/sbcl-source-test.lisp</code>
+  <li><a class="ref" data-ref="tests/host/sbcl-source-test.lisp" href="../../tests/host/sbcl-source-test.lisp"><code>sbcl-source-test.lisp</code><span class="loc">tests/host/sbcl-source-test.lisp</span></a> must run under <code>./sbcl</code>'s own runtime:
+    <code>SBCL_HOME=sbcl/obj/sbcl-home sbcl/src/runtime/sbcl --core sbcl/output/sbcl.core --script tests/host/sbcl-source-test.lisp</code>
     gives 23/23. The system <code>sbcl</code> on this machine is a different version (2.6.6), its source locations point
     elsewhere, and it gives 14/23. That is not a regression (checked 2026-10-12).</li>
 </ul>
 
 <h3>render-frame</h3>
-<p><a class="ref" data-ref="poc/render-frame.lisp#parse-subject" href="../../poc/render-frame.lisp"><code>parse-subject</code><span class="loc">poc/render-frame.lisp:255</span></a> lists the subjects it can open (<code>-h</code> prints
+<p><a class="ref" data-ref="tools/render-frame.lisp#parse-subject" href="../../tools/render-frame.lisp"><code>parse-subject</code><span class="loc">tools/render-frame.lisp:255</span></a> lists the subjects it can open (<code>-h</code> prints
 them). It loads most of the stack in build order, but not <code>fb.lisp</code>, <code>fb-browser.lisp</code>, the network modules
 or the supervisor. In a rendered frame those modules' definitions show as "not in this image". That is expected.
-Convert the PPM with <code>sbcl --script host-client/ppm2png.lisp in.ppm out.png</code>.</p>
-<pre><code>sbcl --script poc/render-frame.lisp tour -s 1280x800
-sbcl --script poc/render-frame.lisp workspace --spotter tour
-sbcl --script poc/render-frame.lisp defn:accept-source
-sbcl --script poc/render-frame.lisp modules --halo 300,200</code></pre>
+Convert the PPM with <code>sbcl --script tools/ppm2png.lisp in.ppm out.png</code>.</p>
+<pre><code>sbcl --script tools/render-frame.lisp tour -s 1280x800
+sbcl --script tools/render-frame.lisp workspace --spotter tour
+sbcl --script tools/render-frame.lisp defn:accept-source
+sbcl --script tools/render-frame.lisp modules --halo 300,200</code></pre>
 
 <h2>The guest harness</h2>
 <figure>
@@ -105,7 +105,7 @@ happened. Assertions are on values the image computed about itself, never on pix
   <tr><td><code>check-tour.lisp</code></td><td>every tour stop resolves and presents; the registry shows its own code as source</td></tr>
 </table>
 <p>Screenshots for the docs are produced the same way, by <code>refresh-screenshot.sh</code> and
-<code>host-client/drive-scene.lisp</code>.</p>
+<code>tools/drive-scene.lisp</code>.</p>
 
 <h2>Writing down a negative result</h2>
 <p>AGENTS.md asks for this: when a check rules something out, record it, so the next reader does not search again.

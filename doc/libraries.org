@@ -108,7 +108,7 @@ the running image — =(defun zz-clamp (x) (alexandria:clamp x 0 10))= — works
 :CUSTOM_ID: tests
 :END:
 
-=poc/libraries-test.lisp= (20 checks; after =./build.sh=) drives the *saved image*
+=tests/host/libraries-test.lisp= (20 checks; after =./build.sh=) drives the *saved image*
 in its =repl= role with a scratch =HOME=: Alexandria baked and working, a library's
 source read from the disk and labelled as such, SBCL's home put back, a runtime
 =quickload= of =split-sequence= (installed by the build host's =curl= for the test,

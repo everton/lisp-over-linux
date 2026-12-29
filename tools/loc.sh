@@ -65,8 +65,8 @@ CATS=(
 ORIGINS=(
   "vendored|poc/vendor/*"
   "tests|tests/* *-test.lisp"
-  "conformance|poc/ttf.lisp initramfs/json.lisp initramfs/agent-wire.lisp poc/inflate.lisp poc/image.lisp poc/x11.lisp poc/bdf2font.lisp poc/stbi-shim.c initramfs/dhcp.lisp initramfs/dns.lisp initramfs/sntp.lisp initramfs/http.lisp initramfs/tls.lisp initramfs/ansi.lisp poc/terminal.lisp initramfs/logcount-fix.lisp initramfs/web-cdp.lisp host-client/png.lisp host-client/qmp.lisp poc/org.lisp poc/paredit.lisp"
-  "tooling|*.sh tools/* host-client/* poc/render-frame.lisp doc/guide/*.lisp"
+  "conformance|poc/ttf.lisp initramfs/json.lisp initramfs/agent-wire.lisp poc/inflate.lisp poc/image.lisp host/x11.lisp tools/bdf2font.lisp poc/stbi-shim.c initramfs/dhcp.lisp initramfs/dns.lisp initramfs/sntp.lisp initramfs/http.lisp initramfs/tls.lisp initramfs/ansi.lisp poc/terminal.lisp initramfs/logcount-fix.lisp initramfs/web-cdp.lisp tools/png.lisp tools/qmp.lisp poc/org.lisp poc/paredit.lisp"
+  "tooling|*.sh tools/* host/* doc/guide/*.lisp"
   "ours|*"
 )
 ORIGIN_ORDER=(ours conformance tests tooling vendored)

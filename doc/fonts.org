@@ -68,7 +68,7 @@ The tables a monospace font needs, and what we take from each:
 | =name= | human-readable strings                      | the full name, "DejaVu Sans Mono", for the status line                           |
 
 The numbers were checked with an independent reader (Perl's =unpack= on the raw bytes,
-and =fc-query= for the charset), not with our parser; [[file:../poc/font-test.lisp][poc/font-test.lisp]] asserts them.
+and =fc-query= for the charset), not with our parser; [[file:../tests/host/font-test.lisp][tests/host/font-test.lisp]] asserts them.
 
 - *cmap, the lookup.* Format 4 cuts the 16-bit range into *segments* =[start, end]=. A
   code in a segment maps to =code + delta=, or, when the segment has an
@@ -232,7 +232,7 @@ canvas has no alpha channel and needs none: the background is the pixels already
 
 ** Cost
 
-- *Host* ([[file:../poc/font-test.lisp][poc/font-test.lisp]]'s timing block, 18 px): the 94 printable ASCII glyphs
+- *Host* ([[file:../tests/host/font-test.lisp][tests/host/font-test.lisp]]'s timing block, 18 px): the 94 printable ASCII glyphs
   rasterise *cold* in 0.6 ms; a full 1920×1080 screen of cached text (170×51 cells)
   draws in about 5 ms, against 1.6 ms for the same glyph count in the bitmap font.
 - *Guest* (KVM, 1280×800, tag #26): [[file:../tests/guest/check-pointer.lisp][check-pointer.lisp]] measured a whole frame
@@ -356,7 +356,7 @@ file and a rename). =run-browser-fb= reads it at start.
 - *On the host.* =render-frame.lisp=, =run-browser.lisp= (X11) and the host tests take
   =$LOL_FONT=, else the host's Cascadia Mono NF, else its DejaVu, else
   =poc/cozette.lolf=. The host tests name DejaVu explicitly: their numbers are its.
-  =sbcl --script poc/render-frame.lisp workspace --size 28= renders a frame at 28 px;
+  =sbcl --script tools/render-frame.lisp workspace --size 28= renders a frame at 28 px;
   =--font PATH= tries another file (a =.lolf= path selects the bitmap fallback).
 - *At run time.* =(set-font "/mnt/host/usr/share/fonts/truetype/cascadia-code/CascadiaMono.ttf")=
   in the Workspace switches the whole environment to any TrueType file the host has
@@ -401,7 +401,7 @@ main font's size.
   skipped with a line on =stderr=; the icons stay boxes.
 - *On the host.* =render-frame.lisp= and =run-browser.lisp= use =$LOL_SYMBOL_FONT=,
   else kitty's copy (=host-symbol-fonts=):
-  =sbcl --script poc/render-frame.lisp "terminal:eza -l --icons=always"= shows them.
+  =sbcl --script tools/render-frame.lisp "terminal:eza -l --icons=always"= shows them.
 - *At run time.* =(lol.canvas:add-font-fallback *bfont* "/mnt/host/…/Some.ttf")= adds
   one (it empties the glyph cache, so boxes already drawn are looked up again);
   =set-font= keeps the old font's fallbacks.
@@ -415,7 +415,7 @@ main font's size.
 :CUSTOM_ID: bitmap-fallback
 :END:
 
-Cozette (MIT), 6×15, ships as =/cozette.lolf=. [[file:../poc/bdf2font.lisp][=bdf2font.lisp=]] converts it from its BDF
+Cozette (MIT), 6×15, ships as =/cozette.lolf=. [[file:../tools/bdf2font.lisp][=bdf2font.lisp=]] converts it from its BDF
 into our own =.lolf= blob: magic =LF=, a width byte, a height byte, then 256 glyphs of
 one byte per row, *indexed by real codepoint*.
 
@@ -435,13 +435,13 @@ one byte per row, *indexed by real codepoint*.
 
 * 9. Testing it
 
-- *Host, the engine.* =sbcl --script poc/font-test.lisp= — 48 checks: the tables, cmap
+- *Host, the engine.* =sbcl --script tests/host/font-test.lisp= — 48 checks: the tables, cmap
   (both formats, agreeing), advances, rasterised coverage (a space is empty, =l= has a
   solid stem *and* grey edges, =g= descends, =O= keeps its hole, =é= is a composite),
   the cell at 18 px, clamping, the cache (one miss per distinct glyph, then hits; a new
   size misses again), blending, the bitmap fallback's magnification, a fallback face's icon fitted into the cell (skipped without a symbols font); then [[#font-object-glyph-cache][The FONT object, the glyph cache, and blending]]'s
   timings.
-- *Host, the pixels.* =poc/render-frame.lisp SUBJECT --size N= at 12, 18 and 28 — look
+- *Host, the pixels.* =tools/render-frame.lisp SUBJECT --size N= at 12, 18 and 28 — look
   at the frames; =-k "s-= s-="= replays the keys and shows the status line.
 - *Guest, the machine.* =LOL_GUEST_DISK=test-disk.img sbcl --script tests/guest/check-font.lisp=
   boots the image and presses the keys through QMP: the TTF loaded, the default size,
@@ -466,7 +466,7 @@ one byte per row, *indexed by real codepoint*.
 | a character the font lacks          | =fallback-glyph=, =add-font-fallback= ([[file:../poc/canvas.lisp][canvas.lisp]])      |
 | where the size is kept               | =setting=, =save-setting= ([[file:../initramfs/settings.lisp][settings.lisp]])                        |
 | which file ships                     | step 2a′ of [[file:../build.sh][build.sh]]; [[file:../initramfs/initramfs.sbcl.list][initramfs.sbcl.list]]                        |
-| the pixels reach the screen          | [[file:../poc/fb.lisp][fb.lisp]] / [[file:../poc/x11.lisp][x11.lisp]] + [[file:framebuffer.org][framebuffer.org]]                             |
+| the pixels reach the screen          | [[file:../poc/fb.lisp][fb.lisp]] / [[file:../host/x11.lisp][x11.lisp]] + [[file:framebuffer.org][framebuffer.org]]                             |
 
 * 11. Gotchas, and what was ruled out
 :PROPERTIES:

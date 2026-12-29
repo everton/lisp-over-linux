@@ -380,9 +380,9 @@ every Debian screen locker runs through PAM — password on stdin, exit 0 for ri
   whatever =unix_chkpwd= takes. The answer — =ok=, =fail= or =error: …= — is one line
   in =/tmp/lol-auth.status=, written as the user; a failed step of the way in says
   which (=error: entering the host's root: bind /dev failed=).
-- *Tested* by =poc/lock-test.lisp=, which runs the real =do_auth=
-  ([[file:../poc/rootd-auth-harness.c][=poc/rootd-auth-harness.c=]]) under =unshare -rm= against a fake host root and a
-  stand-in =unix_chkpwd= ([[file:../poc/fake-chkpwd.c][=poc/fake-chkpwd.c=]]): right, wrong, a symlink planted at the
+- *Tested* by =tests/host/lock-test.lisp=, which runs the real =do_auth=
+  ([[file:../tests/support/rootd-auth-harness.c][=tests/support/rootd-auth-harness.c=]]) under =unshare -rm= against a fake host root and a
+  stand-in =unix_chkpwd= ([[file:../tests/support/fake-chkpwd.c][=tests/support/fake-chkpwd.c=]]): right, wrong, a symlink planted at the
   FIFO's path, a plain file there. The real =unix_chkpwd= against the real shadow
   needs the laptop.
 

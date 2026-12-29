@@ -17,7 +17,7 @@
 ;;;;   /to?URL    302 -> URL (any origin: the cross-origin redirect)
 ;;;;   anything else: 404
 ;;;;
-;;;; Used by poc/http-test.lisp (loopback, on the host) and by check-net.lisp (the
+;;;; Used by tests/host/http-test.lisp (loopback, on the host) and by check-net.lisp (the
 ;;;; guest reaches the host's loopback at 10.0.2.2, QEMU SLIRP's alias for it).
 ;;;; Pure sb-bsd-sockets, one thread per connection. All original code, MIT.
 

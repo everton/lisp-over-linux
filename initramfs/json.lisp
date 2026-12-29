@@ -37,7 +37,7 @@
 ;;;; replacement character) rather than fail a whole API reply over one bad glyph.
 ;;;;
 ;;;; Pure, dependency-free, CL only: it loads into the image and into a bare host SBCL
-;;;; alike (host test: poc/json-test.lisp). Spec: RFC 8259.
+;;;; alike (host test: tests/host/json-test.lisp). Spec: RFC 8259.
 ;;;;
 ;;;; All original code, under this project's MIT licence.
 

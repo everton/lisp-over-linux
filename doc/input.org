@@ -825,11 +825,11 @@ buttons*.
 | wheel down | =EV_REL= =REL_WHEEL= value =-1= | =ButtonPress= detail =5=                               |
 | Ctrl held  | =EV_KEY= =KEY_LEFTCTRL= value 1 | the event's =state= bitmask                            |
 
-[[file:../poc/x11.lisp][=x11.lisp=]] decodes all of these (=:button-press= carries the button in
+[[file:../host/x11.lisp][=x11.lisp=]] decodes all of these (=:button-press= carries the button in
 =event-detail=). X *gives* the modifier state on every event, so the host needs no
 second keyboard fd — that asymmetry is why the guest has one.
 
-[[file:../poc/run-browser.lisp][=run-browser.lisp=]] dispatches on the button: 1 clicks, 4 and 5 call =browser-scroll=,
+[[file:../host/run-browser.lisp][=run-browser.lisp=]] dispatches on the button: 1 clicks, 4 and 5 call =browser-scroll=,
 and a =:motion= whose state carries =Button1Mask= calls =browser-drag=.
 
 * 8. What makes it work (kernel side)
@@ -881,7 +881,7 @@ in the cpio because =/dev= is devtmpfs, mounted by [[file:../initramfs/preinit.c
 | which button a pad press means           | [[file:../initramfs/fb-browser.lisp::defun pad-press-button][=pad-press-button=]]                                                |
 | press-and-drag selection                 | [[file:../poc/shell.lisp::defun browser-drag][=browser-drag=]], =*button-down*= in =read-mouse=                   |
 | notches -> lines                         | [[file:../poc/shell.lisp::defun browser-scroll][=browser-scroll=]], [[file:../poc/textview.lisp::defun tv-wheel][=tv-wheel=]]                                      |
-| the X11 equivalents                      | [[file:../poc/x11.lisp][=x11.lisp=]], [[file:../poc/run-browser.lisp][=run-browser.lisp=]]                                    |
+| the X11 equivalents                      | [[file:../host/x11.lisp][=x11.lisp=]], [[file:../host/run-browser.lisp][=run-browser.lisp=]]                                    |
 | the cursor bitmaps we draw ourselves     | =*cursor-shapes*= in [[file:../initramfs/fb-browser.lisp][=fb-browser.lisp=]] (arrow, hand, I-beam)      |
 
 There's no hardware cursor. No sprite, no overlay plane: =*cursor-x*= and =*cursor-y*=

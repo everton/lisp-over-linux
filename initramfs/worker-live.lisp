@@ -58,7 +58,7 @@
 ;;;;
 ;;;; On the host there is no /sbin/lisp to exec, so the "child" is a THREAD of this
 ;;;; process speaking the same protocol over two real pipes — and its views say so.
-;;;; poc/worker-live-test.lisp tests the protocol that way; check-worker.lisp boots
+;;;; tests/host/worker-live-test.lisp tests the protocol that way; check-worker.lisp boots
 ;;;; the image and proves the real thing.
 ;;;;
 ;;;; See file:../doc/processes.org::#live-worker-handles-pipe. All original code, MIT.

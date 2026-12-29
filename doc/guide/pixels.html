@@ -59,10 +59,10 @@ pixel itself into a Lisp vector and copies that vector to the screen. Input arri
   <!-- font -->
   <rect class="box" x="520" y="240" width="200" height="60" rx="6"/><text x="530" y="260" class="title">the font</text><text x="530" y="278" class="mono">mono.ttf, any size</text><text x="530" y="292" class="dim">fallback: cozette.lolf 6x15</text>
   <path class="edge" d="M620,240 V202" marker-end="url(#ar)"/><text x="626" y="226" class="lbl">load-font, once</text>
-  <rect class="box" x="260" y="240" width="210" height="60" rx="6"/><text x="270" y="260" class="title">poc/bdf2font.lisp</text><text x="270" y="278" class="dim">BDF → .lolf (host, at</text><text x="270" y="292" class="dim">development time)</text>
+  <rect class="box" x="260" y="240" width="210" height="60" rx="6"/><text x="270" y="260" class="title">tools/bdf2font.lisp</text><text x="270" y="278" class="dim">BDF → .lolf (host, at</text><text x="270" y="292" class="dim">development time)</text>
   <path class="edge dash" d="M470,270 H518" marker-end="url(#ar)"/>
   <text x="20" y="340" class="lbl">No morph calls a backend. Each draws into the canvas it is given (the screen's, or a window's backing store); whoever owns the loop</text>
-  <text x="20" y="356" class="lbl">decides where the screen's goes: run-browser-fb (guest), poc/run-browser.lisp (X11 host), poc/render-frame.lisp (file). Same pixels.</text>
+  <text x="20" y="356" class="lbl">decides where the screen's goes: run-browser-fb (guest), host/run-browser.lisp (X11 host), tools/render-frame.lisp (file). Same pixels.</text>
 </svg>
 <figcaption>One pixel format serves every output. That is why a frame rendered on the host with
 <code>render-frame.lisp</code> shows exactly what the guest shows.</figcaption>
@@ -92,7 +92,7 @@ pixel itself into a Lisp vector and copies that vector to the screen. Input arri
   <li><a class="ref" data-ref="poc/fb.lisp#blit-fb" href="../../poc/fb.lisp"><code>blit-fb</code><span class="loc">poc/fb.lisp:111</span></a> pins the pixel vector (so the GC cannot move it during the
     syscall) and issues one <code>pwrite</code> for a full frame. <a class="ref" data-ref="poc/fb.lisp#with-graphics-console" href="../../poc/fb.lisp"><code>with-graphics-console</code><span class="loc">poc/fb.lisp:48</span></a>
     puts the VT in <code>KD_GRAPHICS</code> so the kernel console stops drawing over us.</li>
-  <li><a class="ref" data-ref="poc/x11.lisp#present" href="../../poc/x11.lisp"><code>present</code><span class="loc">poc/x11.lisp:254</span></a> is the host twin: the X11 wire protocol over a Unix socket,
+  <li><a class="ref" data-ref="host/x11.lisp#present" href="../../host/x11.lisp"><code>present</code><span class="loc">host/x11.lisp:254</span></a> is the host twin: the X11 wire protocol over a Unix socket,
     written in Lisp. It is deliberately <em>not</em> in the image.</li>
   <li>The pointer is not part of the frame. <a class="ref" data-ref="initramfs/fb-browser.lisp#put-cursor" href="../../initramfs/fb-browser.lisp"><code>put-cursor</code><span class="loc">initramfs/fb-browser.lisp:1425</span></a> composites
     it on top, and <a class="ref" data-ref="initramfs/fb-browser.lisp#move-cursor" href="../../initramfs/fb-browser.lisp"><code>move-cursor</code><span class="loc">initramfs/fb-browser.lisp:1491</span></a> repairs only the old and new
@@ -131,7 +131,7 @@ pointer is open at once, and devices plugged in later are picked up.</p>
 <figcaption>One <code>poll</code> over the tty, the watch and every device. The kernel keeps one shift state for all
 keyboards, so the browser's modifiers are the OR of every keyboard's held keys too: Ctrl on the external keyboard plus a
 touchpad click is a Ctrl-click. Under X11 on the host the same four shell entry points are fed from X events instead
-(<code>poc/run-browser.lisp</code>). Either way the loop only decodes: the world routes each event to the morph it is
+(<code>host/run-browser.lisp</code>). Either way the loop only decodes: the world routes each event to the morph it is
 for (<a class="ref" data-ref="poc/morph.lisp#world-dispatch" href="../../poc/morph.lisp"><code>world-dispatch</code><span class="loc">poc/morph.lisp:749</span></a>).</figcaption>
 </figure>
 <ul>

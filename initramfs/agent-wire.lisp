@@ -10,7 +10,7 @@
 ;;;;   a blank line (the WHATWG "server-sent events" format, the one a browser's
 ;;;;   EventSource reads). SSE-FEED takes the body's bytes AS THEY ARRIVE — in
 ;;;;   arbitrary pieces, a line or a multi-byte character cut anywhere — and calls back
-;;;;   once per complete event. Pure; host-tested (poc/agent-test.lisp).
+;;;;   once per complete event. Pure; host-tested (tests/host/agent-test.lisp).
 ;;;;
 ;;;; Until HTTP-REQUEST landed, this file also carried a plain-http stand-in with the
 ;;;; same signature, so the agent could be written and tested in parallel; it was

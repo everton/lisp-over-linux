@@ -411,7 +411,7 @@ conversion, no swizzle: =#x00RRGGBB= was chosen for exactly that.
 - *The pad byte lands last* because it's the *top* byte of the value — hence
   =#x00RRGGBB=, not =#xRRGGBB00=.
 - *A portability assumption.* On a big-endian machine every colour would be wrong.
-  The project is x86-only, so we take it. ([[file:../poc/x11.lisp][=poc/x11.lisp=]] is where byte order stops
+  The project is x86-only, so we take it. ([[file:../host/x11.lisp][=host/x11.lisp=]] is where byte order stops
   being free: X11 carries an explicit byte-order flag, and we declare =l=.)
 
 ** 9.3 KD_GRAPHICS — telling fbcon to stand down
@@ -433,7 +433,7 @@ kernel side is [[file:../linux/drivers/tty/vt/vt_ioctl.c::case KDSETMODE][=drive
 
 It's [[#fbcon-turning-printk-format][fbcon — turning printk/format into pixels]]'s mirror image: [[#fbcon-turning-printk-format][fbcon — turning printk/format into pixels]] turns fbcon *on* so text appears; this turns it off so it
 doesn't vandalise our pixels. Used by =run-browser-fb= ([[file:../initramfs/fb-browser.lisp][fb-browser.lisp]]) around its
-event loop, and by =poc/run-guest.lisp=.
+event loop, and by =host/run-guest.lisp=.
 
 ** 9.4 DONE: the blit is a single copy
 :PROPERTIES:

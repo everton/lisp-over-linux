@@ -7,7 +7,7 @@
 ;;;; they change, and can never disagree with the text. That is the one property of
 ;;;; Org this file is built to keep. Design and the subset chosen: doc/org.org.
 ;;;;
-;;;; Five things live here, all pure and host-testable (sbcl --script poc/org-test.lisp):
+;;;; Five things live here, all pure and host-testable (sbcl --script tests/host/org-test.lisp):
 ;;;;
 ;;;;   1. The READER — each line classified by its first characters (ANALYZE), the
 ;;;;      headlines with their keyword, priority, title and tags, the blocks a line is
@@ -537,7 +537,7 @@
 ;;; keep the old ones (and compare).
 ;;;
 ;;; The cycles are Org's, read in org-cycle.el and checked against Emacs 30.2 /
-;;; Org 9.7.11 in batch mode (poc/org-test.lisp reproduces each answer):
+;;; Org 9.7.11 in batch mode (tests/host/org-test.lisp reproduces each answer):
 ;;;   TAB on a headline: FOLDED -> CHILDREN -> SUBTREE -> FOLDED. CHILDREN shows the
 ;;;     headline's own entry and its children's headlines, each folded. A headline
 ;;;     with no children goes FOLDED <-> SUBTREE. Moving on to SUBTREE needs the TAB
@@ -789,7 +789,7 @@
 ;;; Org Babel does (file:../doc/org.org::#running-src-block). Running is the shell's
 ;;; business; WHERE the answer goes is pure text, and is Org's: each rule below is an
 ;;; answer Emacs 30.2's Org 9.7.11 gave in batch mode (org-ctrl-c-ctrl-c on a fixture,
-;;; org-confirm-babel-evaluate nil), reproduced by poc/org-test.lisp.
+;;; org-confirm-babel-evaluate nil), reproduced by tests/host/org-test.lisp.
 
 (defun src-block-at (doc line)
   "When LINE is inside a source block of DOC — its #+begin_src and #+end_src lines

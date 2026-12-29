@@ -55,8 +55,8 @@ was checked on the host rather than in the guest, the exercise says so.</p>
     tree is on the disk, SBCL's own <code>list.lisp</code> source.</p>
 </details>
 <details class="exercise"><summary>3 · Render a frame on the host <em>(host)</em></summary>
-  <pre><code>sbcl --script poc/render-frame.lisp tour -s 1280x800 -o /tmp/t.ppm
-sbcl --script host-client/ppm2png.lisp /tmp/t.ppm /tmp/t.png</code></pre>
+  <pre><code>sbcl --script tools/render-frame.lisp tour -s 1280x800 -o /tmp/t.ppm
+sbcl --script tools/ppm2png.lisp /tmp/t.ppm /tmp/t.png</code></pre>
   <p class="expect">The tour list with stop 01's preview on the right. About 20 rows say "… is not in this image",
     because render-frame does not load <code>fb-browser.lisp</code>, the shell's input half, or the network. That is
     expected (<a href="verify.html">How to verify things</a>). Add <code>-k "down down down down down ret"</code> to see

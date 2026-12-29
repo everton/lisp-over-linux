@@ -22,7 +22,7 @@
 ;;;;   4. A (debug 0) frame: nothing settable, and the note says why; C-g aborts.
 ;;;;
 ;;;; Host-side companion, with the cases this cannot reach by typing (the fixnum
-;;;; guard, closures, a value computed in the frame): poc/frame-locals-test.lisp.
+;;;; guard, closures, a value computed in the frame): tests/host/frame-locals-test.lisp.
 ;;;; Run ./build.sh first; this boots iso_root as is.
 ;;;;
 ;;;; All original code, under this project's MIT licence.

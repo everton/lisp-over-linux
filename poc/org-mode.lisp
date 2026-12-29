@@ -25,7 +25,7 @@
 ;;;;
 ;;;; Every behaviour below that Org has, it has as Org does — checked against Emacs
 ;;;; 30.2 with its Org 9.7.11 in batch mode; the pure part's answers are asserted by
-;;;; poc/org-test.lisp, the keys by check-org.lisp in the guest.
+;;;; tests/host/org-test.lisp, the keys by check-org.lisp in the guest.
 
 (in-package :cl-user)
 

@@ -5,7 +5,7 @@
 ;;;; framebuffer or X11 — only rectangles, a canvas to draw into and events to route.
 ;;;; The browser's side (the tiled shell as a tree of morphs, trails torn off into
 ;;;; windows) is poc/morphic.lisp; the loops that feed events in and send pixels out are
-;;;; initramfs/fb-browser.lisp (the guest) and poc/run-browser.lisp (X11).
+;;;; initramfs/fb-browser.lisp (the guest) and host/run-browser.lisp (X11).
 ;;;;
 ;;;; In one paragraph, the vocabulary (Maloney & Smith, UIST 1995, carried into
 ;;;; Squeak): a MORPH is an object that is on screen — it has BOUNDS, an OWNER and

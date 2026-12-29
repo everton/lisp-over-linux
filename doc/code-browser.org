@@ -157,7 +157,7 @@ we already speak (=sb-bsd-sockets=). CLX proves a Lisp client needs no C, and si
 we do all our own drawing we need only a slice of the protocol: the handshake,
 =CreateWindow=, =MapWindow=, =CreateGC=, =PutImage=, and decoding =KeyPress= /
 =ButtonPress= / =MotionNotify= / =Expose=. A few hundred lines, not a port of CLX
-([[file:../poc/x11.lisp][poc/x11.lisp]], [[file:x11.org][x11.org]]). It buys:
+([[file:../host/x11.lisp][host/x11.lisp]], [[file:x11.org][x11.org]]). It buys:
 
 1. *A real dev loop.* The browser runs in a window on the desktop from a plain host
    =sbcl= — no QEMU, no reboot.
@@ -323,7 +323,7 @@ under the =/home= the guest mounts ([[file:storage.org][storage.org]]).
 
 It shows the *top-level form*, honestly: =mapcar= isn't a =defun= in SBCL but one line
 of a =macrolet= in =list.lisp= that stamps out all six mappers. Against 2.6.8
-(=poc/sbcl-source-test.lisp=, 23 checks), *893 of the 935* defined external CL symbols
+(=tests/host/sbcl-source-test.lisp=, 23 checks), *893 of the 935* defined external CL symbols
 resolve. The 42 that don't are 39 special operators and built-in types (SBCL records
 no location; the view says so) and three =defstruct=-generated names
 (=random-state-p=, =synonym-stream-symbol=, =broadcast-stream-streams=) that never
@@ -462,7 +462,7 @@ at each position, and an EQL specializer is the LIST =(EQL OBJECT)=.
 [[file:../media/screenshots/matrix-documentation-2026-09-14.png]]
 
 /=documentation='s matrix: eleven EQL columns beside the class =t=, and the gap at
-=symbol= × ='t= is real. =sbcl --script poc/render-frame.lisp matrix:DOCUMENTATION -s
+=symbol= × ='t= is real. =sbcl --script tools/render-frame.lisp matrix:DOCUMENTATION -s
 1280x800=./
 
 =label-text= in [[file:../poc/widgets.lisp][=poc/widgets.lisp=]] draws axis labels:
@@ -668,7 +668,7 @@ Its view says so (=view-package=, which the shell binds as =*package*= around a 
 =pane-package=). So its primer is bare words, a new rule is just =(defmethod
 stage-enact ((tag (eql :near-miss)) stage a b) …)=, and Do it, Print it, Accept, =Tab=,
 =M-.= and a drop agree on what a bare word means. Every other Workspace reads in
-=CL-USER=. Host test: [[file:../poc/stage-workspace-test.lisp][=poc/stage-workspace-test.lisp=]] (17 checks, through the real
+=CL-USER=. Host test: [[file:../tests/host/stage-workspace-test.lisp][=tests/host/stage-workspace-test.lisp=]] (17 checks, through the real
 keys). The "stage" row in =collide='s view comes through present.lisp's
 =*stage-subject-fn*= hook, which =lol.stage= sets.
 
@@ -1047,7 +1047,7 @@ For a word in the Workspace:
 - *Code and Inspect are the two halves.* Code opens the drawing function's definition,
   editable; =C-c C-c= recompiles it, so every pane drawn by it changes on the next
   frame. Inspect, with settable fields, changes this one instance.
-- *Headless preview:* =sbcl --script poc/render-frame.lisp workspace --halo 80,226,1=
+- *Headless preview:* =sbcl --script tools/render-frame.lisp workspace --halo 80,226,1=
   draws the halo there on layer 1 and lists the layers.
 
 *** Buttons, gestures and the chooser
@@ -1166,7 +1166,7 @@ don't all fit, shows the run =visible-tabs= picks: from the first tab while that
 the active one, else the longest run ending at it, so =SuperL-Tab= walks the run along.
 A =…N= button at each end says how many tabs it hides. Either button, or =SuperL-t=,
 opens =open-tab-list=: every trail in tab order, a windowed one marked =(window)=.
-Host-tested by =poc/morphic-test.lisp= ("more tabs than fit").
+Host-tested by =tests/host/morphic-test.lisp= ("more tabs than fit").
 
 ** The Spotter
 :PROPERTIES:
@@ -1206,7 +1206,7 @@ like =colorize-lisp=. =./tools/refresh-screenshot.sh --scene spotter=./
   file manager there (on a file: its folder, with it selected). =./= is relative to the
   focused file manager's folder ([[file:file-manager.org::#spotter-reads-paths][file-manager.org, The Spotter reads paths]]).
 - *Backend-blind.* The input is the =open-spotter= overlay ([[file:../poc/overlays.lisp][poc/overlays.lisp]]), so the
-  palette renders on the host: =sbcl --script poc/render-frame.lisp modules --spotter
+  palette renders on the host: =sbcl --script tools/render-frame.lisp modules --spotter
   coll=.
 
 ** Keys: two non-colliding layers
@@ -1302,7 +1302,7 @@ identical frame (verified pixel for pixel).
   pinned with =⇧↵= stays, because pinning is a decision (=pane-side-pinned=).
 - *One way back.* =C-g=, =←= in a side list, a click on the list, =↵= in a side list and
   =SuperL-o= all go through =unfocus-side=, which also brings the live preview back
-  (=poc/morphic-test.lisp= checks it).
+  (=tests/host/morphic-test.lisp= checks it).
 - *=←= isn't =→='s pair.* =←= remains "back" (leaves the frame); in a *text* right
   column it moves the caret. =C-g= is the portable way out of anything.
 - *The same rule for the pointer.* A plain click in the unfocused half is a focus move
@@ -1391,7 +1391,7 @@ pure Lisp: no kernel option we lack, no C, no library.
 
 The same browser runs on the host from a plain =sbcl=, presenting through the
 pure-Lisp X11 client into a desktop window: real keyboard and mouse, no QEMU, no
-reboot. [DONE — [[file:../poc/x11.lisp][=poc/x11.lisp=]], [[file:x11.org][x11.org]].]
+reboot. [DONE — [[file:../host/x11.lisp][=host/x11.lisp=]], [[file:x11.org][x11.org]].]
 
 The client lives in [[file:../poc/][poc/]], not =host-client/=: it isn't a host tool like the C
 =lol-repl-client=, but one of =canvas.lisp='s two backends, the sibling of
@@ -1399,7 +1399,7 @@ The client lives in [[file:../poc/][poc/]], not =host-client/=: it isn't a host 
 =LISP_SOURCES=.
 
 A third, headless backend renders a frame to an image file:
-=sbcl --script poc/render-frame.lisp SUBJECT= ([[file:../poc/README.org][poc/README.org]], "Verifying a visual
+=sbcl --script tools/render-frame.lisp SUBJECT= ([[file:../host/README.org][host/README.org]], "Verifying a visual
 change").
 
 ** 6.2 What we must write ourselves
@@ -1437,7 +1437,7 @@ handed. So font choice is data, and adding a backend is additive.
   symbol macros). *Rule for all new code:* never hard-code a cell size; ask =char-w= /
   =line-h= (or =+row-h+=) at draw time.
 - *The bitmap fallback.* *Cozette (MIT)*, baked into our =.lolf= blob
-  ([[file:../poc/cozette.lolf][poc/cozette.lolf]], 6×15) by the build-host converter [[file:../poc/bdf2font.lisp][poc/bdf2font.lisp]] (BDF →
+  ([[file:../poc/cozette.lolf][poc/cozette.lolf]], 6×15) by the build-host converter [[file:../tools/bdf2font.lisp][tools/bdf2font.lisp]] (BDF →
   blob), like =alien.rgba= ([[file:framebuffer.org][[[file:framebuffer.org::#drawing-image-corner][framebuffer.org, Drawing an image (the Land-of-Lisp alien) in a corner]]]]). It indexes glyphs by *real
   codepoint*, which prevents the =·=→=Ö= class of bug. Its licence ships beside it
   (=cozette-LICENSE.txt=). Used when no TrueType file loads; it resizes by integer
@@ -1655,7 +1655,7 @@ Lisp, and the identical buffer on =/dev/fb0=. Damage tracking arrived with Morph
   click landing a gutter-width right of the pointer; a click computing row /N/ from /y/
   after section headers shifted the rows). A hit map can't disagree with the picture.
   The refactor was proved neutral by rendering the standard frames before and after
-  with [[file:../poc/render-frame.lisp][render-frame.lisp]] and diffing.
+  with [[file:../tools/render-frame.lisp][render-frame.lisp]] and diffing.
 - *Scrolling is looking.* A list has a viewport independent of its selection: the wheel
   moves =PANE-TOP= with =PANE-FOLLOW= off; touching the selection re-attaches the view.
   The re-arming happens in =set-pane-sel= (the one door onto =pane-sel=), not in the
@@ -1706,7 +1706,7 @@ debugger and a restart's value flows back.
   Verified in the guest: =(view-kind (present (subj-defn 'draw-alien :function)))= →
   =:SOURCE=; =(commands-for …)= → Senders, Disassemble, Inspect with =surfaces (:MENU
   :KEY :HALO)=; xref drilling back to =draw-alien=.
-- *The accordion shell* ([[file:../poc/shell.lisp][poc/shell.lisp]], host runner [[file:../poc/run-browser.lisp][poc/run-browser.lisp]]):
+- *The accordion shell* ([[file:../poc/shell.lisp][poc/shell.lisp]], host runner [[file:../host/run-browser.lisp][host/run-browser.lisp]]):
   breadcrumb bars for ancestors, the deepest pane expanded (lists, or the
   syntax-coloured text view for source), drill on =↵=/click, back on a breadcrumb,
   =commands-for= in the status line. It *browses its own source* (registry, model,
@@ -1768,7 +1768,7 @@ registry can. The lists walk =*REGISTRY*=, =READ=ing each captured form and matc
   anything inside SBCL. The live debugger is the authority.
 - Reached from any condition class view ("signallers, handlers & restarts");
   =(show-condition 'foo)= is the REPL twin.
-- /Verified/ (=poc/render-frame.lisp condition:division-by-zero= and headless):
+- /Verified/ (=tools/render-frame.lisp condition:division-by-zero= and headless):
   =DIVISION-BY-ZERO= reports "arithmetic error DIVISION-BY-ZERO signalled", nothing
   signals it, and its Handlers are exactly the =ignore-errors= sites (=handler-case= on
   =ERROR=, a supertype). =SIMPLE-ERROR='s signallers are =LOAD-FONT= and =LOAD-PSF=, the
@@ -1902,7 +1902,7 @@ status.
   the trail closes the page, and a popup becomes a new trail. =SuperL-b= opens one; the
   Spotter offers "open URL", "search the web" and the open tabs. The pane takes every
   non-=SuperL= key. It added one generic piece: =*fb-services*= in fb-browser.lisp, other
-  fds that wake the poll. Tested by [[file:../poc/web-test.lisp][poc/web-test.lisp]] and [[file:../tests/guest/check-web.lisp][check-web.lisp]].
+  fds that wake the poll. Tested by [[file:../tests/host/web-test.lisp][tests/host/web-test.lisp]] and [[file:../tests/guest/check-web.lisp][check-web.lisp]].
 - *The agent* [DONE — [[file:agent.org][agent.org]]]. An LLM client in the image whose tools are
   this browser's own layers (=source-of=, =senders=, =class-info=, =accept-source=). One
   new verb: =C-c C-a= /Ask it/ on any pane (=C-c ?= too, since on a function's inspector

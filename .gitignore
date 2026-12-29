@@ -18,8 +18,8 @@ initramfs/lisp-init
 iso_root/initramfs.cpio
 # a copy of the kernel bzImage, ~2M:
 iso_root/efi/boot/bootx64.efi
-# compiled from host-client/lol-repl-client.c (host tool; build with cc):
-host-client/lol-repl-client
+# compiled from tools/lol-repl-client.c (host tool; build with cc):
+tools/lol-repl-client
 
 # --- QEMU test / run scratch (build.sh --run) ---
 ovmf_vars_test.fd
@@ -38,7 +38,7 @@ screen.png
 # --- Local tooling state ---
 .claude/settings.local.json
 
-# graphics POC build outputs (poc/build-poc.sh)
+# graphics POC build outputs (host/build-poc.sh)
 poc/out/
 poc/screen-fb.png
 

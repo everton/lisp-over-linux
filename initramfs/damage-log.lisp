@@ -7,7 +7,7 @@
 ;;;; repaints a line; an idle screen repaints nothing; so the log is small and costs
 ;;;; almost nothing while you talk. This file is only the FORMAT — writing records and
 ;;;; reading them back into a canvas — so a host test can prove the round trip pixel
-;;;; for pixel (poc/damage-log-test.lisp); recorder.lisp does the threads and ffmpeg.
+;;;; for pixel (tests/host/damage-log-test.lisp); recorder.lisp does the threads and ffmpeg.
 ;;;;
 ;;;; A .dmg file, all numbers little-endian:
 ;;;;

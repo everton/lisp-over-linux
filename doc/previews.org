@@ -9,7 +9,7 @@ Code: [[file:../poc/inflate.lisp][poc/inflate.lisp]] (package =LOL.INFLATE=) ·
 [[file:../poc/image.lisp][poc/image.lisp]] (package =LOL.IMAGE=) ·
 [[file:../poc/stbi-shim.c][poc/stbi-shim.c]] + [[file:../poc/build-stbi.sh][poc/build-stbi.sh]] (the one C part) ·
 [[file:../poc/vendor/README][poc/vendor/]] (the vendored =stb_image.h=) · test:
-[[file:../poc/image-test.lisp][poc/image-test.lisp]] (=sbcl --script poc/image-test.lisp=).
+[[file:../tests/host/image-test.lisp][tests/host/image-test.lisp]] (=sbcl --script tests/host/image-test.lisp=).
 
 The file manager ([[file:file-manager.org][file-manager.org]]) previews almost everything that can have a
 preview. Text is easy. Pictures aren't: every image format is a compressed
@@ -63,7 +63,7 @@ Three rules shape the API, all because the caller is PID 1:
 :END:
 
 [[file:../poc/inflate.lisp][poc/inflate.lisp]] is the reading half; [[file:../poc/deflate.lisp][poc/deflate.lisp]] (=lol.deflate=, used by
-[[file:../host-client/png.lisp][host-client/png.lisp]] and the log archives) writes DEFLATE. PNG needs it (every
+[[file:../tools/png.lisp][tools/png.lisp]] and the log archives) writes DEFLATE. PNG needs it (every
 PNG's pixels are a zlib stream), and so do the file manager's =.gz= and =.tar.gz=
 previews, so it's its own package.
 
@@ -134,7 +134,7 @@ the test flips and truncates a gzip 200 ways and checks nothing else ever escape
 =:max-output= stops inflating at a size instead of trusting one. The file manager's
 =.gz= preview passes 64 MB. Checking the gzip trailer isn't enough: its size is mod
 2^32, covers only the last member, and is whatever the file says.
-=poc/files-test.lisp= builds 100 MB of zeros (about 100 KB compressed) with a
+=tests/host/files-test.lisp= builds 100 MB of zeros (about 100 KB compressed) with a
 trailer claiming 16 bytes, and the preview stops at the cap. The PNG decoder passes
 the size its header implies.
 
@@ -424,7 +424,7 @@ How it's wired into the image:
 
 * 12. How it is tested
 
-[[file:../poc/image-test.lisp][poc/image-test.lisp]] generates every fixture on the fly with ImageMagick into a
+[[file:../tests/host/image-test.lisp][tests/host/image-test.lisp]] generates every fixture on the fly with ImageMagick into a
 temporary directory: one 301x203 picture (odd on purpose: every row-padding and
 partial-block edge gets exercised) with a plasma, hard-edged shapes, and an
 alpha-gradient twin, written in 78 variants — PNG in all colour types and

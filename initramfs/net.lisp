@@ -357,7 +357,7 @@
 ;;; supervisor menu's `t' toggles it by hand.
 ;;;
 ;;; We serve with the FULL line editor (editing-repl), not plain-repl: the host
-;;; client (host-client/lol-repl-client.c) puts the *host* terminal in raw mode
+;;; client (tools/lol-repl-client.c) puts the *host* terminal in raw mode
 ;;; and forwards keystrokes byte-by-byte, so the editor here receives arrows etc.
 ;;; and drives history/editing remotely — the redraw escapes go back to the
 ;;; client's terminal. No PTY needed (see file:../doc/networking.org::#exposing-repl-over-network).

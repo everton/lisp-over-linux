@@ -5,7 +5,7 @@
 ;;;; renames and deletes things on the user's real disk. This file is its headless
 ;;;; half, built the way model.lisp was: no pixels, no keys, every
 ;;;; function REPL-testable on the host against a scratch directory
-;;;; (poc/files-test.lisp does exactly that). The views live in file-views.lisp,
+;;;; (tests/host/files-test.lisp does exactly that). The views live in file-views.lisp,
 ;;;; the keys and prompts in poc/file-manager.lisp. See doc/file-manager.org. Its
 ;;;; safe save, WRITE-FILE-ATOMICALLY (temp file + fsync + rename), is what every
 ;;;; module that writes under ~/.lol uses too (settings, the journal, the desk, ...).

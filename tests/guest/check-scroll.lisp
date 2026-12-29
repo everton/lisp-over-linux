@@ -2,7 +2,7 @@
 ;;;;
 ;;;;     sbcl --script tests/guest/check-scroll.lisp        ; exits 0 if all assertions pass
 ;;;;
-;;;; poc/render-frame.lisp checks what a frame LOOKS like. This checks what the
+;;;; tools/render-frame.lisp checks what a frame LOOKS like. This checks what the
 ;;;; machine DOES with real input, which no host render can: it boots the actual
 ;;;; image under QEMU, drives the framebuffer browser from outside — synthetic key
 ;;;; presses, and wheel events that QEMU's PS/2 mouse turns into genuine evdev

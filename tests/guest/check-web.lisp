@@ -446,7 +446,7 @@
            (let ((after (screen-octets))) (and before after (not (equalp before after)))))
     ;; (Not asked here whether Chrome's own popup stayed shut: WEB-JS from this REPL
     ;; thread waits for the browser's loop to deliver the answer, and the loop is
-    ;; inside the modal chooser — so the question times out. poc/web-test.lisp, with
+    ;; inside the modal chooser — so the question times out. tests/host/web-test.lisp, with
     ;; no modal loop, asserts the select is not :open.)
     )
   (qmp-key "down") (sleep 0.6)

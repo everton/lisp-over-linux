@@ -170,7 +170,7 @@ set them: =:model :max-tokens :effort :thinking-display :endpoint :fallbacks :wr
   =(present response)=: every content block, usage object and error body is a
   navigable tree in the same UI as everything else.
 - *Order is kept.* Request bodies must serialise byte for byte the same, or prompt
-  caching silently stops working; =poc/agent-test.lisp= checks two serialisations are
+  caching silently stops working; =tests/host/agent-test.lisp= checks two serialisations are
   equal.
 - *The writer refuses =nil=*, so an ambiguous value never reaches the wire.
 - *Surrogate pairs* are glued back together; a lone half reads as U+FFFD.
@@ -874,11 +874,11 @@ Trust would come in three stages, each stated out loud:
 :CUSTOM_ID: testing
 :END:
 
-- *[[file:../poc/json-test.lisp][poc/json-test.lisp]]* (49 checks): the mapping, surrogates, key order surviving a
+- *[[file:../tests/host/json-test.lisp][tests/host/json-test.lisp]]* (49 checks): the mapping, surrogates, key order surviving a
   round trip.
-- *[[file:../poc/agent-test.lisp][poc/agent-test.lisp]]* (140 checks, 13 of them "bounded tools"): the whole client against the
+- *[[file:../tests/host/agent-test.lisp][tests/host/agent-test.lisp]]* (140 checks, 13 of them "bounded tools"): the whole client against the
   mock on loopback, with =HOME= pointed at a scratch directory. It loads =net=, =dhcp=,
-  =dns=, =sntp=, =tls= and =http= as =poc/http-test.lisp= does, so every request goes
+  =dns=, =sntp=, =tls= and =http= as =tests/host/http-test.lisp= does, so every request goes
   through the real =http-request=. Covers byte-equal serialisations, failures ([[#failure-reporting][Failure reporting]], steered
   by the mock's words =badkey=, =busy=, =cutoff=, plus a stubbed-empty routing table, an
   error in the transport, an unreadable key), frozen tools ([[#conversation-s-tools-never][A conversation's tools never change]]: begun read-only, moved to

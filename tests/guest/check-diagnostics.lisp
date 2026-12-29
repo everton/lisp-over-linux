@@ -22,7 +22,7 @@
 ;;;; idle check below covers its other half.
 ;;;;
 ;;;; Not checked here, and why: lose() exiting instead of waiting in LDB is shown on a
-;;;; plain SBCL by poc/session-log-test.lisp (killing PID 1 would end the run), and a
+;;;; plain SBCL by tests/host/session-log-test.lisp (killing PID 1 would end the run), and a
 ;;;; crash being recognised at the NEXT boot needs two boots (also host-tested).
 ;;;;
 ;;;; All original code, under this project's MIT licence.

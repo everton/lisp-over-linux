@@ -409,8 +409,8 @@
      "initramfs/json.lisp" "initramfs/agent-wire.lisp" "initramfs/agent.lisp" "initramfs/agent-ui.lisp"
      "initramfs/agent-tools.lisp" "initramfs/agent-store.lisp")
     ("host tools" "never in the image: the X11 backend, runners, the frame renderer, converters"
-     "poc/x11.lisp" "poc/run-browser.lisp" "poc/run-editor.lisp" "poc/run-host.lisp"
-     "poc/run-guest.lisp" "poc/scene.lisp" "poc/render-frame.lisp" "poc/bdf2font.lisp")))
+     "host/x11.lisp" "host/run-browser.lisp" "host/run-editor.lisp" "host/run-host.lisp"
+     "host/run-guest.lisp" "host/scene.lisp" "tools/render-frame.lisp" "tools/bdf2font.lisp")))
 
 (defun layer-of (file)
   (loop for (name nil . files) in +layers+ for i from 0
@@ -603,7 +603,8 @@
     ;; index EVERY Lisp file (tests and host tools too), so refs into them resolve
     (dolist (f (append files
                        (mapcar #'rel (directory (merge-pathnames "*.lisp" *root*)))
-                       (mapcar #'rel (directory (merge-pathnames "host-client/*.lisp" *root*)))))
+                       (mapcar #'rel (directory (merge-pathnames "tests/**/*.lisp" *root*)))
+                       (mapcar #'rel (directory (merge-pathnames "tools/*.lisp" *root*)))))
       (scan-file-defs (merge-pathnames f *root*)))
     (index-defs)
     (let* ((modules (remove-if (lambda (f) (ends-with "-test.lisp" f)) files))

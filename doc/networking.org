@@ -12,7 +12,7 @@ DNS resolver that also writes =/etc/resolv.conf= ([[#userland-half-reaching-netw
 =lol-rootd= ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]), HTTP/1.1 and HTTPS through the host's OpenSSL ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]), IPv6 by
 SLAAC ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]) — and Wi-Fi through the host's =wpa_supplicant= ([[#wi-fi][Wi-Fi]]), in use on real
 hardware. [[file:../tests/guest/check-net.lisp][=check-net.lisp=]] asserts it in the guest (34 checks, [[#testing][Testing it]]);
-[[file:../poc/http-test.lisp][=poc/http-test.lisp=]], [[file:../poc/dhcp-test.lisp][=poc/dhcp-test.lisp=]] and [[file:../poc/wifi-test.lisp][=poc/wifi-test.lisp=]] test the same
+[[file:../tests/host/http-test.lisp][=tests/host/http-test.lisp=]], [[file:../tests/host/dhcp-test.lisp][=tests/host/dhcp-test.lisp=]] and [[file:../tests/host/wifi-test.lisp][=tests/host/wifi-test.lisp=]] test the same
 code on the host. The network REPL on =:4005= ([[#exposing-repl-over-network][Exposing the REPL over the network]]) is off unless the boot asks for
 it.
 
@@ -167,7 +167,7 @@ a failed boot (=/tmp/lol-wifi= is gone by then). It's one of the session logs
 with the newest 30 kept, cut at 16 MB mid-session; a diskless boot writes to
 =/tmp/lol-log/= instead.
 
-The unicasting router is reproduced by [[file:../poc/dhcp-test.lisp][=poc/dhcp-test.lisp=]] ([[#testing][Testing it]]): one veth
+The unicasting router is reproduced by [[file:../tests/host/dhcp-test.lisp][=tests/host/dhcp-test.lisp=]] ([[#testing][Testing it]]): one veth
 cable, no root needed.
 
 ** (c) the default route, the lease, and names
@@ -346,7 +346,7 @@ as three calls); =:want :stream= wraps it in a Gray stream the caller closes.
 - *Credentials stay home.* A redirect to *another origin* (scheme, host or port)
   drops =Authorization=, =Proxy-Authorization=, =Cookie= and =X-Api-Key= first
   ([[file:../initramfs/http.lisp::defun strip-credentials][=strip-credentials=]]), so a server we never chose doesn't get the API key, and
-  an https→http hop doesn't send it in the clear. =poc/http-test.lisp= asserts
+  an https→http hop doesn't send it in the clear. =tests/host/http-test.lisp= asserts
   both directions against two loopback ports.
 - *Timeouts.* =SO_SNDTIMEO= (on Linux it bounds =connect()= too) and =SO_RCVTIMEO=
   per read. =:connect-timeout= bounds the connect alone when it should be shorter
@@ -382,7 +382,7 @@ make =/sbin/lisp= refuse to start without =/mnt/host=.
 
 Verified in the guest (=LOL_GUEST_HOSTROOT=1=): =https://example.com/= → 200 with
 its page, =https://expired.badssl.com/= refused as expired. On the host,
-=poc/http-test.lisp= also refuses badssl's wrong-host and self-signed certificates.
+=tests/host/http-test.lisp= also refuses badssl's wrong-host and self-signed certificates.
 
 *** Pitfall: interrupted is not timed out
 
@@ -411,7 +411,7 @@ query, an SNTP exchange or a =wpa_supplicant= request ended it as "no answer".
 - *The fix.* [[file:../initramfs/dhcp.lisp::defun socket-receive-patiently][=socket-receive-patiently=]] reads again after an =EINTR= until its own
   deadline; all four use it (=dhcp-receive= reports =:interrupted= and the attempt
   keeps listening). Plain HTTP writes retry =EINTR= too (=conn-write=).
-- *The proof.* =poc/http-test.lisp= proves the premise first: with another thread
+- *The proof.* =tests/host/http-test.lisp= proves the premise first: with another thread
   interrupting the reader every 100 ms, a plain receive returns NIL within 0.5 s,
   while the patient one waits out its 2 s deadline.
 
@@ -509,7 +509,7 @@ A listening socket whose stream is bound to =*standard-input*= /
   thread, and a later re-enable would hit =EADDRINUSE=.
 - *The full line editor, no guest PTY.* A socket peer isn't a terminal we can put
   in raw mode, but it needn't be. A host-side raw-forwarding client
-  ([[file:../host-client/lol-repl-client.c][=host-client/lol-repl-client.c=]], ~120 lines, any libc) puts the *host* terminal
+  ([[file:../tools/lol-repl-client.c][=tools/lol-repl-client.c=]], ~120 lines, any libc) puts the *host* terminal
   in raw mode and forwards keystrokes byte by byte, so
   [[file:../initramfs/line-editor.lisp::defun read-line-edited][=read-line-edited=]] receives escapes and the redraw escapes go back. The guest
   would need a PTY only to run *unmodified* programs.
@@ -518,8 +518,8 @@ A listening socket whose stream is bound to =*standard-input*= /
   never reaches the editor as a byte, since ISIG turns it into SIGINT); Ctrl-D on
   an empty line ends the session and the client disconnects.
 
-Connect from the host: build the client once (=cc -O2 -o host-client/lol-repl-client
-host-client/lol-repl-client.c=), then run =host-client/lol-repl-client= (defaults
+Connect from the host: build the client once (=cc -O2 -o tools/lol-repl-client
+tools/lol-repl-client.c=), then run =tools/lol-repl-client= (defaults
 to the =hostfwd= =127.0.0.1:4005=). No new kernel option and no native binary in
 the image; the client is host-only tooling, in C so it needs no host runtime.
 
@@ -828,11 +828,11 @@ is intermittent, one good restart proves little.
   - *Ruled out under QEMU:* importing the host's real NM profiles. QEMU runs as
     the user and 9p can't read root-only files, so the copy finds 0 profiles. The
     copy path is tested; the real import is checklist step 6.
-- [[file:../poc/http-test.lisp][=poc/http-test.lisp=]] — the same modules on the host: every body framing against
+- [[file:../tests/host/http-test.lisp][=tests/host/http-test.lisp=]] — the same modules on the host: every body framing against
   the loopback test server, DNS, HTTPS, three badssl certificates (wrong host,
   expired, self-signed) each refused *with its reason*, credential stripping, and
   the EINTR premise ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]).
-- [[file:../poc/dhcp-test.lisp][=poc/dhcp-test.lisp=]] — =dhcp.lisp= against a real kernel, without root, 10
+- [[file:../tests/host/dhcp-test.lisp][=tests/host/dhcp-test.lisp=]] — =dhcp.lisp= against a real kernel, without root, 10
   checks. It re-runs itself under =unshare -rn= (a user namespace owning a private
   network namespace) and builds a veth pair whose far end is in a *second*
   namespace, where a child copy of the script plays a router answering by
@@ -843,9 +843,9 @@ is intermittent, one good restart proves little.
   - *=rp_filter=.* A new namespace copies Debian's =rp_filter=2=, which drops every
     reply before the lease. The image runs with the kernel default of 0, and the
     test sets that.
-- [[file:../poc/wifi-test.lisp][=poc/wifi-test.lisp=]] — =wifi.lisp='s pure parts: keyfiles, SSID escapes, flags,
+- [[file:../tests/host/wifi-test.lisp][=tests/host/wifi-test.lisp=]] — =wifi.lisp='s pure parts: keyfiles, SSID escapes, flags,
   passphrase quoting, the tray item in each state.
-- =sbcl --script poc/render-frame.lisp network= renders the view headless (it
+- =sbcl --script tools/render-frame.lisp network= renders the view headless (it
   shows the *host's* interfaces and routes).
 
 * See also

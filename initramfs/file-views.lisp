@@ -282,7 +282,7 @@
       ((octets-at-p octets 0 "MZ") (values :binary "DOS/PE executable"))
       ((octets-at-p octets 0 '(#x36 #x04)) (values :binary "PSF1 console font"))
       ((octets-at-p octets 0 '(#x72 #xB5 #x4A #x86)) (values :binary "PSF2 console font"))
-      ((and (octets-at-p octets 0 "LF") (string= ext "lolf")) (values :binary "lolf bitmap font (poc/bdf2font.lisp)"))
+      ((and (octets-at-p octets 0 "LF") (string= ext "lolf")) (values :binary "lolf bitmap font (tools/bdf2font.lisp)"))
       ((octets-at-p octets 0 '(0 #x61 #x73 #x6D)) (values :binary "WebAssembly module"))
       ((octets-at-p octets 0 '(#xCA #xFE #xBA #xBE)) (values :binary "Java class / Mach-O fat binary"))
       ((octets-at-p octets 0 "OggS") (values :binary "Ogg media"))

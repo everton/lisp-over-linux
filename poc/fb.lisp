@@ -1,6 +1,6 @@
 ;;;; fb.lisp — the /dev/fb0 backend: lol.fb, the guest's presenter.
 ;;;;
-;;;; It began as the other half of the POC's proof (poc/run-guest.lisp) and is now
+;;;; It began as the other half of the POC's proof (host/run-guest.lisp) and is now
 ;;;; baked into the image: initramfs/fb-browser.lisp sends every frame through it.
 ;;;;
 ;;;; Note how little there is here. Presenting to the framebuffer is a copy: the

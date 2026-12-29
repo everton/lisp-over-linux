@@ -93,7 +93,7 @@ DO_BUILD=1
 MODE=repl
 SCENE=""
 # The named SCENES (--scene NAME) are the concept illustrations embedded in
-# doc/code-browser.org. Each is defined in host-client/drive-scene.lisp as a menu key
+# doc/code-browser.org. Each is defined in tools/drive-scene.lisp as a menu key
 # plus a deterministic key sequence; they are reproducible because the browser's
 # lists are alphabetical and its default selection is row 0. Keep this list and
 # the SCENES dict in the driver in step.
@@ -176,7 +176,7 @@ QPID=$!
 say "Driving the guest over QMP send-key (mode: $MODE)"
 SBCL_HOME="$MICRO/sbcl/obj/sbcl-home" "$MICRO/sbcl/src/runtime/sbcl" \
     --core "$MICRO/sbcl/output/sbcl.core" \
-    --script "$MICRO/host-client/drive-scene.lisp" "$QMP" "$PPM" "$MODE" "$SCENE"
+    --script "$MICRO/tools/drive-scene.lisp" "$QMP" "$PPM" "$MODE" "$SCENE"
 
 kill "$QPID" 2>/dev/null || true; QPID=""
 
@@ -184,7 +184,7 @@ kill "$QPID" 2>/dev/null || true; QPID=""
 say "Converting PPM -> PNG"
 SBCL_HOME="$MICRO/sbcl/obj/sbcl-home" "$MICRO/sbcl/src/runtime/sbcl" \
     --core "$MICRO/sbcl/output/sbcl.core" \
-    --script "$MICRO/host-client/ppm2png.lisp" "$PPM" "$PNG"
+    --script "$MICRO/tools/ppm2png.lisp" "$PPM" "$PNG"
 
 # ---- 5. install: archive under today's date, repoint the symlink -----------
 mkdir -p "$SHOTS"

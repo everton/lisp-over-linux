@@ -600,11 +600,11 @@ if [ "$DO_RUN" -eq 1 ]; then
   QPID=$!
   sleep "$WAIT"
 
-  # Screenshot + PNG, both in Lisp (host-client/screenshot.lisp -> qmp.lisp +
+  # Screenshot + PNG, both in Lisp (tools/screenshot.lisp -> qmp.lisp +
   # png.lisp). This used to be two blocks of embedded Python leaning on zlib, which
   # made python3 a hard dependency of a Lisp project for the sake of one conversion.
   SBCL_HOME="$SBCL/obj/sbcl-home" "$SBCL_RUNTIME" --core "$SBCL_CORE" \
-      --script "$MICRO/host-client/screenshot.lisp" \
+      --script "$MICRO/tools/screenshot.lisp" \
       "$QMP" "$SHOT_PPM" "$SHOT_PNG" || true
   kill "$QPID" 2>/dev/null || true
 

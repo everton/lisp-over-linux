@@ -118,7 +118,7 @@ second.
 =-device help= lists neither), so under =build.sh --run= the directory is empty and
 the tray shows only the clock — also the right answer on a desktop. The battery
 path is tested on the host against fake sysfs trees:
-=sbcl --script poc/sysinfo-test.lisp= ([[file:../poc/sysinfo-test.lisp][source]]).
+=sbcl --script tests/host/sysinfo-test.lisp= ([[file:../tests/host/sysinfo-test.lisp][source]]).
 
 * 3. Time: the CMOS clock, UTC, and a fixed offset
 

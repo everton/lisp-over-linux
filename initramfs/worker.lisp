@@ -36,7 +36,7 @@
 ;;;;      wants to hand back an arbitrary object.
 ;;;;
 ;;;; Runs on the host too: with no /sbin/lisp to exec, CALL-WORKER does the job
-;;;; in-process and says so, so poc/run-browser.lisp and render-frame.lisp keep
+;;;; in-process and says so, so host/run-browser.lisp and render-frame.lisp keep
 ;;;; working. The fallback is visible in the view, never silent.
 ;;;;
 ;;;; See file:../doc/processes.org::#scenario-peer-sends-view file:../doc/processes.org::#worked-example-shot-worker. All original code, MIT.

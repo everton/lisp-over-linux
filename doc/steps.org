@@ -95,7 +95,7 @@ that let you see the bindings.
 
 STEPS's best-known numbers are of this kind: TCP/IP in about 200 lines, because
 it implemented the part of the spec it needed. LoL makes the same move in
-[[file:../poc/x11.lisp][x11.lisp]]: an X11 client in about 310 lines, because "X is a protocol on a
+[[file:../host/x11.lisp][x11.lisp]]: an X11 client in about 310 lines, because "X is a protocol on a
 socket" ([[file:x11.org][x11.org]]). Ours has the same limits theirs did. It is a development
 backend that speaks only the messages we send, and it never ships in the image.
 
@@ -142,7 +142,7 @@ the rule list is at the top of the script:
 | ours        | the system we designed: supervisor, toolkit, browser, model, file manager, …                                                                                      |
 | conformance | protocol and format implementations: DEFLATE, the image decoders, TrueType, X11, DHCP, DNS, SNTP, HTTP, JSON, SSE, DevTools, the VT engine, Org's syntax, BDF, ANSI SGR, PNG writing, QMP, the stb_image shim, and the SBCL machine-code patch |
 | tests       | =check-*.lisp=, =*-test.lisp=, the guest harness                                                                                                                  |
-| tooling     | shell scripts, =host-client/=, the headless frame renderer                                                                                                        |
+| tooling     | shell scripts, =tools/=, the headless frame renderer                                                                                                        |
 | vendored    | =poc/vendor/= (=stb_image.h=), which we did not write                                                                                                             |
 
 Two snapshots: 2026-10-12 (kernel tag #26) and 2026-10-30 (tag #32):

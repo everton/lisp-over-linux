@@ -65,7 +65,7 @@ accent, the file and index heads a comment's grey, a commit's first line amber.
 :CUSTOM_ID: tests-limits
 :END:
 
-=poc/git-test.lisp= (25 checks) reads crafted porcelain (a rename, a path with a space,
+=tests/host/git-test.lisp= (25 checks) reads crafted porcelain (a rename, a path with a space,
 an unmerged file, ahead/behind) and drives a scratch repository through the real
 shell: the groups, a diff and its colours, =s= / =u=, =c= answered as Enter would,
 =git show=, a folder that is not a repository.

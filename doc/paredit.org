@@ -7,8 +7,8 @@ Sibling docs: [[file:clipboard.org][clipboard.org]] (the kill ring =C-k= feeds, 
 
 Code: [[file:../poc/paredit.lisp][poc/paredit.lisp]] (package =LOL.PAREDIT=, pure) · the glue in
 [[file:../poc/shell.lisp::defun paredit-key][poc/shell.lisp]] (=paredit-key=, =paredit-apply=, =toggle-paredit=) · tests:
-[[file:../poc/paredit-test.lisp][poc/paredit-test.lisp]] (171 checks) and
-[[file:../poc/paredit-shell-test.lisp][poc/paredit-shell-test.lisp]] (37, through the real keys).
+[[file:../tests/host/paredit-test.lisp][tests/host/paredit-test.lisp]] (171 checks) and
+[[file:../tests/host/paredit-shell-test.lisp][tests/host/paredit-shell-test.lisp]] (37, through the real keys).
 
 *Status: built, on by default.* Every editable Lisp text — the Workspace, a
 definition's source, a =.lisp= file — keeps its parentheses and strings balanced
@@ -183,18 +183,18 @@ paredit does.
 :CUSTOM_ID: tests
 :END:
 
-- [[file:../poc/paredit-test.lisp][poc/paredit-test.lisp]] — =sbcl --script poc/paredit-test.lisp=, 171 checks: every
+- [[file:../tests/host/paredit-test.lisp][tests/host/paredit-test.lisp]] — =sbcl --script tests/host/paredit-test.lisp=, 171 checks: every
   command on strings, the things that only look like parens (=#\)=, =")"=, =; )=,
   =#| ) |#=, =|a)b|=, =foo\)=), regions, and paredit.el's own examples from its
   command table, copied verbatim (=M-d= / =M-DEL= included); 25 forms indented as
   Emacs indents them, and each slurp and barf re-indenting what it moved.
-- [[file:../poc/paredit-shell-test.lisp][poc/paredit-shell-test.lisp]] — 37 checks through the real keys in a Workspace
+- [[file:../tests/host/paredit-shell-test.lisp][tests/host/paredit-shell-test.lisp]] — 37 checks through the real keys in a Workspace
   (=REPLAY-KEYS=, the world's event routing): typing, =C-k= into the clipboard and
   =C-y= back, =M-d= (twice: the kills append) and =M-DEL=, the C-arrows (a slurp
   re-indenting), =M-(= =M-s= =M-r=, =C-M-f= =C-M-u=, =C-q=, an unbalanced
   region refused, a slurp undone whole, and =C-c (= off and on. It replaces
   =save-setting=, so it never writes the real =~/.lol/settings=.
-- [[file:../poc/morphic-test.lisp][poc/morphic-test.lisp]] types a lone ="= to see the rows below repaint; it now
+- [[file:../tests/host/morphic-test.lisp][tests/host/morphic-test.lisp]] types a lone ="= to see the rows below repaint; it now
   types =C-q "=, since paredit would close the string.
 
 Not yet checked in the guest: no =check-*.lisp= drives paredit over QMP.

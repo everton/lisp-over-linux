@@ -228,7 +228,7 @@ it still has to do). Without a disk, steps 3 to 5 are skipped and the Lisp runs 
     shell, the file manager's keys, decoders. Also host-only runners, <code>x11.lisp</code> and
     <code>render-frame.lisp</code>.</td><td>Partly: whatever <code>LISP_SOURCES</code> lists
     (<a href="modules.html">module map</a> marks it).</td></tr>
-  <tr><td><code>host-client/</code></td><td>Host tools: QMP, PNG writer, the guest test harness, the net-REPL client.</td><td>Never.</td></tr>
+  <tr><td><code>tools/</code></td><td>Host tools: QMP, PNG writer, the headless frame renderer, the net-REPL client.</td><td>Never.</td></tr>
   <tr><td><code>check-*.lisp</code></td><td>Tests that boot the image in QEMU and check its state.</td><td>Never.</td></tr>
   <tr><td><code>doc/</code></td><td>The design documents (<code>.org</code>) and this guide (<code>doc/guide/</code>).</td><td>No.</td></tr>
   <tr><td><code>./linux</code>, <code>./sbcl</code></td><td>Gitignored symlinks to the kernel and SBCL trees (<code>deps.sh</code>).</td><td>Their outputs do.</td></tr>

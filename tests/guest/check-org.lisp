@@ -2,8 +2,8 @@
 ;;;;
 ;;;;     sbcl --script tests/guest/check-org.lisp        ; exits 0 if all assertions pass
 ;;;;
-;;;; What Org DOES is host-tested against Emacs (poc/org-test.lisp, the pure part;
-;;;; poc/org-mode-test.lisp, the shell). What only the guest can show is how its KEYS
+;;;; What Org DOES is host-tested against Emacs (tests/host/org-test.lisp, the pure part;
+;;;; tests/host/org-mode-test.lisp, the shell). What only the guest can show is how its KEYS
 ;;;; arrive on the bare console, and three of them needed work (file:../../doc/org.org::#keys-console):
 ;;;;
 ;;;;   - S-TAB: the console sends a plain Tab; the Shift comes from the keyboard's evdev
@@ -56,7 +56,7 @@
 (defun status () (probe "*browser-status*"))
 
 (defparameter +fixture+
-  ;; poc/org-test.lisp's folding fixture (Emacs's answers apply) without the blank
+  ;; tests/host/org-test.lisp's folding fixture (Emacs's answers apply) without the blank
   ;; lines before C — they would bring Org's blank-line rules into the M-RET checks,
   ;; which are host-tested — and with a link to C
   '("#+TITLE: fx" "preamble" "* A" "a body" "** A1" "a1 body" "" "** A2" "a2 body"

@@ -142,7 +142,7 @@ the truth. In order:
 | [[file:../initramfs/registry.lisp][=registry.lisp=]]          | =load-recording= + the definition registry (=source-of=, =senders=). Loaded first, plainly (not in =LISP_SOURCES=); its last form records its *own* source (=record-source=), since =load-recording= can't load the file that defines it               |
 | [[file:../initramfs/logcount-fix.lisp][=logcount-fix.lisp=]]      | *first* in =LISP_SOURCES=: patches SBCL's =LOGCOUNT= routine (broken in 2.6.8 to 2.6.10; 2.6.11 has the same fix, so there it only self-tests) for CPUs without POPCNT (QEMU's default qemu64), then self-tests with POPCNT off — without it, compiling arithmetic at runtime faults the guest ([[file:inspector-history.org::#runtime-arithmetic-did-compile][inspector-history.org, Runtime arithmetic did not compile in the guest (fixed)]]) |
 | [[file:../initramfs/lol-home.lisp][=lol-home.lisp=]]          | =~/.lol=: the /one/ place that names where things are kept (=lol-path=, =NIL= with no real home), and =migrate-lol-home=, which renames files from older XDG places into =~/.lol= ([[file:session-persistence.org::#where-things-live-when][session-persistence.org, Where things live, and when there is no disk]])                    |
-| [[file:../poc/deflate.lisp][=poc/deflate.lisp=]]       | =lol.deflate=: the DEFLATE / zlib / gzip *writer* (=inflate.lisp= is the reader) — gzips the previous boot's logs; =host-client/png.lisp= loads it too                                                                                                    |
+| [[file:../poc/deflate.lisp][=poc/deflate.lisp=]]       | =lol.deflate=: the DEFLATE / zlib / gzip *writer* (=inflate.lisp= is the reader) — gzips the previous boot's logs; =tools/png.lisp= loads it too                                                                                                    |
 | [[file:../initramfs/session-log.lisp][=session-log.lisp=]]       | =~/.lol/log=: the session log, the pulse and STALL watcher, unhandled errors ending only their thread, LDB off, fd 2 into =stderr.log=, per-boot archiving — early, so every later module can log ([[file:diagnostics.org][diagnostics.org]])                      |
 | [[file:../initramfs/sbcl-source.lisp][=sbcl-source.lisp=]]       | SBCL's *own* source, read on demand from the =./sbcl= tree on the mounted =/home= (logical =SYS:= path → file → the form at the recorded offset, cut out by a textual scanner) ([[file:code-browser.org][code-browser.org]], "Two kinds of subject")              |
 | [[file:../initramfs/model.lisp][=model.lisp=]]             | CLOS/introspection model: class DAG, GF/method graph, categories, inspector — closures-as-records, =all-instances=, =retention-path=, =eval-in-context=, a standing frame's locals as places + =restart-frame= ([[file:inspector-history.org][inspector-history.org]])  |
@@ -241,14 +241,14 @@ Which moves are safe (the full derived graph is [[file:guide/modules.html][the g
 Everything else is grouped for readability.
 
 *One implementation, two backends.* =build.sh= loads the =poc/= toolkit *straight
-out of =poc/=* — the same sources =sbcl --script poc/run-host.lisp= runs on the dev
-host ([[file:../poc/README.org][poc/README.org]]).
+out of =poc/=* — the same sources =sbcl --script host/run-host.lisp= runs on the dev
+host ([[file:../host/README.org][host/README.org]]).
 
 ** The network REPL
 
 - *Off at boot* unless QEMU's =fw_cfg= (or =lol.netrepl=1=) asks for it; menu =t=
   toggles it. It serves the full line editor over the socket; the host-side
-  raw-forwarding client is in =host-client/= ([[file:networking.org::#exposing-repl-over-network][networking.org, Exposing the REPL over the network]]).
+  raw-forwarding client is in =tools/= ([[file:networking.org::#exposing-repl-over-network][networking.org, Exposing the REPL over the network]]).
 - *Sockets are baked in.* =build.sh= runs =(require :sb-bsd-sockets)= at build time
   (=SBCL_HOME= pointed at the tree's =obj/sbcl-home=) before =save-lisp-and-die=, so
   sockets are frozen into =/sbin/lisp= and need no fasl at runtime.
@@ -771,8 +771,8 @@ back to the same tabs and Workspace text.
 
 ** Tests
 
-- *=poc/update-test.lisp=* (host, 30 checks) runs lol-rootd's real C
-  (=poc/rootd-install-harness.c= =#include=s =preinit.c=) under =unshare -rm=
+- *=tests/host/update-test.lisp=* (host, 30 checks) runs lol-rootd's real C
+  (=tests/support/rootd-install-harness.c= =#include=s =preinit.c=) under =unshare -rm=
   against a scratch "host": a whole and a half-written build, the install byte for
   byte, =.prev=, the view read-only again, refusals of a wrong magic and of a
   symlinked stage file, and =kexec-cmdline=.

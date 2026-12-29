@@ -39,7 +39,7 @@ QUIET=0
 
 # Every .org we maintain. README.org is in the root; the rest live under doc/,
 # plus the two subdirectory READMEs.
-FILES=(README.org doc/*.org doc/background/*.org poc/README.org kernel/README.org)
+FILES=(README.org doc/*.org doc/background/*.org host/README.org kernel/README.org)
 
 bad=0 skipped=0 checked=0
 

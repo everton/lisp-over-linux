@@ -73,7 +73,7 @@
 
 (defvar *persist-home* nil
   "When a directory string, the home to persist under, with the disk checks skipped —
-   for the host tests (poc/journal-test.lisp), which must never touch the real $HOME.
+   for the host tests (tests/host/journal-test.lisp), which must never touch the real $HOME.
    NIL (always, in the image) means: the real home, if there is a disk.")
 
 (defun home-mounted-p ()

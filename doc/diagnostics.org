@@ -309,7 +309,7 @@ Read it as:
 
 * 8. Tests
 
-- [[file:../poc/session-log-test.lisp][=poc/session-log-test.lisp=]] (host, 44 checks): lines, the cap, set-aside and
+- [[file:../tests/host/session-log-test.lisp][=tests/host/session-log-test.lisp=]] (host, 44 checks): lines, the cap, set-aside and
   the clean/crash verdict, archive + read back (our inflate and =gzip -t=), pruning,
   a STALL naming the stuck function and the lock it holds, a LONG report, kmsg
   records, file modes, an unhandled error ending only its thread, fd 2 captured and
@@ -330,7 +330,7 @@ Read it as:
   holds the dead session's log, its =stderr= (=lose()='s message — the test that
   found the missing =O_DSYNC=) and its kernel log; a power-off is then recognised as
   clean.
-- Host tests that load modules one by one load [[file:../poc/host-logging.lisp][=poc/host-logging.lisp=]] first: the
+- Host tests that load modules one by one load [[file:../tests/support/host-logging.lisp][=tests/support/host-logging.lisp=]] first: the
   modules log, and a host test must never write the real =~/.lol/log=.
 
 * 9. Should the agent run in its own process?

@@ -2,7 +2,7 @@
 ;;;;
 ;;;;     sbcl --script tests/guest/check-isearch.lisp        ; exits 0 if all assertions pass
 ;;;;
-;;;; The semantics are host-tested key for key against Emacs (poc/isearch-test.lisp);
+;;;; The semantics are host-tested key for key against Emacs (tests/host/isearch-test.lisp);
 ;;;; this proves the KEYS: that C-s and C-r arrive from the console (raw mode has IXON
 ;;;; off, or the tty would eat C-s as XOFF — file:../../doc/diagnostics.org::#four-ways-screen-freezes), reach the search,
 ;;;; and that the keys after it do what the search says. Driven by QMP key events; the

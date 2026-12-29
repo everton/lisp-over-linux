@@ -438,7 +438,7 @@ rebinds the policy per file, so the declaim ends with the file.
      value's type would also refuse legitimate writes into an untyped local that
      happens to hold a fixnum. The unboxed classes (=double-float=, the raw signed and
      unsigned words) are still refused by storage class. The host test
-     (=poc/frame-locals-test.lisp=, trap 1) expects whichever behaviour its SBCL has.
+     (=tests/host/frame-locals-test.lisp=, trap 1) expects whichever behaviour its SBCL has.
 2. *SBCL's own setter faults on an indirect variable.* A dynamic-extent =FLET= reading
    its parent's =LET= holds a saved copy of the /parent's frame pointer/, and the debug
    info gives an =INDIRECT-SC+OFFSET= relative to it. The read path follows the
@@ -481,7 +481,7 @@ In fb-browser.lisp, a third Tab stop in the debugger lists the selected frame's 
 strip's header shows the value read back or the reason; =R= restarts the frame
 (=dbg-restart-frame=). One set-and-read-back costs ~1–2 µs on the host.
 
-*Tests:* [[file:../poc/frame-locals-test.lisp][poc/frame-locals-test.lisp]] (host, 15 checks, every assertable row above;
+*Tests:* [[file:../tests/host/frame-locals-test.lisp][tests/host/frame-locals-test.lisp]] (host, 15 checks, every assertable row above;
 an indirect-write regression kills the test rather than failing it) and
 [[file:../tests/guest/check-debugger.lisp][check-debugger.lisp]] (guest, 25, real keys: =x= 7 → 21 then CONTINUE ⇒ 42, the same
 then =R= ⇒ 42, the indirect =acc= ⇒ 103 with the guest alive, a =(debug 0)= frame
@@ -653,7 +653,7 @@ reading code:
   puts the error in the status line — not =ignore-errors=, which would swallow a
   condition we might want to debug. A bad form, a cancelled prompt and a non-function
   target each just produce a status message.
-- *Verify visually without booting.* =sbcl --script poc/render-frame.lisp function:NAME=
+- *Verify visually without booting.* =sbcl --script tools/render-frame.lisp function:NAME=
   renders the view in about a second. It caught both cosmetic defects — an =…= outside
   the console font's 255 glyphs and the absolute build path in a title — which no
   headless test would.

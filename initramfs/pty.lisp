@@ -27,14 +27,14 @@
 ;;;; not usable here. We use posix_spawn(3) instead: glibc's POSIX_SPAWN_SETSID does
 ;;;; the setsid, and a file action opens the slave on fd 0 AFTER it. That glibc runs
 ;;;; the two in that order is checked by its EFFECT, not its source (no glibc tree on
-;;;; this machine): poc/pty-test.lisp sees `tty' name the slave and ^C arrive as
+;;;; this machine): tests/host/pty-test.lisp sees `tty' name the slave and ^C arrive as
 ;;;; SIGINT, which only a controlling terminal does. No fork in Lisp,
 ;;;; no C helper: posix_spawn is vfork+exec done in libc, in a child that runs no
 ;;;; Lisp at all, which is why it is safe to call from a garbage-collected image.
 ;;;;
 ;;;; CL-USER, every call through EXTERN-ALIEN with basic types (INT, C-STRING,
 ;;;; SYSTEM-AREA-POINTER) — no sb-posix (file:../doc/processes.org::#sb-posix-audit-nothing), so every definition
-;;;; here can be recompiled in the guest. Host test: poc/pty-test.lisp.
+;;;; here can be recompiled in the guest. Host test: tests/host/pty-test.lisp.
 ;;;; The tour: doc/terminal.org.
 
 (defmacro define-pty-libc (lisp-name c-name result &rest arg-types)

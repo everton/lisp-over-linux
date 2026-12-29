@@ -50,7 +50,7 @@
 ;;;; it (each morph's ACCEPT-DROP here).
 ;;;;
 ;;;; Backend-blind like the shell: the guest's loop (initramfs/fb-browser.lisp) and the
-;;;; X11 host loop (poc/run-browser.lisp) both build events, hand them to
+;;;; X11 host loop (host/run-browser.lisp) both build events, hand them to
 ;;;; LOL.MORPH:WORLD-DISPATCH, and send whatever LOL.MORPH:WORLD-REPAIR redrew.
 
 (in-package :cl-user)

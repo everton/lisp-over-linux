@@ -6,7 +6,7 @@ Sibling docs: [[file:input.org][input.org]] (where the keys and the mouse button
 [[file:code-browser.org::#environment-trails-spotter-tiled][code-browser.org, The environment — trails, the Spotter, and the tiled shell]] (the shell whose editors this clipboard serves).
 
 Code: [[file:../poc/clipboard.lisp][poc/clipboard.lisp]] (package =LOL.CLIPBOARD=) · test:
-[[file:../poc/clipboard-test.lisp][poc/clipboard-test.lisp]] (=sbcl --script poc/clipboard-test.lisp=).
+[[file:../tests/host/clipboard-test.lisp][tests/host/clipboard-test.lisp]] (=sbcl --script tests/host/clipboard-test.lisp=).
 
 The environment's clipboard combines three familiar models: a desktop clipboard
 manager's browsable history (Parcellite's, which refuses to record whitespace), X's
@@ -284,7 +284,7 @@ Where each key comes from, since the console delivers them unevenly:
   ([[file:../poc/textview.lisp::defun move (tv where extend)][=move=]]), as Emacs's =C-n= / =C-p= do at the buffer's edges — so =S-<down>= there
   selects the rest of a last line with no newline. =Ctrl-Down= is the same key here
   (no paragraph motion), and PageDown / PageUp past an end land the same way
-  ([[file:../poc/textview.lisp::defun move-page][=move-page=]]). Host test: [[file:../poc/motion-test.lisp][poc/motion-test.lisp]] (11).
+  ([[file:../poc/textview.lisp::defun move-page][=move-page=]]). Host test: [[file:../tests/host/motion-test.lisp][tests/host/motion-test.lisp]] (11).
 - *The minibuffer is text too.* A prompt's line (the web pane's address, a rename, a
   search) takes the same keys through [[file:../poc/shell.lisp::defun minibuffer-edit][=minibuffer-edit=]], which runs =clipboard-key=
   and =tv-key= on a one-line text view, and the mouse too (drag, double and triple
@@ -344,7 +344,7 @@ which says Ctrl is held, tells them apart (as with every bare modifier —
 bit and a DEL read /with/ Ctrl held is =C-/=. Under X both arrive as
 keysyms, so neither trick is needed there.
 
-Host test: [[file:../poc/undo-test.lisp][poc/undo-test.lisp]] (=sbcl --script poc/undo-test.lisp=, 19
+Host test: [[file:../tests/host/undo-test.lisp][tests/host/undo-test.lisp]] (=sbcl --script tests/host/undo-test.lisp=, 19
 assertions); in the guest, section K of [[file:../tests/guest/check-clipboard.lisp][check-clipboard.lisp]].
 
 * 6¾. Search — =C-s= / =C-r=, and the mark it leaves
@@ -431,9 +431,9 @@ mode clears =IXON=, so it's a key like any other.
 - *Lists are not searched.* =C-s= is for text; a list has its own filter (=/= in a
   folder, the Spotter everywhere).
 
-Host test: [[file:../poc/isearch-test.lisp][poc/isearch-test.lisp]] (=sbcl --script poc/isearch-test.lisp=, 77
+Host test: [[file:../tests/host/isearch-test.lisp][tests/host/isearch-test.lisp]] (=sbcl --script tests/host/isearch-test.lisp=, 77
 assertions; 42 cases were run in Emacs first); the repaired screen equals a fresh
-paint through a search in [[file:../poc/morphic-test.lisp][poc/morphic-test.lisp]]; in the guest,
+paint through a search in [[file:../tests/host/morphic-test.lisp][tests/host/morphic-test.lisp]]; in the guest,
 [[file:../tests/guest/check-isearch.lisp][check-isearch.lisp]] (17) drives it with QMP keys.
 
 * 7. The manager

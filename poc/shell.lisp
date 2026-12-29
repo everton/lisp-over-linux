@@ -12,7 +12,7 @@
 ;;;; hit map of what it drew. The tree they sit in — tab strip, tray, trail areas,
 ;;;; windows, status line, overlays — is poc/morphic.lisp's; DRAW-BROWSER is only
 ;;;; "paint that whole world afresh". No backend here: the guest's loop is
-;;;; initramfs/fb-browser.lisp, X11's poc/run-browser.lisp.
+;;;; initramfs/fb-browser.lisp, X11's host/run-browser.lisp.
 ;;;;
 ;;;; Besides the trails and the panes, the shell holds what every subject shares: the
 ;;;; browser font (SET-BROWSER-FONT, resized at run time); the Workspace verbs (Do /
@@ -2148,7 +2148,7 @@
 ;;; The DRAWING lives here, in the backend-blind layer, and only the input loop lives
 ;;; in fb-browser.lisp. That is the same split as everything else in the shell, and it
 ;;; buys something concrete: the Spotter can be rendered — and therefore looked at —
-;;; by poc/render-frame.lisp on the host, instead of only by booting the guest.
+;;; by tools/render-frame.lisp on the host, instead of only by booting the guest.
 
 (defun spotter-band (results)
   "RESULTS regrouped into contiguous bands without disturbing the ranking: each group
@@ -2309,7 +2309,7 @@
 ;;; this browser, *VALUE-PROMPT*, is MODAL: its caller waits for the answer (an overlay
 ;;; the backend's loop turns under — poc/overlays.lisp), which is right for a debugger
 ;;; restart but needs a backend with a loop, and a frame rendered by
-;;; poc/render-frame.lisp can never wait for one.
+;;; tools/render-frame.lisp can never wait for one.
 ;;;
 ;;; This one is STATE, not a loop: *MINIBUFFER* holds the prompt; BROWSER-KEY hands it
 ;;; every key while it is up; DRAW-STATUS-LINE draws it. So it works identically on the
@@ -3202,7 +3202,7 @@
              ((editable-pane-p p) (accept-pane p))
              (t (workspace-do-it p)))
        nil)
-      ;; (tv-key would answer C-Enter with :ACCEPT, poc/run-editor.lisp's, and insert nothing)
+      ;; (tv-key would answer C-Enter with :ACCEPT, host/run-editor.lisp's, and insert nothing)
       ((and c tv (member key '(:return #\Return))) (lol.textview:tv-key tv :return 0) nil)
       ;; C-s / C-r — incremental search (after the chords: C-x C-s is still save)
       ((and c tv (member key '(#\s #\S #\r #\R)))

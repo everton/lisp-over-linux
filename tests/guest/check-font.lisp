@@ -3,7 +3,7 @@
 ;;;;     sbcl --script tests/guest/check-font.lisp                              ; diskless
 ;;;;     LOL_GUEST_DISK=test-disk.img sbcl --script tests/guest/check-font.lisp ; + persistence
 ;;;;
-;;;; poc/font-test.lisp checks the TrueType engine on the host and poc/render-frame.lisp
+;;;; tests/host/font-test.lisp checks the TrueType engine on the host and tools/render-frame.lisp
 ;;;; (--size N) checks what a frame looks like at a size. This checks what the MACHINE
 ;;;; does with the keys: it boots the real image, presses SuperL-= / SuperL-- /
 ;;;; SuperL-0 and the Emacs chord C-x C-= / C-- / C-0 through QMP — real evdev records,
@@ -22,7 +22,7 @@
 
 (load (merge-pathnames "../support/guest-harness.lisp"
                        (make-pathname :directory (pathname-directory *load-truename*))))
-(load (merge-pathnames "host-client/png.lisp" lol.guest:*root*))
+(load (merge-pathnames "tools/png.lisp" lol.guest:*root*))
 (use-package :lol.guest)
 
 (defun font-state (label)

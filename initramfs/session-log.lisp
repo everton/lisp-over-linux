@@ -47,7 +47,7 @@
 ;;;; /tmp/lol-log/ instead: lost at power-off, but still readable over the net REPL.
 ;;;;
 ;;;; Everything here NEVER signals: a logger that can take the machine down is worse
-;;;; than none. Doc: doc/diagnostics.org. Tests: poc/session-log-test.lisp (host),
+;;;; than none. Doc: doc/diagnostics.org. Tests: tests/host/session-log-test.lisp (host),
 ;;;; check-diagnostics.lisp (guest).
 ;;;;
 ;;;; All original code, under this project's MIT licence.

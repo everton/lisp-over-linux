@@ -20,7 +20,7 @@ screen ([[#video-calls-google-meet][Video calls: Google Meet, with screen sharin
 
 - *Code.* [[file:../initramfs/web-cdp.lisp][initramfs/web-cdp.lisp]] (the wire),
   [[file:../initramfs/web.lisp][initramfs/web.lisp]] (the pane).
-- *Tests.* [[file:../poc/web-test.lisp][poc/web-test.lisp]] on the host (124 checks, about two
+- *Tests.* [[file:../tests/host/web-test.lisp][tests/host/web-test.lisp]] on the host (124 checks, about two
   minutes), [[file:../tests/guest/check-web.lisp][check-web.lisp]] in the guest ([[#asserted][What is asserted]]).
 - *Illustrated walk.* [[file:design/browser-and-terminal.html][design/browser-and-terminal.html]] covers this
   pane and the terminal, and reads well in the web pane itself.
@@ -216,7 +216,7 @@ stops reading fills its 64 KB, and a blocking write would freeze the screen.
   on without its command pipe and answers nothing. After =SIGTERM= the reader sees
   EOF, the pane reports "Chrome exited", and =r= restarts it.
 
-=poc/web-test.lisp= asserts both: a child that never reads its stdin is given up on;
+=tests/host/web-test.lisp= asserts both: a child that never reads its stdin is given up on;
 one that reads slowly but steadily (64 KB every 0.2 s, 1 MB against a 1 s wait) is
 not.
 
@@ -394,7 +394,7 @@ does), so a typed path is a path as *Chrome* sees it; =web-upload-paths= gives t
 name it is checked under on our side. A file that exists only in the initramfs cannot
 be uploaded: Chrome cannot see it.
 
-Tests: =poc/web-test.lisp= (15 upload checks, against the host's Chrome): the click
+Tests: =tests/host/web-test.lisp= (15 upload checks, against the host's Chrome): the click
 asking, a file sent and its contents read by the page, the next prompt in the last
 folder, =C-g= keeping the old file, a =multiple= input narrowed by =accept=, a
 pattern, a relative name, the empty line sending three files, a =webkitdirectory=
@@ -484,7 +484,7 @@ blind.
   has focus.
 - *=<input type=file>=* is a different mechanism: Chrome's file chooser, intercepted ([[#uploads-file-inputs][Uploads]]).
 
-Tests: =poc/web-test.lisp= (18 picker checks: entries, groups, disabled and current
+Tests: =tests/host/web-test.lisp= (18 picker checks: entries, groups, disabled and current
 option, position, the select not =:open=, a choice running =onchange=, Esc changing
 nothing, Space opening it, the datalist filtered and chosen, colour and date through
 the minibuffer, the anchor maths) and =check-web.lisp= in the guest ([[#asserted][What is asserted]]).
@@ -620,7 +620,7 @@ listed from =/mnt/host=, our mount of the host's root
 container's overlays can add files =/mnt/host= doesn't show — close enough for a
 listing. On the host both run in the same root and nothing is mapped.
 
-Tests: [[file:../poc/url-prompt-test.lisp][poc/url-prompt-test.lisp]] (host, no Chrome, 75 checks: URL rules, the
+Tests: [[file:../tests/host/url-prompt-test.lisp][tests/host/url-prompt-test.lisp]] (host, no Chrome, 75 checks: URL rules, the
 history's file, ranking and 0600 mode, the panel by keys, click and Shift-Delete, the
 chosen file previewed — a text file's lines, a picture's pixels on screen, the panel's
 height held, the pane kept while the row stays chosen, a press on it leaving the prompt
@@ -669,7 +669,7 @@ frames. CSS =zoom= on the root element gives full, crisp frames for free, but th
 still sees the full-width viewport, so a narrow layout never kicks in. The
 environment's own scale (=SuperL-==) was never the issue: the frame follows it.
 
-Tests: =poc/web-test.lisp= (=C-+ C-+= gives =devicePixelRatio= 1.5 and a narrower
+Tests: =tests/host/web-test.lisp= (=C-+ C-+= gives =devicePixelRatio= 1.5 and a narrower
 viewport; the pane full at once and soft, then full and sharp; =C-0= back; the
 upscaler's edges exact).
 
@@ -678,7 +678,7 @@ upscaler's edges exact).
 :CUSTOM_ID: video-calls-google-meet
 :END:
 
-*Status: built and host-tested* (=poc/web-test.lisp=, 18 "calls:" checks, Chrome 148).
+*Status: built and host-tested* (=tests/host/web-test.lisp=, 18 "calls:" checks, Chrome 148).
 Camera, microphone and a shared screen have worked in a Meet test meeting on real
 hardware; a call with another person is still to be tried (see "Still open").
 
@@ -827,7 +827,7 @@ if it were one:
    used to hold it long enough to freeze the call, and tripped the old whole-message
    deadline of [[#pipe-socket][The pipe, not a socket]].
 
-Measured (Chrome 148, =poc/web-test.lisp=): a whole 1920 x 1200 screen is 8.8 MB,
+Measured (Chrome 148, =tests/host/web-test.lisp=): a whole 1920 x 1200 screen is 8.8 MB,
 32 ms of the environment's thread to encode and write, and the page answers about
 190 ms later (its decode; =Uint8Array.fromBase64= took that from 208 to 184 ms); 8.8 MB
 in 9 updates arrives in 1.1 s. A repaired rect is a few kilobytes. While sharing, the
@@ -1055,7 +1055,7 @@ zoom keys (=C-+=) zoom DevTools with the page.
 own Chrome, so DevTools can be used by hand without booting the image:
 
 #+begin_src sh
-LOL_HOST_SIZE=1600x1000 sbcl --script poc/run-browser.lisp
+LOL_HOST_SIZE=1600x1000 sbcl --script host/run-browser.lisp
 #+end_src
 
 then =SuperL-b= (or the Spotter's =web= rows) for a page, =C-l= for an address,
@@ -1096,7 +1096,7 @@ When only the page's pixels changed, =:run= copies the new frame into the canvas
 sends just the page rectangle to the screen — the same economy as the pointer and
 the systray clock. A scrolling page costs one JPEG decode and one rectangle, not a
 full repaint. The input poll (=poll-input-once=) gives the services' fds the slots its
-devices leave free. The host's X11 loop ([[file:../poc/run-browser.lisp::defun host-cycle][=host-cycle=]]) calls the same services, its
+devices leave free. The host's X11 loop ([[file:../host/run-browser.lisp::defun host-cycle][=host-cycle=]]) calls the same services, its
 poll over the X socket and their fds, so the web pane runs in that window too.
 
 - *The first frame is nudged.* Starting a screencast usually makes the page repaint.
@@ -1236,7 +1236,7 @@ other file.
 :CUSTOM_ID: asserted
 :END:
 
-[[file:../poc/web-test.lisp][poc/web-test.lisp]] (host, =sbcl --script poc/web-test.lisp=) drives the host's Chrome
+[[file:../tests/host/web-test.lisp][tests/host/web-test.lisp]] (host, =sbcl --script tests/host/web-test.lisp=) drives the host's Chrome
 through the shell's own entry points (a press through the world to the page's pane,
 =browser-key=, =browser-scroll=) and reads every answer back from the page with
 =Runtime.evaluate=, never from pixels.

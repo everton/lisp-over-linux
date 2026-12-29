@@ -13,7 +13,7 @@
 ;;;; the terminal owes the program (DSR, DA, …: TERM-TAKE-OUTPUT, written to the pty)
 ;;;; and texts the program put on the clipboard with OSC 52 (TERM-TAKE-COPIES). Everything
 ;;;; here is pure data, so the whole engine is tested on the host with a stock SBCL
-;;;; (poc/terminal-test.lisp) against output recorded from real programs. The pty
+;;;; (tests/host/terminal-test.lisp) against output recorded from real programs. The pty
 ;;;; plumbing is initramfs/pty.lisp; the pane that draws a TERM is
 ;;;; poc/terminal-pane.lisp. The didactic tour: doc/terminal.org.
 ;;;;

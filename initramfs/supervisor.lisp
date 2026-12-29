@@ -131,7 +131,7 @@
          (format t "~&network REPL off (not requested; 't' in the menu starts it).~%"))
         ((ignore-errors (start-net-repl))
          (format t "~&network REPL ENABLED on 0.0.0.0:4005 — connect from the HOST with~%")
-         (format t "  host-client/lol-repl-client  (toggle off with 't' in the menu)~%")
+         (format t "  tools/lol-repl-client  (toggle off with 't' in the menu)~%")
          (format t "  INSECURE: remote eval = remote root — trusted wires only.~%"))
         (t (format t "~&network REPL could not start.~%")))
   (show-net-interfaces)           ; diagnostic: NIC bound + address
@@ -183,7 +183,7 @@
                  (ecase (toggle-net-repl)
                    (:started
                     (format t "~&network REPL ENABLED on 0.0.0.0:4005.~%")
-                    (format t "  connect from the HOST:  host-client/lol-repl-client~%")
+                    (format t "  connect from the HOST:  tools/lol-repl-client~%")
                     (format t "  (INSECURE: remote eval = remote root — trusted wires only)~%"))
                    (:stopped
                     (format t "~&network REPL disabled.~%"))))

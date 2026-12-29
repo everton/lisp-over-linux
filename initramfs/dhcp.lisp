@@ -177,7 +177,7 @@
    NIL when it could not be opened (then the UDP socket is read instead).")
 (defvar *dhcp-packet-socket* t
   "NIL reads replies from the UDP socket only — how this file worked before
-   2026-10-12; poc/dhcp-test.lisp sets it to prove a unicasting server defeats that.")
+   2026-10-12; tests/host/dhcp-test.lisp sets it to prove a unicasting server defeats that.")
 (defvar *dhcp-timeout* 2 "Seconds each DHCP attempt waits for its reply.")
 (defvar *dhcp-stats* nil "Counts for the attempt in progress: (:sent :seen :dhcp).")
 

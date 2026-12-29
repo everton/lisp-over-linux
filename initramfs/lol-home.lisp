@@ -12,7 +12,7 @@
 ;;;;   ~/.lol/desk/                 tabs + Workspace text: desk.lisp, desk-autosave.lisp (desk.lisp)
 ;;;;   ~/.lol/web/                  the web pane: chrome/ its own Chrome profile, history.lisp,
 ;;;;                                permissions.lisp (web.lisp); chrome-host/ for the host's
-;;;;                                X11 window (poc/run-browser.lisp)
+;;;;                                X11 window (host/run-browser.lisp)
 ;;;;   ~/.lol/ct/<name>/            a container's overlay uppers (containers.lisp, lol-ct.c)
 ;;;;   ~/.lol/log/                  session, kernel, stderr and network logs (session-log.lisp)
 ;;;;   ~/.lol/libraries.lisp        libraries quickloaded at runtime, loaded again at boot

@@ -3,13 +3,13 @@
 
 Companion to [[file:framebuffer.org][framebuffer.org]] (pixels → the machine's panel) and [[file:fonts.org][fonts.org]] (glyphs →
 pixels). This file covers the *other* place our pixels can land: an ordinary
-window on your desktop, drawn by [[file:../poc/x11.lisp][=poc/x11.lisp=]] — a complete X11 *client* in about 310
+window on your desktop, drawn by [[file:../host/x11.lisp][=host/x11.lisp=]] — a complete X11 *client* in about 310
 lines of Common Lisp, with no C, no Xlib and no CLX.
 
 It exists for the development loop. Rebooting a machine to try a change is slow,
 so the same canvas that [[file:../poc/fb.lisp][=fb.lisp=]] pushes to =/dev/fb0= in the guest goes to an X
 window on the host, and the code browser ([[file:code-browser.org][code-browser.org]]) runs from a plain
-=sbcl= on your desktop. Same code, two backends — see [[file:../poc/README.org][poc/README.org]].
+=sbcl= on your desktop. Same code, two backends — see [[file:../host/README.org][host/README.org]].
 
 It's a *development* backend only: =x11.lisp= is deliberately not in =build.sh='s
 =LISP_SOURCES=, so the booted image carries the framebuffer path alone. That's
@@ -260,12 +260,12 @@ repairs it, and the next present sends the canvas.
 :END:
 
 The client above only moves bytes; what turns X events into the environment is
-[[file:../poc/run-browser.lisp][=poc/run-browser.lisp=]]'s loop, which has the same shape as the guest's
-([[file:morphic.org::#backends][morphic.org, Backends]]). One turn, [[file:../poc/run-browser.lisp::defun host-cycle][=host-cycle=]], repairs what the world says is damaged and
+[[file:../host/run-browser.lisp][=host/run-browser.lisp=]]'s loop, which has the same shape as the guest's
+([[file:morphic.org::#backends][morphic.org, Backends]]). One turn, [[file:../host/run-browser.lisp::defun host-cycle][=host-cycle=]], repairs what the world says is damaged and
 presents the canvas, waits for an X event — or for the earliest deadline, when
 something steps (a running stage), or for a service's fd (Chrome's pipe, a terminal's
 pty: =fb-browser.lisp='s =*fb-services*=) — turns what came into the world's events
-([[file:../poc/run-browser.lisp::defun x11-world-events][=x11-world-events=]]: a key, the buttons, Button1Mask motion as a drag, buttons 4/5 as
+([[file:../host/run-browser.lisp::defun x11-world-events][=x11-world-events=]]: a key, the buttons, Button1Mask motion as a drag, buttons 4/5 as
 the wheel, an =Expose= as damage of just the exposed rect), lets the world route them,
 runs the services as the guest's loop does (a bare move goes to their =:motion=: a
 web page's hover), and steps. It is installed as =*world-cycle*=, as the guest installs =fb-cycle=, so
@@ -274,7 +274,7 @@ clipboard manager, the debugger — waits by turning *this* loop. The runner als
 nothing in that file touches =/dev/fb0= until =run-browser-fb=, which the host never
 calls.
 
-- *One =poll(2)=.* The wait ([[file:../poc/run-browser.lisp::defun x11-next-event-fn][=x11-next-event-fn=]]) first asks lol.x11's stream,
+- *One =poll(2)=.* The wait ([[file:../host/run-browser.lisp::defun x11-next-event-fn][=x11-next-event-fn=]]) first asks lol.x11's stream,
   which may hold an event already read off the socket, then polls the X socket
   (=display-fd=) and the services' fds until the deadline. A readable socket with no
   whole event in the stream is the server hanging up. Idle costs nothing, as in the
@@ -286,7 +286,7 @@ calls.
   web page, and a terminal gets its escape sequence.
 - *Tested without a display.* The X specifics are three functions
   (=*host-next-event*=, =*host-present*=, =*host-decode*=), so
-  [[file:../poc/x11-test.lisp][poc/x11-test.lisp]] turns the very same cycle with a script of lol.x11's own =EVENT=
+  [[file:../tests/host/x11-test.lisp][tests/host/x11-test.lisp]] turns the very same cycle with a script of lol.x11's own =EVENT=
   structures. No Xvfb is needed (the build host has none). 26 checks: each overlay
   waits in the cycle, and the presented canvas equals a fresh paint after each.
 
@@ -310,8 +310,8 @@ developed at desktop speed and then simply *runs* on the machine.
 
 * See also
 
-- [[file:../poc/x11.lisp][=poc/x11.lisp=]] — the client itself; the header comment is a good summary.
-- [[file:../poc/run-host.lisp][=poc/run-host.lisp=]] / [[file:../poc/run-browser.lisp][=poc/run-browser.lisp=]] — the host entry points that use it.
-- [[file:../poc/README.org][poc/README.org]] — what the prototype settles, and its known rough edges.
+- [[file:../host/x11.lisp][=host/x11.lisp=]] — the client itself; the header comment is a good summary.
+- [[file:../host/run-host.lisp][=host/run-host.lisp=]] / [[file:../host/run-browser.lisp][=host/run-browser.lisp=]] — the host entry points that use it.
+- [[file:../host/README.org][host/README.org]] — what the prototype settles, and its known rough edges.
 - [[file:framebuffer.org][framebuffer.org]] — the other backend, and the shared pixel-format reasoning.
 - [[file:code-browser.org::#host-dev-loop][code-browser.org, The host dev loop (build this first)]] — the host dev loop this client exists to make possible.

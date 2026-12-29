@@ -39,7 +39,7 @@
 ;;;; browser would be a poor trade for a percentage.
 ;;;;
 ;;;; Host-testable: point *POWER-SUPPLY-ROOT* at a fake directory tree —
-;;;; poc/sysinfo-test.lisp does exactly that.
+;;;; tests/host/sysinfo-test.lisp does exactly that.
 
 ;;; ------------------------------------------------------------------------
 ;;; Reading sysfs

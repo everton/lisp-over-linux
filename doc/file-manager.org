@@ -17,7 +17,7 @@ the right-button menu, the halo — works on files with no new chrome.
 | [[file:../initramfs/files.lisp][initramfs/files.lisp]]      | the disk as *data*: lstat, readdir, rename, links, the atomic save, sort, filter, the bounded find, the Spotter's path grammar. Headless.          |
 | [[file:../initramfs/file-views.lisp][initramfs/file-views.lisp]] | the data as *subjects*: =present= / =present-preview= / =commands-for=, the sniffers, the archive readers. Pure — reads the disk, never writes it. |
 | [[file:../poc/file-manager.lisp][poc/file-manager.lisp]]     | the *hands*: the keys, the minibuffer prompts, every operation that changes the disk, =C-x C-s=.                                                   |
-| [[file:../poc/files-test.lisp][poc/files-test.lisp]]       | the host test, in a scratch directory (70 checks).                                                                                                 |
+| [[file:../tests/host/files-test.lisp][tests/host/files-test.lisp]]       | the host test, in a scratch directory (70 checks).                                                                                                 |
 
 * 1. Why a subject, and not a separate app
 
@@ -162,7 +162,7 @@ The file manager asks a lot of questions, so it uses Emacs's answer: a *minibuff
 - *How it works.* =*minibuffer*= holds the prompt, =browser-key= hands it every key
   while it's up, and =draw-status-line= draws it over the status line.
 - *Why not a modal loop.* It works identically on the framebuffer, on X11 and in a
-  frame rendered by [[file:../poc/render-frame.lisp][render-frame.lisp]], and everything above it stays live. That's
+  frame rendered by [[file:../tools/render-frame.lisp][render-frame.lisp]], and everything above it stays live. That's
   what makes the *live* filter possible (=ON-CHANGE= runs on every keystroke). The
   older =*value-prompt*= modal loop can't redraw what's behind it.
 - *The price.* The answer comes through a callback (=ON-DONE=), not a return value
@@ -451,14 +451,14 @@ line all read the same declarations.
 :CUSTOM_ID: verified
 :END:
 
-- =sbcl --script poc/files-test.lisp= — 70 checks in a fresh scratch directory
+- =sbcl --script tests/host/files-test.lisp= — 70 checks in a fresh scratch directory
   (never =$HOME=): every operation above including the refusals (EEXIST on rename /
   create / copy, ENOTEMPTY, EPERM for a hard-linked folder), a recursive delete that
   must leave alone what a link inside pointed at, the save through a link keeping
   mode 0640 and leaving no temp file, sort orders, the find's three caps and its
   interrupt, a 30-deep find past a symlink cycle, the path grammar, and the sniffers
   and archive readers against files made by the system's own =tar=, =gzip= and =zip=.
-- Frames rendered with [[file:../poc/render-frame.lisp][render-frame.lisp]] (=dir:PATH=, =file:PATH=, =-k=,
+- Frames rendered with [[file:../tools/render-frame.lisp][render-frame.lisp]] (=dir:PATH=, =file:PATH=, =-k=,
   =--spotter=) and looked at: the listing, sorted, filtered, dot files shown, symlink
   and broken-link rows, previews of text / Lisp / image / gzip / tar / zip / ELF / a
   FIFO, an opened image, the editor before and after =C-x C-s= (which really wrote
@@ -478,6 +478,6 @@ line all read the same declarations.
 - *Screenshots* — the three above are reproducible, not hand-made:
   [[file:../tools/refresh-screenshot.sh][refresh-screenshot.sh]] =--scene files | files-archive | spotter-path= boots the
   image headless with =test-disk.img= attached (=snapshot=on=, as the guest test does)
-  and drives it over QMP with the steps in [[file:../host-client/drive-scene.lisp][drive-scene.lisp]]. The scenes *filter*
+  and drives it over QMP with the steps in [[file:../tools/drive-scene.lisp][drive-scene.lisp]]. The scenes *filter*
   their way to a row instead of counting downs: a symlink to a folder sorts among
   the folders, so counted rows drift.

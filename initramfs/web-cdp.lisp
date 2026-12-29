@@ -40,7 +40,7 @@
 ;;;; CDP-CALL / CDP-EVAL wait for an answer, for tests and the REPL.
 ;;;;
 ;;;; Everything here is pure Lisp over sb-unix/sb-alien (no sb-posix, per
-;;;; file:../doc/processes.org::#sb-posix-audit-nothing) and runs unchanged on the host — poc/web-test.lisp drives
+;;;; file:../doc/processes.org::#sb-posix-audit-nothing) and runs unchanged on the host — tests/host/web-test.lisp drives
 ;;;; the host's Chrome with it.
 ;;;;
 ;;;; All original code, under this project's MIT licence.

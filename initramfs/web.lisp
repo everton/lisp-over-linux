@@ -823,7 +823,7 @@
 (defun web-refresh-title (tab)
   "Ask the page for its title. Target.targetInfoChanged carries titles too, but not
    reliably: for a file:// page Chrome 148 kept reporting the file name (verified with
-   poc/web-test.lisp), so the title is also read straight from the document whenever
+   tests/host/web-test.lisp), so the title is also read straight from the document whenever
    a load settles."
   (web-send tab "Runtime.evaluate" (jobj "expression" "document.title" "returnByValue" t)
             (lambda (r)
@@ -1173,7 +1173,7 @@
 
 (defun web-nudge (tab)
   "A screencast sends a frame when the page REPAINTS. Starting one usually forces a
-   repaint, but not always: in about one run in twenty of poc/web-test.lisp a static
+   repaint, but not always: in about one run in twenty of tests/host/web-test.lisp a static
    page started streaming and sent nothing, leaving the pane blank until something
    moved. So a tab with no frame +WEB-NUDGE-MS+ after its stream started gets one
    screenshot (Page.captureScreenshot, the same JPEG) to show meanwhile."
@@ -1822,7 +1822,7 @@ window.__lolPickerApply = function(id, v){
     ;; Runtime.bindingCalled is an event of the Runtime domain, and like every
     ;; domain's events it is only sent once the domain is enabled (without this the
     ;; script ran, cancelled the click, and its report went nowhere — the first run
-    ;; of poc/web-test.lisp's picker checks). The cost: an executionContextCreated
+    ;; of tests/host/web-test.lisp's picker checks). The cost: an executionContextCreated
     ;; per frame and a consoleAPICalled per console.log, which WEB-EVENT ignores.
     (cdp-send c "Runtime.enable" nil :session s)
     (cdp-send c "Runtime.addBinding" (jobj "name" +web-picker-binding+) :session s)
@@ -2703,7 +2703,7 @@ function share(a){
 
 (defvar *web-share-canvas* nil
   "A function returning the canvas to share — NIL: the framebuffer's (*FB-CANVAS*).
-   Set by poc/web-test.lisp, which has no framebuffer.")
+   Set by tests/host/web-test.lisp, which has no framebuffer.")
 
 (defstruct web-share
   tab ctx origin
@@ -3106,7 +3106,7 @@ function share(a){
 
 (defun fb-var (name)
   "The value of fb-browser.lisp's special NAME, or NIL where it is not loaded (the
-   host renderer, poc/render-frame.lisp)."
+   host renderer, tools/render-frame.lisp)."
   (let ((s (find-symbol name :cl-user)))
     (and s (boundp s) (symbol-value s))))
 

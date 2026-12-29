@@ -153,7 +153,7 @@ The built workers use a pipe pair, because the child is ours ([[#live-worker-han
 - *AF_UNIX* — =CONFIG_UNIX=y= ([[file:kernel-config.org][kernel-config.org]]), =sb-bsd-sockets= in the heap,
   =/tmp= a tmpfs.
 - *An fd in the event loop* — the =*fb-services*= hook ([[#live-worker-handles-pipe][A live worker: handles, (:invalidate h), a pipe in the poll]]).
-- *A connect/retry idiom* — [[file:../host-client/qmp.lisp][host-client/qmp.lisp]], liftable wholesale.
+- *A connect/retry idiom* — [[file:../tools/qmp.lisp][tools/qmp.lisp]], liftable wholesale.
 
 The network REPL is plaintext, unauthenticated remote =eval= into PID 1
 ([[file:networking.org][networking.org]]). A presentation channel must not extend that: AF_UNIX rather
@@ -176,7 +176,7 @@ routing into the pane, and a subject that keeps it drillable and
 Spotter-reachable. A =:foreign= view kind is those five with a socket where
 =step-stage= is.
 
-[[file:../poc/x11.lisp][poc/x11.lisp]] is ~310 lines because an X /client/ hands the server one finished
+[[file:../host/x11.lisp][host/x11.lisp]] is ~310 lines because an X /client/ hands the server one finished
 image ([[file:x11.org][x11.org]]); the complexity lives in the server. If the peer renders into its
 own buffer and sends damage rectangles (the Wayland model), you drop:
 
@@ -457,7 +457,7 @@ questions.
    Enough while every subject has a name.
 
 On the host there's no =/sbin/lisp=, so =call-worker= runs the job in-process and
-*says so in the view*. That keeps [[file:../poc/render-frame.lisp][render-frame.lisp]] working.
+*says so in the view*. That keeps [[file:../tools/render-frame.lisp][render-frame.lisp]] working.
 
 ** What it does not do
 
@@ -599,7 +599,7 @@ pipe would each get half the frames.
 
 ** Tests
 
-- *Host:* [[file:../poc/worker-live-test.lisp][poc/worker-live-test.lisp]] (25 checks): the wire (a frame split across
+- *Host:* [[file:../tests/host/worker-live-test.lisp][tests/host/worker-live-test.lisp]] (25 checks): the wire (a frame split across
   reads, NUL and newline inside strings, an unknown head, =#.=, EOF), then the
   ticker and the sweep with the "child" a /thread/ over two real pipes — the host
   fallback, which says so in the provenance row.
@@ -661,7 +661,7 @@ per trial. The price is a gap ([[#trial-blind-earlier-definitions][The trial is 
 - *Wrong to call, fine to load.* Redefine =draw-pane-expanded= with an infinite loop
   and the trial passes — nothing calls it in the child — and the next repair hangs
   PID 1. The child has no screen, input or event loop. Catching it would mean the
-  child running the /caller/, a headless frame as [[file:../poc/render-frame.lisp][render-frame.lisp]] does on the
+  child running the /caller/, a headless frame as [[file:../tools/render-frame.lisp][render-frame.lisp]] does on the
   host. Not attempted.
 - *Evaluations.* Do it / Print it / Inspect it / Debug it evaluate rather than
   define, and Debug it exists to stop /in PID 1/ with the stack standing.
