@@ -57,7 +57,7 @@ window.LOL_DEPS = {
     {file: "initramfs/registry.lisp", layer: 2, role: "the definition registry: the source lives IN the image", lines: 472, defs: 31, packages: [""], load: 0},
     {file: "initramfs/repl.lisp", layer: 7, role: "the Lisp read-eval-print loop, driven by the line editor", lines: 156, defs: 6, packages: [], load: 55},
     {file: "initramfs/runs.lisp", layer: 3, role: "run a program and STREAM its output into a read-only pane, live", lines: 430, defs: 49, packages: [], load: 35},
-    {file: "initramfs/sandbox.lisp", layer: 2, role: "Accept tries a definition in a CHILD before PID 1 runs it", lines: 146, defs: 7, packages: [], load: 54},
+    {file: "initramfs/sandbox.lisp", layer: 2, role: "Accept tries a definition in a CHILD before PID 1 runs it", lines: 160, defs: 7, packages: [], load: 54},
     {file: "initramfs/sbcl-source.lisp", layer: 2, role: "SBCL's OWN source, read from the disk on demand", lines: 278, defs: 15, packages: [], load: 5},
     {file: "initramfs/session-log.lisp", layer: 7, role: "what the machine was doing when it stopped", lines: 732, defs: 82, packages: [], load: 4},
     {file: "initramfs/settings.lisp", layer: -1, role: "the user's preferences, kept as one READable plist on /home", lines: 82, defs: 4, packages: [], load: 27},

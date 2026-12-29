@@ -251,7 +251,7 @@ var EFFORTS = [
     items: [
       { s: "owed", t: "A child's closures crossing processes (remote inspectors are read-only)", src: ["processes.org", "“The four things that need designing”"] },
       { s: "owed", t: "Sandbox: catch a definition that is wrong to <em>call</em>, not only to load", src: ["processes.org", "“Accept tries a definition in a child first”"] },
-      { s: "owed", t: "Sandbox TODO: the trial is blind to the session's earlier definitions, so a text dangerous only through one (<code>(defparameter *x* (f1))</code>, <code>f1</code> looping) is let through as an <code>:error</code>", src: ["processes.org", "“The trial is blind to this session's earlier definitions”"] },
+      { s: "owed", t: "Sandbox TODO: the trial is blind to the session's earlier definitions, so a text dangerous only through one (<code>(defparameter *x* (f1))</code>, <code>f1</code> looping) is let through as an <code>:error</code>, and a looping macro as <code>:accepted</code>", src: ["processes.org", "“The trial is blind to this session's earlier definitions”"] },
       { s: "idea", t: "A socket for a peer we did not start (none exists)", src: ["processes.org", "“Transport and security for a foreign peer”"] } ] },
   { id: "org", layer: "env", name: "Org in the environment", tag: "10-18, 11-10",
     what: "A stated subset of Org: colouring, folding, heading motion, subtree edits, links, the outline as a subject; live code — <code>=name=</code> drills into the definition, <code>C-c C-c</code> runs a Lisp block and writes its results; checked against Emacs 30.2 / Org 9.7.11. The project's own docs in the Spotter, by title.",

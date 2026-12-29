@@ -26,9 +26,9 @@
 ;;;;
 ;;;; So the sandbox refuses only what PID 1 could not have survived, and nothing
 ;;;; else. That rule is why the child does NOT replay this session's earlier Accepts
-;;;; first, which would make it a closer copy of PID 1: a missing definition can only
-;;;; turn into an error (allowed through), and replaying would run every earlier
-;;;; Accept's side effects again in every trial.
+;;;; first, which would make it a closer copy of PID 1: a missing definition never
+;;;; causes a wrong refusal, and replaying would run every earlier Accept's side
+;;;; effects again in every trial. The price is the gap in the TODO below.
 ;;;;
 ;;;; What it does not catch, said plainly: a definition that is fine to LOAD and
 ;;;; wrong to CALL. Redefine DRAW-PANE-EXPANDED with an infinite loop in its body and
@@ -36,6 +36,20 @@
 ;;;; The child has no screen, no input and no event loop, so it cannot exercise what
 ;;;; the definition will be used for. Catching that needs the child to run the CALLER
 ;;;; (a frame, headless, as render-frame.lisp does on the host) — not attempted.
+;;;;
+;;;; TODO, a known gap: the child is a FRESH image, blind to this session's earlier
+;;;; Accepts. Usually harmless (a call to a missing function in a body is only a
+;;;; style-warning; a load-time use is an :ERROR, which is let through). But an :ERROR
+;;;; also means "the trial proved nothing", and PID 1 then runs the text for real:
+;;;;
+;;;;     (defun f1 () (loop))        ; accepted earlier, fine to load
+;;;;     (defparameter *x* (f1))     ; child: f1 undefined -> :ERROR -> let through
+;;;;                                 ; -> PID 1 runs (f1) and hangs
+;;;;
+;;;; A macro whose expander loops gets through as :ACCEPTED: the child, which lacks it,
+;;;; compiles an ordinary call; PID 1 expands it.
+;;;;
+;;;; Options and their costs: file:../doc/processes.org::#trial-blind-earlier-definitions
 ;;;;
 ;;;; It costs a process start per Accept — the time is in *LAST-SANDBOX*, and the
 ;;;; status line shows the trial's pid. (setf *accept-sandbox* nil) turns it off, for

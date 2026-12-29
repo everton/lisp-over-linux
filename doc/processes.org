@@ -22,7 +22,10 @@ reads the mouse), [[file:code-browser.org::#drill-down-protocol-present][code-br
   =(:invalidate h)=, a pipe in the poll). Owed: the child's closures crossing (a
   remote inspector is read-only).
 - *[[#accept-tries-definition-child][Accept tries a definition in a child first]] BUILT* — [[file:../initramfs/sandbox.lisp][sandbox.lisp]]: Accept tries a definition in a child first. Owed:
-  catching a definition that's wrong to /call/ rather than to load.
+  catching a definition that's wrong to /call/ rather than to load; and a TODO — the
+  trial is blind to this session's earlier definitions, so one that is dangerous
+  only through an earlier definition is let through
+  ([[#trial-blind-earlier-definitions][The trial is blind to this session's earlier definitions]]).
 - *[[#sb-posix-audit-nothing][sb-posix — the audit, and why nothing was migrated]] DONE* — the audit; it shipped the rule above and one pollfd bug fix.
 - *The sections before the worked example are analysis.* Where code exists, the code is truth.
 
@@ -636,9 +639,9 @@ Accepts in its own heap and answers =(:accepted NAME)= or =(:error TEXT)=.
 | did not answer in time        | *refuses*, kills the child   | it would have hung                                                                                                        |
 
 The sandbox refuses *only* what PID 1 couldn't have survived. That's also why the
-child doesn't first replay the session's earlier Accepts: a missing definition can
-only cause an error, which is let through anyway, and replaying would rerun every
-earlier Accept's side effects per trial.
+child doesn't first replay the session's earlier Accepts: a missing definition never
+causes a wrong refusal, and replaying would rerun every earlier Accept's side effects
+per trial. The price is a gap ([[#trial-blind-earlier-definitions][The trial is blind to this session's earlier definitions]]).
 
 - *Every caller is covered* — =C-c C-c= in a source pane, the Workspace, a Lisp file
   pane, the agent's define tool, and boot replay of the journal
@@ -662,6 +665,73 @@ earlier Accept's side effects per trial.
   host. Not attempted.
 - *Evaluations.* Do it / Print it / Inspect it / Debug it evaluate rather than
   define, and Debug it exists to stop /in PID 1/ with the stack standing.
+- *A trial that is blind to earlier definitions.* The child is a fresh image: it has
+  none of this session's Accepts. That is harmless for most definitions and a hole
+  for one kind — see [[#trial-blind-earlier-definitions][The trial is blind to this session's earlier definitions]].
+
+*** TODO The trial is blind to this session's earlier definitions
+:PROPERTIES:
+:CUSTOM_ID: trial-blind-earlier-definitions
+:END:
+
+The child runs a fresh =/sbin/lisp=, so a definition that depends on =f1=, Accepted
+earlier in the same session, meets a world without =f1=. What that costs depends on
+*when* the dependency is used. Checked with plain =./sbcl= (=eval= of each text in an
+image that lacks =f1=, =m1=, =a= and =nosuchclass=), which is what the child does:
+
+| Text tried in the child                | The child answers | PID 1 then …                       |
+|----------------------------------------+-------------------+------------------------------------|
+| =(defun f2 (x) (f1 x))=                | =:accepted=       | accepts it (rightly)               |
+| =(defun f3 (x) (m1 x))=, =m1= a macro  | =:accepted=       | accepts it, and compiles the real expansion |
+| =(defparameter *p* (f1 3))=            | =:error=, =f1= undefined | accepts it anyway (the *rule*, not a refusal) |
+| =(defstruct (b (:include a)) y)=       | =:error=, class =A= not defined | accepts it anyway |
+| =(defmethod zz ((x nosuchclass)) 1)=   | =:error=, no such class | accepts it anyway          |
+
+- *A call in a function body is no problem.* SBCL makes a call to an undefined
+  function a style-warning, not an error, so the =defun= goes through. A missing
+  macro is compiled as an ordinary call in the child (so the child says
+  =:accepted=); PID 1, which has the macro, compiles the real expansion.
+- *A use at load time is an error in the child, and an error is let through.* That
+  is the table's =:error= row, deliberate: refusing would be a false alarm whenever
+  the child merely lacks something PID 1 has ([[#accept-tries-definition-child][Accept tries a definition in a child first]]).
+  No =f2= that depends on an earlier =f1= is wrongly /refused/.
+
+The price of that rule is the gap. An =:error= means the trial *did not get far
+enough to prove anything*, yet PID 1 then runs the text for real. So a definition
+whose danger lies in an earlier definition is not tried at all:
+
+#+begin_src lisp
+  (defun f1 () (loop))          ; Accepted earlier: fine to LOAD, so the trial passed
+  (defparameter *x* (f1))       ; the child stops at "f1 is undefined" -> :error
+                                ; -> let through -> PID 1 runs (f1) and hangs
+#+end_src
+
+A macro opens the same gap through =:accepted=, with no error to hint at it. If the
+earlier Accept was =(defmacro m1 (x) (loop))=, the child compiles =f3= as an ordinary
+call and says =:accepted=; PID 1 has the macro, and hangs expanding it.
+
+Both child-side answers are reproduced on the host, and so is the macro's hang, in a
+plain =./sbcl= that has =m1=. PID 1 going on to evaluate the text is read from
+=sandbox-try-accept=, not reproduced in the guest. It is the same family as "wrong to call, fine to load", seen from the other
+side: there the trial never calls the definition; here it cannot even reach it.
+
+*Not built; the options, with their costs:*
+
+- *Replay the session's earlier Accepts in the child first* (the registry's versions
+  and the change journal have them). The child then is a closer copy of PID 1. Costs:
+  every earlier Accept's side effects run again in every trial (the reason the child
+  does not do it today), and a looping earlier definition would now hang the
+  /trial/ during the replay, which must be told apart from the new text hanging
+  (a replay's own deadline, reported as "an earlier definition is the problem").
+- *Replay only what the text refers to* (its free function / variable / class names,
+  followed through the registry). Cheaper and with fewer side effects, but needs a
+  reference scan that does not =READ= unsafely (a =#.= is code), and a macro's
+  expansion can hide references.
+- *Accept the gap and say so* — what the sandbox does now. The status line's
+  =(tried first in pid N)= is true, and a trial that answered =:error= is recorded as
+  such in =*last-sandbox*=; showing =:error= in the status line (today it only shows
+  the pid) would at least tell you the trial proved nothing. It wouldn't help with
+  the macro, whose trial says =:accepted=.
 
 ** Tests
 
