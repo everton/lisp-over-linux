@@ -5,10 +5,10 @@ Sibling docs: [[file:framebuffer.org][framebuffer.org]] (where the pixels end up
 [[file:fonts.org][fonts.org]] (the other thing we turn into pixels by hand) ·
 [[file:processes.org::#sb-posix-audit-nothing][processes.org, sb-posix — the audit, and why nothing was migrated]] (the FFI rule this design had to respect).
 
-Code: [[file:../poc/inflate.lisp][poc/inflate.lisp]] (package =LOL.INFLATE=) ·
-[[file:../poc/image.lisp][poc/image.lisp]] (package =LOL.IMAGE=) ·
-[[file:../poc/stbi-shim.c][poc/stbi-shim.c]] + [[file:../poc/build-stbi.sh][poc/build-stbi.sh]] (the one C part) ·
-[[file:../poc/vendor/README][poc/vendor/]] (the vendored =stb_image.h=) · test:
+Code: [[file:../src/formats/inflate.lisp][src/formats/inflate.lisp]] (package =LOL.INFLATE=) ·
+[[file:../src/formats/image.lisp][src/formats/image.lisp]] (package =LOL.IMAGE=) ·
+[[file:../src/c/stbi-shim.c][src/c/stbi-shim.c]] + [[file:../src/c/build-stbi.sh][src/c/build-stbi.sh]] (the one C part) ·
+[[file:../src/c/vendor/README][src/c/vendor/]] (the vendored =stb_image.h=) · test:
 [[file:../tests/host/image-test.lisp][tests/host/image-test.lisp]] (=sbcl --script tests/host/image-test.lisp=).
 
 The file manager ([[file:file-manager.org][file-manager.org]]) previews almost everything that can have a
@@ -31,7 +31,7 @@ array, and nothing the decoder meets can bring down PID 1.
 * 1. What a preview needs
 
 A preview is a picture the shell can draw. The shell draws with
-[[file:../poc/canvas.lisp][poc/canvas.lisp]], whose pixel is one =(unsigned-byte 32)= holding =#x00RRGGBB= —
+[[file:../src/graphics/canvas.lisp][src/graphics/canvas.lisp]], whose pixel is one =(unsigned-byte 32)= holding =#x00RRGGBB= —
 chosen because on x86 that sits in memory as B,G,R,0, which is exactly what
 =efifb= and a 24-bit X server want (canvas.lisp's header, and
 [[file:framebuffer.org::#drawing-image-corner][framebuffer.org, Drawing an image (the Land-of-Lisp alien) in a corner]]). So every decoder here ends in that format, row-major,
@@ -62,7 +62,7 @@ Three rules shape the API, all because the caller is PID 1:
 :CUSTOM_ID: deflate-decompressor-everything-else
 :END:
 
-[[file:../poc/inflate.lisp][poc/inflate.lisp]] is the reading half; [[file:../poc/deflate.lisp][poc/deflate.lisp]] (=lol.deflate=, used by
+[[file:../src/formats/inflate.lisp][src/formats/inflate.lisp]] is the reading half; [[file:../src/formats/deflate.lisp][src/formats/deflate.lisp]] (=lol.deflate=, used by
 [[file:../tools/png.lisp][tools/png.lisp]] and the log archives) writes DEFLATE. PNG needs it (every
 PNG's pixels are a zlib stream), and so do the file manager's =.gz= and =.tar.gz=
 previews, so it's its own package.
@@ -206,11 +206,11 @@ Every other format in this file is "container + a simple coding" — short, safe
 and fast enough in Lisp. JPEG is not: a correct progressive decoder with a good
 IDCT and fancy upsampling is a 1500-line project with a long tail of
 encoder-specific quirks. =stb_image.h= (Sean Barrett, public domain or MIT,
-vendored unmodified as v2.30, provenance and SHA-256 in [[file:../poc/vendor/README][poc/vendor/README]])
+vendored unmodified as v2.30, provenance and SHA-256 in [[file:../src/c/vendor/README][src/c/vendor/README]])
 already does it, in one header, needing only libc and libm — both of which the
 image ships anyway for the SBCL runtime.
 
-[[file:../poc/stbi-shim.c][poc/stbi-shim.c]] compiles it with =STBI_ONLY_JPEG= (+ PSD, HDR, PIC, which come
+[[file:../src/c/stbi-shim.c][src/c/stbi-shim.c]] compiles it with =STBI_ONLY_JPEG= (+ PSD, HDR, PIC, which come
 for free), memory input only, and exports four functions with plain C types:
 =lol_stbi_info= (dimensions, so the 40 MP cap applies /before/ stb allocates),
 =lol_stbi_load= (always RGBA8), =lol_stbi_free=, =lol_stbi_reason=. What it costs,
@@ -220,14 +220,14 @@ measured:
 |----------------------------------+--------------------------------------------------------------------------------|
 | =libstbi.so= (stripped, gcc -O2) | 47 136 bytes                                                                   |
 | its dependencies (=ldd=)         | =libm.so.6=, =libc.so.6=, =ld-linux-x86-64.so.2= — all already in the cpio     |
-| build                            | =poc/build-stbi.sh OUTDIR=, under a second; fails if =ldd= shows anything else |
+| build                            | =src/c/build-stbi.sh OUTDIR=, under a second; fails if =ldd= shows anything else |
 
-On the Lisp side ([[file:../poc/image.lisp::defun decode-stbi][decode-stbi]]) the library is loaded *lazily*, on the first
+On the Lisp side ([[file:../src/formats/image.lisp::defun decode-stbi][decode-stbi]]) the library is loaded *lazily*, on the first
 JPEG, with =load-shared-object ... :dont-save t=. A shared object loaded /before/
 =save-lisp-and-die= is re-opened by path at every boot, which would turn a missing
 file into a boot problem; loaded at first use, it is only ever a preview problem.
 The search path is =$LOL_STBI=, then =/usr/lib/lol/libstbi.so= (guest), then
-=poc/out/libstbi.so= next to the source (host). If none loads, JPEG/PSD/HDR/PIC
+=build/libstbi.so= next to the source (host). If none loads, JPEG/PSD/HDR/PIC
 return =NIL= with "needs libstbi.so: ..." and everything else still works.
 
 The functions are looked up by name at call time and called through
@@ -358,7 +358,7 @@ the speed the image gets). Timer granularity is 4 ms.
 | What                                                   | Size    | Time     |
 |--------------------------------------------------------+---------+----------|
 | =gunzip=, 2 MB random data (stored blocks)             | 1953 KB | ~8 ms    |
-| =gunzip=, the =poc/*.lisp= sources                     | ~490 KB | ~4 ms    |
+| =gunzip=, the =src/= sources                     | ~490 KB | ~4 ms    |
 | PNG RGB 2000x1500 (plasma)                             | 2.3 MB  | ~175 ms  |
 | PNG RGB 3000x2000 (plasma, no blur)                    | 9.9 MB  | ~265 ms  |
 | PNG RGB 3000x2000, Adam7                               | 10 MB   | ~265 ms  |
@@ -412,15 +412,15 @@ through =libstbi.so=, scaled to fit the file manager's preview pane
 
 How it's wired into the image:
 
-- *=LISP_SOURCES=.* =$POC_DIR/inflate.lisp= then =$POC_DIR/image.lisp= (that
+- *=LISP_SOURCES=.* =src/formats/inflate.lisp= then =src/formats/image.lisp= (that
   order; both before anything that calls them). Each starts with its
-  =defpackage=/=in-package= like [[file:../poc/clipboard.lisp][poc/clipboard.lisp]], and every top-level form
+  =defpackage=/=in-package= like [[file:../src/editor/clipboard.lisp][src/editor/clipboard.lisp]], and every top-level form
   reads with the standard reader and =*read-eval*= off, as =load-recording=
   requires.
-- *=build.sh=.* Runs =poc/build-stbi.sh "$POC_DIR/out"= (needs =gcc=; the output is
+- *=build.sh=.* Runs =src/c/build-stbi.sh "$BUILD_DIR"= (needs =gcc=; the output is
   gitignored).
 - *=initramfs.sbcl.list=.* =dir /usr/lib/lol 0755 0 0= and
-  =file /usr/lib/lol/libstbi.so poc/out/libstbi.so 0755 0 0=.
+  =file /usr/lib/lol/libstbi.so build/libstbi.so 0755 0 0=.
 
 * 12. How it is tested
 

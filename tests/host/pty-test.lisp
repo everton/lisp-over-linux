@@ -1,16 +1,16 @@
-;;;; pty-test.lisp — host test for initramfs/pty.lisp, with the VT engine on top.
+;;;; pty-test.lisp — host test for src/terminal/pty.lisp, with the VT engine on top.
 ;;;;
 ;;;;   sbcl --script tests/host/pty-test.lisp
 ;;;;
 ;;;; Runs real programs from the build host on real pseudo-terminals: proves the child
 ;;;; gets the slave as its CONTROLLING terminal (tty, ^C interrupts), that a size set
 ;;;; with TIOCSWINSZ reaches it (stty size, and SIGWINCH), that the end of a program is
-;;;; seen (EIO on the master, the exit status), and — with poc/terminal.lisp parsing
+;;;; seen (EIO on the master, the exit status), and — with src/terminal/terminal.lisp parsing
 ;;;; the output — that a full-screen program (htop, when installed) takes over the
 ;;;; alternate screen and gives it back. Needs /dev/ptmx and /usr/bin/bash.
 
-(load (merge-pathnames "../../poc/terminal.lisp" (or *load-truename* *default-pathname-defaults*)))
-(load (merge-pathnames "../../initramfs/pty.lisp" (or *load-truename* *default-pathname-defaults*)))
+(load (merge-pathnames "../../src/terminal/terminal.lisp" (or *load-truename* *default-pathname-defaults*)))
+(load (merge-pathnames "../../src/terminal/pty.lisp" (or *load-truename* *default-pathname-defaults*)))
 
 (defvar *failures* 0)
 (defvar *count* 0)

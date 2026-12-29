@@ -2,7 +2,7 @@
 ;;;;
 ;;;;   sbcl --script host/run-browser.lisp
 ;;;;
-;;;; Wires the real headless layers (registry -> model -> present, from initramfs/)
+;;;; Wires the real headless layers (registry -> model -> present, from src/)
 ;;;; to the pixel toolkit (canvas/x11/textview/widgets) via the shell and the desk's
 ;;;; morphs (morph/morphic/overlays) — build.sh's LISP_SOURCES order, minus what needs
 ;;;; the guest. It load-RECORDS the whole stack — including the browser's own source —
@@ -47,29 +47,29 @@
       ;; the session log first (agent.lisp names its locks to the stall watcher at
       ;; load time), then the registry, which DEFINES load-recording (plain load)
       (load (f "../tests/support/host-logging.lisp"))
-      (load (f "../initramfs/registry.lisp"))
+      (load (f "../src/image/registry.lisp"))
       ;; everything else is loaded AND source-captured, so it is all browsable. The
       ;; list is render-frame.lisp's *STACK* (the guest's LISP_SOURCES minus what
       ;; wants hardware) plus x11.lisp, fb.lisp and fb-browser.lisp (for the debugger
       ;; and the cheatsheet) and the web pane (lol-home.lisp for its files, then
       ;; web-cdp.lisp and web.lisp AFTER fb-browser.lisp, so it registers its
       ;; service); keep the two in step.
-      (dolist (m '("../initramfs/lol-home.lisp" "../initramfs/sbcl-source.lisp" "../initramfs/model.lisp"
-                   "../initramfs/present.lisp" "../initramfs/tour.lisp"
-                   "../initramfs/examples.lisp" "../initramfs/stage.lisp"
-                   "../poc/ttf.lisp" "../poc/canvas.lisp" "x11.lisp" "../poc/textview.lisp" "../poc/widgets.lisp" "../poc/morph.lisp"
-                   "../poc/fb.lisp" "../initramfs/ansi.lisp" "../initramfs/line-editor.lisp"
-                   "../poc/clipboard.lisp" "../poc/paredit.lisp" "../poc/org.lisp" "../initramfs/sysinfo.lisp"
-                   "../poc/inflate.lisp" "../poc/image.lisp"
-                   "../initramfs/files.lisp" "../poc/terminal.lisp" "../initramfs/pty.lisp"
-                   "../initramfs/file-views.lisp"
-                   "../poc/shell.lisp" "../poc/file-manager.lisp" "../poc/org-mode.lisp" "../initramfs/runs.lisp"
-                   "../initramfs/containers.lisp" "../initramfs/json.lisp"
-                   "../initramfs/agent-wire.lisp" "../initramfs/agent.lisp"
-                   "../initramfs/agent-ui.lisp" "../poc/terminal-pane.lisp" "../poc/morphic.lisp"
-                   "../poc/overlays.lisp" "../initramfs/framebuffer.lisp" "../initramfs/meminfo.lisp"
-                   "../initramfs/fb-browser.lisp"
-                   "../initramfs/web-cdp.lisp" "../initramfs/web.lisp"))
+      (dolist (m '("../src/system/lol-home.lisp" "../src/image/sbcl-source.lisp" "../src/image/model.lisp"
+                   "../src/browser/present.lisp" "../src/browser/tour.lisp"
+                   "../src/browser/examples.lisp" "../src/browser/stage.lisp"
+                   "../src/graphics/ttf.lisp" "../src/graphics/canvas.lisp" "x11.lisp" "../src/graphics/textview.lisp" "../src/graphics/widgets.lisp" "../src/graphics/morph.lisp"
+                   "../src/graphics/fb.lisp" "../src/editor/ansi.lisp" "../src/editor/line-editor.lisp"
+                   "../src/editor/clipboard.lisp" "../src/editor/paredit.lisp" "../src/editor/org.lisp" "../src/system/sysinfo.lisp"
+                   "../src/formats/inflate.lisp" "../src/formats/image.lisp"
+                   "../src/files/files.lisp" "../src/terminal/terminal.lisp" "../src/terminal/pty.lisp"
+                   "../src/files/file-views.lisp"
+                   "../src/browser/shell.lisp" "../src/files/file-manager.lisp" "../src/editor/org-mode.lisp" "../src/terminal/runs.lisp"
+                   "../src/terminal/containers.lisp" "../src/formats/json.lisp"
+                   "../src/agent/agent-wire.lisp" "../src/agent/agent.lisp"
+                   "../src/agent/agent-ui.lisp" "../src/terminal/terminal-pane.lisp" "../src/browser/morphic.lisp"
+                   "../src/browser/overlays.lisp" "../src/graphics/framebuffer.lisp" "../src/system/meminfo.lisp"
+                   "../src/browser/fb-browser.lisp"
+                   "../src/web/web-cdp.lisp" "../src/web/web.lisp"))
         (load-recording (f m))))))
 
 (in-package :cl-user)
@@ -89,7 +89,7 @@
 (defvar *host-decode* nil "(lambda (keycode state)) -> a key: a character or a keyword.")
 
 (defun x11-world-events (e)
-  "X event E as the world's events (poc/morph.lisp): a key, the buttons (X has no
+  "X event E as the world's events (src/graphics/morph.lisp): a key, the buttons (X has no
    scroll axis: the wheel is BUTTONS 4 (up) and 5 (down), one press per notch — the
    host's counterpart of the guest's evdev REL_WHEEL record, file:../doc/input.org::#same-gesture-host-x11), a
    release, a drag (motion with button 1 held: Button1Mask, #x100) or a bare move."
@@ -198,7 +198,7 @@
    (open-browser-font (list (sb-ext:posix-getenv "LOL_FONT")
                             "/usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf"
                             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                      (merge-pathnames "../poc/cozette.lolf"
+                      (merge-pathnames "../initramfs/cozette.lolf"
                                        (make-pathname :directory
                                                       (pathname-directory *load-truename*)))
                       :fallbacks (host-symbol-fonts)))

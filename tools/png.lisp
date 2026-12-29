@@ -31,13 +31,13 @@
 ;;;; and under a fixed code they are not.
 ;;;;
 ;;;; The DEFLATE writer itself — LZ77, the fixed code, the bit-order trap, zlib's and
-;;;; gzip's envelopes — now lives in poc/deflate.lisp (lol.deflate), because the image
-;;;; needs it too: it gzips the previous boot's logs (initramfs/session-log.lisp).
+;;;; gzip's envelopes — now lives in src/formats/deflate.lisp (lol.deflate), because the image
+;;;; needs it too: it gzips the previous boot's logs (src/system/session-log.lisp).
 ;;;; This file keeps only what is PNG: chunks, the IHDR, the filter bytes, and PPM in.
 ;;;;
 ;;;; Not shipped in the image: this is a host tool, like everything in tools/.
 
-(load (merge-pathnames "../poc/deflate.lisp"
+(load (merge-pathnames "../src/formats/deflate.lisp"
                        (make-pathname :name nil :type nil :defaults *load-truename*)))
 
 (defpackage :lol.png

@@ -17,7 +17,7 @@
 ;;;; It is still what it was: lol.textview alone, with a list and a status bar drawn
 ;;;; by hand, the whole frame redrawn after every event, the bitmap font, Esc to quit
 ;;;; — no shell, no Morphic. The editor the environment ships is the shell's text
-;;;; panes (poc/shell.lisp over the same lol.textview); this file stays as the
+;;;; panes (src/browser/shell.lisp over the same lol.textview); this file stays as the
 ;;;; smallest live demonstration of the text view.
 
 (require :sb-bsd-sockets)
@@ -25,10 +25,10 @@
 
 (let ((here (make-pathname :directory (pathname-directory *load-truename*))))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "../poc/ttf.lisp"      here))
-    (load (merge-pathnames "../poc/canvas.lisp"   here))
+    (load (merge-pathnames "../src/graphics/ttf.lisp"      here))
+    (load (merge-pathnames "../src/graphics/canvas.lisp"   here))
     (load (merge-pathnames "x11.lisp"      here))
-    (load (merge-pathnames "../poc/textview.lisp" here))))
+    (load (merge-pathnames "../src/graphics/textview.lisp" here))))
 
 (use-package :lol.canvas)
 
@@ -48,7 +48,7 @@
       (+ (fib (- n 1))
          (fib (- n 2)))))")
     ("draw-alien"
-     ";; the real thing, from initramfs/framebuffer.lisp
+     ";; the real thing, from src/graphics/framebuffer.lisp
 (defun draw-alien (&key (margin 16) announce)
   \"Blit the alien sprite into the top-right corner of /dev/fb0.\"
   (multiple-value-bind (xres yres stride bpp) (read-fb-geometry)
@@ -131,7 +131,7 @@
 
 (let* ((here   (make-pathname :directory (pathname-directory *load-truename*)))
        (w 1080) (h 660)
-       (font   (load-font (merge-pathnames "../poc/cozette.lolf" here)))
+       (font   (load-font (merge-pathnames "../initramfs/cozette.lolf" here)))
        (canvas (make-canvas w h))
        (tv     (lol.textview:make-textview :font font :focus t))
        (d      (lol.x11:open-display w h :title "lol - source pane prototype")))

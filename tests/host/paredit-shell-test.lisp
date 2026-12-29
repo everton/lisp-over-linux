@@ -30,7 +30,7 @@
 (setf *paredit* t)
 
 (set-browser-font (open-browser-font (list "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                                     (merge-pathnames "poc/cozette.lolf" *root-dir*)))
+                                     (merge-pathnames "initramfs/cozette.lolf" *root-dir*)))
 (defparameter *canvas* (lol.canvas:make-canvas 1280 720))
 (open-environment (parse-subject "workspace"))
 (setf *world* (make-desk 1280 720))

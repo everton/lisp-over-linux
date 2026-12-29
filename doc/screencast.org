@@ -6,8 +6,8 @@ environment*: a key starts recording, you talk, pause, resume, stop, watch the e
 play the result back full screen, and only then hand the file on.
 
 *STATUS: built.* Kernel tag #29 (sound), =/dev/snd= for the user, the mixer and volume
-keys ([[file:../initramfs/mixer.lisp][mixer.lisp]]), the recorder in two modes — live and damage log
-([[file:../initramfs/recorder.lisp][recorder.lisp]], [[file:../initramfs/damage-log.lisp][damage-log.lisp]]) — and the full-screen player ([[file:../initramfs/player.lisp][player.lisp]]). Tested in
+keys ([[file:../src/system/mixer.lisp][mixer.lisp]]), the recorder in two modes — live and damage log
+([[file:../src/video/recorder.lisp][recorder.lisp]], [[file:../src/video/damage-log.lisp][damage-log.lisp]]) — and the full-screen player ([[file:../src/video/player.lisp][player.lisp]]). Tested in
 QEMU by =check-sound.lisp= and =check-recorder.lisp= (39 checks), and on a Dell XPS 13
 9300 with a live take and playback, with sound ([[#measured][Measured]]). Not yet tried on real hardware: a
 logged take, a long take, the clap test for sync, a headset through the jack ([[#open-items-risks][Open items and risks]]).
@@ -52,15 +52,15 @@ Two ideas carry it:
 
 | Piece                              | Where                                        | What it gives                                                                                                                                                                                              |
 |------------------------------------+----------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| One exit for every pixel           | [[file:../initramfs/fb-browser.lisp::Every write of ours to /dev/fb0][fb-browser.lisp]]                              | Every write to =/dev/fb0= is in five functions: =put-cursor=, =present-frame=, =present-repair=, =move-cursor=, =hide-cursor=. Terminal rows and web frames paint /into the canvas/ and leave through them. |
-| The frame as data                  | [[file:../poc/canvas.lisp::defstruct (canvas][poc/canvas.lisp, =canvas=]]                    | A =(unsigned-byte 32)= vector of the whole screen: 9.2 MB at 1920×1200.                                                                                                                                    |
-| The pointer is *not* in it         | [[file:../initramfs/fb-browser.lisp::defun put-cursor][fb-browser.lisp, =put-cursor=]]                | The arrow goes to the framebuffer only, so a recording draws it onto its own copy at =*cursor-x*= / =*cursor-y*=, unless =*cursor-hidden*=.                                                                 |
+| One exit for every pixel           | [[file:../src/browser/fb-browser.lisp::Every write of ours to /dev/fb0][fb-browser.lisp]]                              | Every write to =/dev/fb0= is in five functions: =put-cursor=, =present-frame=, =present-repair=, =move-cursor=, =hide-cursor=. Terminal rows and web frames paint /into the canvas/ and leave through them. |
+| The frame as data                  | [[file:../src/graphics/canvas.lisp::defstruct (canvas][src/graphics/canvas.lisp, =canvas=]]                    | A =(unsigned-byte 32)= vector of the whole screen: 9.2 MB at 1920×1200.                                                                                                                                    |
+| The pointer is *not* in it         | [[file:../src/browser/fb-browser.lisp::defun put-cursor][fb-browser.lisp, =put-cursor=]]                | The arrow goes to the framebuffer only, so a recording draws it onto its own copy at =*cursor-x*= / =*cursor-y*=, unless =*cursor-hidden*=.                                                                 |
 | ffmpeg                             | the host's =/usr/bin/ffmpeg= (libavcodec 63) | =libx264=, =aac=, =flac=, the =alsa= device both ways. Needs no capability.                                                                                                                                |
-| Our =/dev= in the container        | [[file:../initramfs/lol-ct.c::devices, plus /dev/pts][lol-ct.c]]                                     | lol-ct bind-mounts our =/dev=, so a =/dev/snd= the user owns is usable inside.                                                                                                                             |
-| Device nodes for the user          | [[file:../initramfs/preinit.c::static void give_devices][preinit.c, =give_devices=]]                    | devtmpfs makes nodes root-owned 0600; lol-rootd hands =fb*=, =tty*=, =input/event*=, =rfkill= and =/dev/snd= to the user at boot and every second after.                                                     |
-| A service in the poll              | [[file:../initramfs/fb-browser.lisp::defun fb-service-call][fb-browser.lisp, =*fb-services*=]]             | Other fds and deadlines that wake the loop; the sampler is one, so an idle recorder costs nothing.                                                                                                         |
-| JSON                               | [[file:../initramfs/json.lisp][json.lisp]] (=lol.json=)                       | Reads =ffprobe -of json=.                                                                                                                                                                                  |
-| Where files go                     | [[file:../initramfs/lol-home.lisp][lol-home.lisp]]                                | =lol-path=; nothing is written without a real home, so a diskless boot refuses to record.                                                                                                                  |
+| Our =/dev= in the container        | [[file:../src/c/lol-ct.c::devices, plus /dev/pts][lol-ct.c]]                                     | lol-ct bind-mounts our =/dev=, so a =/dev/snd= the user owns is usable inside.                                                                                                                             |
+| Device nodes for the user          | [[file:../src/c/preinit.c::static void give_devices][preinit.c, =give_devices=]]                    | devtmpfs makes nodes root-owned 0600; lol-rootd hands =fb*=, =tty*=, =input/event*=, =rfkill= and =/dev/snd= to the user at boot and every second after.                                                     |
+| A service in the poll              | [[file:../src/browser/fb-browser.lisp::defun fb-service-call][fb-browser.lisp, =*fb-services*=]]             | Other fds and deadlines that wake the loop; the sampler is one, so an idle recorder costs nothing.                                                                                                         |
+| JSON                               | [[file:../src/formats/json.lisp][json.lisp]] (=lol.json=)                       | Reads =ffprobe -of json=.                                                                                                                                                                                  |
+| Where files go                     | [[file:../src/system/lol-home.lisp][lol-home.lisp]]                                | =lol-path=; nothing is written without a real home, so a diskless boot refuses to record.                                                                                                                  |
 
 * 2. The sound hardware
 :PROPERTIES:
@@ -157,7 +157,7 @@ lives under =sound/hda/= and the Realtek driver is split by codec family:
   *mute* for playback and the mic (the first boot's log shows =restore-audio= switching
   on =Master Playback Switch= and =Capture Switch=), so this job isn't optional.
 - *An ALSA control.* A numbered element with a name, a type and a range — what
-  =alsamixer= shows. [[file:../initramfs/mixer.lisp][mixer.lisp]] reaches them with four ioctls on
+  =alsamixer= shows. [[file:../src/system/mixer.lisp][mixer.lisp]] reaches them with four ioctls on
   =/dev/snd/controlC0= (=SNDRV_CTL_IOCTL_ELEM_LIST= / =ELEM_INFO= / =ELEM_READ= /
   =ELEM_WRITE=), in the style of =net.lisp='s ioctls. Enumerated controls are u32 items,
   not the volumes' longs.
@@ -284,9 +284,9 @@ and encodes after stop:
 
 - *The picture.* In log mode the tap cuts the repair's rects out of the canvas and
   hands them to a log-writer thread, which compresses them with =lol.deflate=
-  ([[file:../poc/deflate.lisp][poc/deflate.lisp]]) and appends them to =seg-NNN.dmg=. The sampler's slots only note
+  ([[file:../src/formats/deflate.lisp][src/formats/deflate.lisp]]) and appends them to =seg-NNN.dmg=. The sampler's slots only note
   the pointer when it moved.
-- *The format.* [[file:../initramfs/damage-log.lisp][damage-log.lisp]]: magic =LOLDMG2=, the screen's size, then records of
+- *The format.* [[file:../src/video/damage-log.lisp][damage-log.lisp]]: magic =LOLDMG2=, the screen's size, then records of
   rects (zlib) or of the pointer, each stamped in µs since the log began (a u64).
   =dmg-replay= turns a log into frames at a rate: every record up to frame k's time,
   the pointer drawn on a copy. A rect that does not inflate to its own size, or does
@@ -555,7 +555,7 @@ Then, each with =C-x C-e=:
 
 - *The file.* A name in your home, a =~/= path or an absolute one; a missing file is
   an error in the status line.
-- *How it works.* =container-command-line= ([[file:../initramfs/containers.lisp][containers.lisp]]) wraps the argv for the
+- *How it works.* =container-command-line= ([[file:../src/terminal/containers.lisp][containers.lisp]]) wraps the argv for the
   default container; =open-terminal= runs it on a pty in a *new tab*
   ([[file:terminal.org][terminal.org]]), so while that tab has focus your keys go to MPlayer.
 - *=C-x C-e=, not =C-c C-c=.* Accept would journal =play= and compile it back in on

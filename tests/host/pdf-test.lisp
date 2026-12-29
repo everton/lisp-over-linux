@@ -1,4 +1,4 @@
-;;;; pdf-test.lisp — host test for a PDF in the file manager (initramfs/pdf.lisp)
+;;;; pdf-test.lisp — host test for a PDF in the file manager (src/files/pdf.lisp)
 ;;;; against the real shell drawn headless and the build host's poppler-utils (which
 ;;;; the image reaches through the container; here, with no lol-ct, directly —
 ;;;; HOST-PROGRAM-OUTPUT). The PDF is written by hand: two pages, one word each.
@@ -23,9 +23,9 @@
 
 (let ((*load-verbose* nil))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "poc/fb.lisp" *root-dir*))
-    (load (merge-pathnames "initramfs/fb-browser.lisp" *root-dir*))
-    (load (merge-pathnames "initramfs/pdf.lisp" *root-dir*))))
+    (load (merge-pathnames "src/graphics/fb.lisp" *root-dir*))
+    (load (merge-pathnames "src/browser/fb-browser.lisp" *root-dir*))
+    (load (merge-pathnames "src/files/pdf.lisp" *root-dir*))))
 
 (defun minimal-pdf (pages)
   "A valid PDF with one page per string in PAGES, each showing it in Helvetica."
@@ -75,7 +75,7 @@
 (format t "~&== the file manager ==~%")
 (set-browser-font
  (open-browser-font (list "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                    (merge-pathnames "poc/cozette.lolf" *root-dir*)))
+                    (merge-pathnames "initramfs/cozette.lolf" *root-dir*)))
 (check "a PDF sniffs as :pdf" (eq :pdf (sniff (read-prefix *pdf* 1024) "two.pdf")))
 (defun settle (subject)
   "Present SUBJECT until its page is made (the maker thread), as the service would."

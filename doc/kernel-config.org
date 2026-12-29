@@ -186,7 +186,7 @@ The chain a keypress travels: [[file:../linux/drivers/usb/host/xhci.c][=drivers/
 controller) → [[file:../linux/drivers/hid/usbhid/hid-core.c][=drivers/hid/usbhid/hid-core.c=]] (USB HID reports → HID events) →
 [[file:../linux/drivers/hid/hid-input.c][=drivers/hid/hid-input.c=]] (HID → input key codes) →
 [[file:../linux/drivers/input/evdev.c][=drivers/input/evdev.c=]], which creates =/dev/input/event*= — the nodes
-[[file:../initramfs/fb-browser.lisp][=fb-browser.lisp=]] polls for the mouse and Ctrl detection (mechanism:
+[[file:../src/browser/fb-browser.lisp][=fb-browser.lisp=]] polls for the mouse and Ctrl detection (mechanism:
 [[file:input.org][input.org]]; what the browser does with it: [[file:code-browser.org::#guest-specifics][code-browser.org, Guest specifics (framebuffer)]]). Under QEMU
 the PS/2 path is [[file:../linux/drivers/input/keyboard/atkbd.c][=drivers/input/keyboard/atkbd.c=]] on top of =serio=.
 
@@ -205,7 +205,7 @@ the PS/2 path is [[file:../linux/drivers/input/keyboard/atkbd.c][=drivers/input/
 | =CONFIG_RTC_CLASS=        | y     | Since #35: =/sys/class/rtc/rtc0/wakealarm= for a timed wake  |
 | =CONFIG_RTC_DRV_CMOS=     | y     | Since #35: the CMOS chip as =rtc0= ([[#suspend-new-tag-35][Suspend]])            |
 
-- *Power-off path.* [[file:../initramfs/process.lisp::defun power-off][=power-off=]] FFI-calls =reboot(2)=, which lands in
+- *Power-off path.* [[file:../src/system/process.lisp::defun power-off][=power-off=]] FFI-calls =reboot(2)=, which lands in
   [[file:../linux/kernel/reboot.c][=kernel/reboot.c=]]; =RB_POWER_OFF= ends in ACPI's =_S5= handling in
   [[file:../linux/drivers/acpi/sleep.c][=drivers/acpi/sleep.c=]]. With =CONFIG_PCI= off it silently halts instead ([[#input-can-type][Input — why you can type (the PCI saga)]]).
 - *Battery and AC came free.* Both are =default y= under =CONFIG_ACPI= in
@@ -225,7 +225,7 @@ the PS/2 path is [[file:../linux/drivers/input/keyboard/atkbd.c][=drivers/input/
 | Option                                     | State | Role                                                                                     |
 |--------------------------------------------+-------+------------------------------------------------------------------------------------------|
 | =CONFIG_DEVTMPFS=                          | y     | Auto-populated =/dev= (=/dev/console=, =/dev/null= …)                                    |
-| =CONFIG_TMPFS=                             | y     | The size-capped =/tmp= that [[file:../initramfs/preinit.c][=preinit.c=]] mounts                                           |
+| =CONFIG_TMPFS=                             | y     | The size-capped =/tmp= that [[file:../src/c/preinit.c][=preinit.c=]] mounts                                           |
 | =CONFIG_FUTEX=                             | y     | Fast userspace mutexes (threads in SBCL/glibc)                                           |
 | =CONFIG_MULTIUSER=                         | y     | uid/gid model glibc assumes                                                              |
 | =CONFIG_PRINTK=                            | y     | Kernel log messages                                                                      |
@@ -282,8 +282,8 @@ NIC needs — =CONFIG_PCI= + =CONFIG_PCI_MSI= — is [[#input-can-type][Input �
   ([[file:../linux/drivers/net/virtio_net.c][linux → drivers/net/virtio_net.c]]) binds it. The SLIRP wiring
   (=-netdev user,...hostfwd...=) is [[file:../build.sh::QEMU_NET][build.sh → QEMU_NET]] and [[file:networking.org::#qemu-test-wiring][networking.org, QEMU test wiring (for build.sh --run)]].
 - *The userland half.* The kernel brings =eth0= up with no address; addressing is
-  Lisp's job. [[file:../initramfs/dhcp.lisp::defun configure-eth0][dhcp.lisp → configure-eth0]] leases one with a real DHCP handshake and
-  [[file:../initramfs/net.lisp::defun start-net-repl][net.lisp → start-net-repl]] serves a REPL on TCP :4005.
+  Lisp's job. [[file:../src/net/dhcp.lisp::defun configure-eth0][dhcp.lisp → configure-eth0]] leases one with a real DHCP handshake and
+  [[file:../src/net/net.lisp::defun start-net-repl][net.lisp → start-net-repl]] serves a REPL on TCP :4005.
 
 Wi-Fi, IPv6 and USB Ethernet are [[#daily-driver-set-new][Daily-driver set — NEW in tag #26]]'s; wired PCI NICs stay off (see "Deliberately OFF").
 
@@ -355,7 +355,7 @@ Debian's kernel drives it with plain =snd_hda_intel= (=snd_intel_dspcfg.dsp_driv
   =_LEDS= options of iwlwifi, mac80211 and rfkill that =NEW_LEDS= makes visible.
   The LED headers are widely included, so this tag recompiles ~1,600 files.
 - *The userland half.* lol-rootd gives =/dev/snd= to the user like =/dev/fb0=
-  ([[file:../initramfs/preinit.c::static void give_devices][preinit.c, =give_devices=]]), and [[file:../initramfs/mixer.lisp][mixer.lisp]] sets the codec's switches at
+  ([[file:../src/c/preinit.c::static void give_devices][preinit.c, =give_devices=]]), and [[file:../src/system/mixer.lisp][mixer.lisp]] sets the codec's switches at
   boot and drives the volume keys.
 
 * 10. Processors — SMP, NEW in tag #30
@@ -430,7 +430,7 @@ cores" means in hardware — the BSP, INIT–SIPI–SIPI, the APIC — is
   and with =CMDLINE_BOOL= and no =CMDLINE_OVERRIDE= the kernel /prepends/ it to
   whatever it's given (=arch/x86/kernel/setup.c=, =builtin_cmdline=). So userland
   passes only what isn't built in: =/proc/cmdline= minus =console==, =initrd== and
-  GRUB's =BOOT_IMAGE== ([[file:../initramfs/process.lisp::defun kexec-cmdline][=kexec-cmdline=]]).
+  GRUB's =BOOT_IMAGE== ([[file:../src/system/process.lisp::defun kexec-cmdline][=kexec-cmdline=]]).
 - *Tested.* [[file:../tests/guest/check-update.lisp][=check-update.lisp=]] kexecs a QEMU guest (it comes back in the same
   QEMU). On the XPS 13 kexecs work: the EFI framebuffer survives (the old
   kernel's =screen_info= is handed over, =kexec-bzimage64.c=), and so do the disk
@@ -453,7 +453,7 @@ A video call in the web pane wants the camera ([[file:web-browser.org::#video-ca
   =/dev/video0=, driven with ioctls (=VIDIOC_QUERYCAP=, =VIDIOC_S_FMT=, buffers
   mapped with =mmap=).
 - *No camera code in our userland.* Chrome speaks V4L2 itself. preinit only gives
-  the nodes to the user, as it does =/dev/snd= ([[file:../initramfs/preinit.c::static void give_devices][=give_devices=]]), and lol-rootd's
+  the nodes to the user, as it does =/dev/snd= ([[file:../src/c/preinit.c::static void give_devices][=give_devices=]]), and lol-rootd's
   poll hands over a camera plugged in later.
 
 | Option                       | State | Role |
@@ -489,12 +489,12 @@ We have no i915 — the screen is the firmware's framebuffer
 ([[#display-laptop-screen-blank][Display — why the laptop screen is not blank]]) — but the firmware switched the PWM on and
 nothing has touched it since, so a brightness change is one write of =DUTY=.
 =lol-rootd= does it through the GPU's PCI BAR, =/sys/bus/pci/devices/0000:00:02.0/resource0=
-([[file:../initramfs/preinit.c::static void do_backlight][=do_backlight=]]), at i915's =BXT_BLC_PWM_*= offsets (0xC8250/54/58,
+([[file:../src/c/preinit.c::static void do_backlight][=do_backlight=]]), at i915's =BXT_BLC_PWM_*= offsets (0xC8250/54/58,
 [[file:../linux/drivers/gpu/drm/i915/display/intel_backlight_regs.h][=intel_backlight_regs.h=]]), which i915's =cnp_setup_backlight= uses on every PCH from
 Cannon Point on. The XPS's PCH is Ice Point (=00:1f.0= is =8086:3482=,
 =0x3482 & 0xff80= = =0x3480=, [[file:../linux/drivers/gpu/drm/i915/display/intel_pch.c][=intel_pch.c=]]'s ICP). That BAR needs only
 =CONFIG_PCI=, and =STRICT_DEVMEM= / lockdown are off, so root may map it. The Lisp
-side is [[file:../initramfs/backlight.lisp][=backlight.lisp=]]; the request is [[file:storage.org::#lol-rootd-process-stays][lol-rootd's]] signal 43.
+side is [[file:../src/system/backlight.lisp][=backlight.lisp=]]; the request is [[file:storage.org::#lol-rootd-process-stays][lol-rootd's]] signal 43.
 
 *The keys.* On Debian, F6 / F7 reach two evdev devices, "Video Bus" (=acpi_video=)
 and "Dell WMI hotkeys" (=dell-wmi=). We take the second:
@@ -529,10 +529,10 @@ its backlight (=_BCM=) usually works by asking i915 through the OpRegion.
 *Why not i915.* It would own the display: the framebuffer becomes its own, with
 GuC/DMC firmware to ship and a modeset at boot. Far beyond a brightness key.
 
-*What reads the keys.* [[file:../initramfs/fb-browser.lisp::defun input-device-kind][=input-device-kind=]] opens the "Dell WMI hotkeys" evdev
+*What reads the keys.* [[file:../src/browser/fb-browser.lisp::defun input-device-kind][=input-device-kind=]] opens the "Dell WMI hotkeys" evdev
 as a =:hotkeys= device — EV_KEY with no autorepeat, which is why the keyboard rule
 does not take it, recognised by =KEY_BRIGHTNESSUP= in its key bitmap — and
-[[file:../initramfs/backlight.lisp::defun brightness-key][=brightness-key=]] acts on the two codes.
+[[file:../src/system/backlight.lisp::defun brightness-key][=brightness-key=]] acts on the two codes.
 
 *Partly verified on the laptop.* Tag #34 boots on the XPS 13 and its "Dell WMI
 hotkeys" evdev is there (=/proc/bus/input/devices=). Whether the firmware sends the
@@ -566,12 +566,12 @@ display engine off. Nothing here could switch it on again — there is no i915; 
 only knows the framebuffer the firmware left — so we write =freeze= by name.
 
 *Who writes it.* =/sys/power/state= is root's, so lol-rootd does, on a signal
-([[file:../initramfs/preinit.c::static void do_suspend][=do_suspend=]], =ROOTD_SIG_SUSPEND=, 44): the payload is a wake
+([[file:../src/c/preinit.c::static void do_suspend][=do_suspend=]], =ROOTD_SIG_SUSPEND=, 44): the payload is a wake
 alarm in seconds (0: none), written to =rtc0='s =wakealarm= as =+N= (=0= clears it; an
 alarm already set answers =EBUSY=, [[file:../linux/drivers/rtc/sysfs.c][=drivers/rtc/sysfs.c=]]). The answer says how
 long the machine slept: =CLOCK_BOOTTIME= minus =CLOCK_MONOTONIC= grows by exactly
 the time asleep. The Lisp side — the lid, the order of lock and sleep, what happens
-after the wake, the battery — is [[file:../initramfs/power.lisp][=power.lisp=]].
+after the wake, the battery — is [[file:../src/system/power.lisp][=power.lisp=]].
 
 *Why the idle options belong to it.* Suspend-to-idle sleeps in the CPU's idle
 states, so it is worth what the idle path is worth. Until #35 the image ran with

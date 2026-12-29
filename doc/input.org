@@ -50,7 +50,7 @@ The keyboard is read *twice*, on purpose. Text comes from the tty because that's
 the keymap lives (evdev would say "keycode 30", not =a=). Modifier *state* comes from
 evdev because that's the only place it exists. The main loop =logior=s the evdev
 modifier bits into the state word before dispatching the tty's key
-([[file:../initramfs/fb-browser.lisp][=fb-browser.lisp=]]'s =run-browser-fb=).
+([[file:../src/browser/fb-browser.lisp][=fb-browser.lisp=]]'s =run-browser-fb=).
 
 ** Keys the console sends no byte for
 
@@ -65,7 +65,7 @@ keyboard's evdev instead:
 - *Ctrl-, and Ctrl-.* (so also =C-<= / =C->=, start / end of buffer). Keycode 51 has no
   =control= column, and the default keymap says =control keycode 52 = Compose=, so
   Ctrl-. starts a compose sequence that eats the next keys. Both are reported as =#\<= /
-  =#\>=, and [[file:../initramfs/fb-browser.lisp::defun unbind-console-ctrl-dot][=unbind-console-ctrl-dot=]] takes Compose off that key once at startup:
+  =#\>=, and [[file:../src/browser/fb-browser.lisp::defun unbind-console-ctrl-dot][=unbind-console-ctrl-dot=]] takes Compose off that key once at startup:
   one =KDSKBENT= ioctl (=0x4B47=, =include/uapi/linux/kd.h=) — table 4 (Ctrl), index 52,
   value =K_HOLE= (=K(KT_SPEC,0)= = =0x0200=, a key that sends nothing).
 - *Ctrl-;* (comment line or region, [[file:code-browser.org][code-browser.org]] Phase 3a). Keycode 39 has no
@@ -88,10 +88,10 @@ Org's keys ([[file:org.org::#keys-console][org.org, The keys on the console]]) n
   into the state bits.
 - *Alt-Left / Alt-Right are rebound from VT switching.* By default =alt_map[105]= /
   =[106]= are =K_DECRCONSOLE= / =K_INCRCONSOLE= ([[file:web-browser.org::#user-sees][web-browser.org, What the user sees]]).
-  [[file:../initramfs/fb-browser.lisp::defun unbind-console-alt-arrows][=unbind-console-alt-arrows=]] binds them, in every keymap table with the Alt bit, to
+  [[file:../src/browser/fb-browser.lisp::defun unbind-console-alt-arrows][=unbind-console-alt-arrows=]] binds them, in every keymap table with the Alt bit, to
   plain =K_LEFT= / =K_RIGHT= (what alt_map already holds for Up and Down), so they
   arrive as =ESC [ 1 ; 3 D= / =C=. =Ctrl-Alt-F1…= still switch VTs. In a text view they
-  move by word, as =M-b= / =M-f= (=tv-key=, [[file:../poc/textview.lisp][poc/textview.lisp]]); an Org pane uses them to
+  move by word, as =M-b= / =M-f= (=tv-key=, [[file:../src/graphics/textview.lisp][src/graphics/textview.lisp]]); an Org pane uses them to
   promote / demote.
 - *Shift-Alt-arrows need nothing.* The default keymap has no Shift+Alt table, and 7.2's
   =keyboard.c= falls back to the plain map for a cursor key when the modifier's table
@@ -115,7 +115,7 @@ Ruled out:
 
 When the host's =/etc/default/keyboard= lists =br= alongside =us= (e.g.
 =XKBLAYOUT="us,br"=, =XKBOPTIONS="…,grp:switch,grp:caps_toggle,grp_led:caps"=), the
-environment mirrors X ([[file:../initramfs/keyboard-layout.lisp][keyboard-layout.lisp]]): Right Alt *held* types the second
+environment mirrors X ([[file:../src/system/keyboard-layout.lisp][keyboard-layout.lisp]]): Right Alt *held* types the second
 layout, Caps Lock *switches* to it and back (it's no longer a caps lock), and the Caps
 light says which is on.
 
@@ -193,8 +193,8 @@ Reading the device returns a whole number of =struct input_event= records
 
 ** Reading it in Lisp
 
-The same =sb-alien= FFI style as [[file:../initramfs/net.lisp][net.lisp]], on the shipped =libc=. Open the node
-non-blocking ([[file:../initramfs/fb-browser.lisp::defun open-evdev][=open-evdev=]]) and drain it ([[file:../initramfs/fb-browser.lisp::defun read-mouse][=read-mouse=]]):
+The same =sb-alien= FFI style as [[file:../src/net/net.lisp][net.lisp]], on the shipped =libc=. Open the node
+non-blocking ([[file:../src/browser/fb-browser.lisp::defun open-evdev][=open-evdev=]]) and drain it ([[file:../src/browser/fb-browser.lisp::defun read-mouse][=read-mouse=]]):
 
 #+begin_src lisp
   (let ((n (%fbb-read fd buf 24)))
@@ -249,7 +249,7 @@ Of the ~30 event types, the browser needs four. Constants from
 :CUSTOM_ID: finding-device-without-udev
 :END:
 
-[[file:../initramfs/fb-browser.lisp::defun scan-input-devices][=scan-input-devices=]] exists because of two non-obvious facts:
+[[file:../src/browser/fb-browser.lisp::defun scan-input-devices][=scan-input-devices=]] exists because of two non-obvious facts:
 
 1. *=eventN= isn't stable.* The number depends on probe order; hardcoding
    =/dev/input/event2= works until it doesn't.
@@ -278,7 +278,7 @@ So devices are classified by *capability*. [[file:../linux/drivers/input/input.c
 =EV_*= constant. =EV=7= is bits 0, 1, 2 = =EV_SYN= + =EV_KEY= + =EV_REL=: buttons and
 relative motion — a pointer.
 
-The rules, one line each ([[file:../initramfs/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]):
+The rules, one line each ([[file:../src/browser/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]):
 
 - *Pointer.* EV_REL (bit 2) with =REL_X=, or EV_ABS (bit 3) with =ABS_X=. The axis
   matters, not just the type: a USB keyboard's /Consumer Control/ node says =EV=1f= —
@@ -293,7 +293,7 @@ The rules, one line each ([[file:../initramfs/fb-browser.lisp::defun input-devic
   bitmap — Dell's "Dell WMI hotkeys" device, which carries the brightness keys
   ([[file:kernel-config.org::#brightness-keys-new-tag][kernel-config.org, Brightness keys]]). Read like a keyboard; the power button has
   no such key, so it stays out. Bit 225 is bit 33 of the *fourth word from the end*
-  ([[file:../initramfs/fb-browser.lisp::defun bitmap-bit][=bitmap-bit=]]).
+  ([[file:../src/browser/fb-browser.lisp::defun bitmap-bit][=bitmap-bit=]]).
 
 Within the pointers, the kind decides how positions are read: a =:mouse= adds deltas, a
 =:tablet= maps positions onto the screen, a =:pad= differences them ([[#touchpad-absolute-but-position][The touchpad: absolute, but not a position]]). Every
@@ -343,7 +343,7 @@ they ran to 32767, a full sweep reaches:
 
 So *ask*. =EVIOCGABS(axis)= fills a =struct input_absinfo= — six =__s32=: value,
 minimum, maximum, fuzz, flat, resolution — and the middle two are the range. One ioctl
-per axis, at open time ([[file:../initramfs/fb-browser.lisp::defun evdev-abs-range][=evdev-abs-range=]]). The request number is
+per axis, at open time ([[file:../src/browser/fb-browser.lisp::defun evdev-abs-range][=evdev-abs-range=]]). The request number is
 =_IOR('E', 0x40+axis, 24)= = =#x80184540 + axis=.
 
 ** Cause two: a pad is not a small screen
@@ -358,7 +358,7 @@ A tablet wants that; a pad never does. =B: PROP= tells them apart ([[#finding-de
 
 ** Differencing without the jumps
 
-[[file:../initramfs/fb-browser.lisp::defun pad-motion][=pad-motion=]] remembers the last position and moves the cursor by the change, scaled
+[[file:../src/browser/fb-browser.lisp::defun pad-motion][=pad-motion=]] remembers the last position and moves the cursor by the change, scaled
 so one full sweep of the pad crosses =*pad-speed*= screens (=3/2= by default). Each axis
 is scaled by its own range, which also fixes the aspect: pads and screens have roughly
 the same proportions, so motion stays isotropic without a second constant.
@@ -409,7 +409,7 @@ an accidental click looks exactly like a bug.
 - *Tuning.* The last contact is kept as the rule saw it in =*last-touch*= — =(:ms 75
   :peak 80 :tap t)=. Print it after a tap that misbehaved, and set =*tap-min-pressure*=
   or =*tap-min-us*=; both are read on every contact.
-- *Timestamps.* [[file:../initramfs/fb-browser.lisp::defun evdev-time-us][=evdev-time-us=]] reads the record's 16-byte timeval. The gesture only
+- *Timestamps.* [[file:../src/browser/fb-browser.lisp::defun evdev-time-us][=evdev-time-us=]] reads the record's 16-byte timeval. The gesture only
   takes a *difference* of two, so the clock behind it (evdev's default is
   =CLOCK_REALTIME=) never has to mean anything absolute.
 - *Tested without a touchpad* (QEMU emulates none). =read-mouse= takes an fd, and a
@@ -429,14 +429,14 @@ Limits:
 ** Press and drag: selecting with the pointer
 
 A press in a text view places the caret; while the button stays down, motion extends
-the selection from that caret to the pointer ([[file:../poc/shell.lisp::defun browser-drag][=browser-drag=]], over =tv-drag=). On a
+the selection from that caret to the pointer ([[file:../src/browser/shell.lisp::defun browser-drag][=browser-drag=]], over =tv-drag=). On a
 clickpad: press the pad down, and slide.
 
 - *The button's state, not just its press.* =read-mouse= keeps =*button-down*= (value 1
   sets it, 0 clears it), and the loop treats pointer motion while it's set as a drag.
 - *The hand keeps the press.* The press goes to the morph under the pointer — the text
   view's body morph — and the *hand* remembers what it placed the caret in (its press,
-  =(:text :tv … :origin …)=, [[file:../poc/morph.lisp::defclass hand (morph)][the hand]]'s =press= slot). The world sends the drag to
+  =(:text :tv … :origin …)=, [[file:../src/graphics/morph.lisp::defclass hand (morph)][the hand]]'s =press= slot). The world sends the drag to
   that morph (the hand's capture), so a drag extends that view even when the pointer
   wanders over another pane ([[file:morphic.org::#routing-presses-keys][morphic.org, Routing presses and keys]], [[file:morphic.org::#press-progress][The press in progress]]). Release clears it.
 - *A press on a row waits for its release.* A list row acts when the button comes up.
@@ -460,7 +460,7 @@ The right button opens a context menu, the middle one a halo or X's paste
 ([[file:code-browser.org][code-browser.org]], "The right button and the halo"). A mouse has them — =BTN_RIGHT=
 =#x111= and =BTN_MIDDLE= =#x112=, decoded beside =BTN_LEFT=. A clickpad has one
 physical button, so *which button a press means* is read off the pad when it goes down
-([[file:../initramfs/fb-browser.lisp::defun pad-press-button][=pad-press-button=]]):
+([[file:../src/browser/fb-browser.lisp::defun pad-press-button][=pad-press-button=]]):
 
 | on the pad                             | means  | why                                                   |
 |----------------------------------------+--------+-------------------------------------------------------|
@@ -483,7 +483,7 @@ Keyboard routes, for a pointer without a middle button and a hand already on the
 - *Menu key* (=KEY_COMPOSE=, 127, read from evdev — [[#tty-enough][Why the tty is not enough]]) and *Shift-F10* (=ESC [ 34 ~=,
   the keymap's F20) open the context menu at the caret or selected row.
 - *Ctrl + wheel* resizes the text, one step per notch, three at most per event
-  ([[file:fonts.org::#size-change-reaches-every][fonts.org, How a size change reaches every pixel of layout]]). The wheel handler in =poc/shell.lisp= reads =fb-browser.lisp='s
+  ([[file:fonts.org::#size-change-reaches-every][fonts.org, How a size change reaches every pixel of layout]]). The wheel handler in =src/browser/shell.lisp= reads =fb-browser.lisp='s
   =*ctrl-down*= by name, because =shell.lisp= loads first.
 
 A right or middle press isn't a click to the overlays (Spotter, debugger, cheatsheet):
@@ -539,21 +539,21 @@ kernel, [[#makes-work][What makes it work (kernel side)]]):
 ** The fix
 
 Every keyboard and every pointer is open at once, each an =input-dev= in
-=*input-devices*= ([[file:../initramfs/fb-browser.lisp::defun rescan-input-devices][=rescan-input-devices=]]):
+=*input-devices*= ([[file:../src/browser/fb-browser.lisp::defun rescan-input-devices][=rescan-input-devices=]]):
 
-- *Classified per device* ([[file:../initramfs/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]): =:mouse=, =:pad=, =:tablet=,
+- *Classified per device* ([[file:../src/browser/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]): =:mouse=, =:pad=, =:tablet=,
   =:keyboard=, =:hotkeys=, =:button= or =:switch= (the last two since tag #35:
   [[#lid-power-buttons][The lid and the power buttons]]). A device that's none of these (a PC speaker, a headphone
   jack's switches) is listed but not opened.
-- *One poll over all.* [[file:../initramfs/fb-browser.lisp::defun poll-input-once][=poll-input-once=]] lays out one =pollfd= per device after the
+- *One poll over all.* [[file:../src/browser/fb-browser.lisp::defun poll-input-once][=poll-input-once=]] lays out one =pollfd= per device after the
   tty's and the hotplug watch's ([[#waiting-many-things-once][Waiting on many things at once: =poll(2)=]]), marks each device with records, and
-  [[file:../initramfs/fb-browser.lisp::defun read-pointers][=read-pointers=]] / [[file:../initramfs/fb-browser.lisp::defun read-keyboards][=read-keyboards=]] drain exactly those. Loops still call
+  [[file:../src/browser/fb-browser.lisp::defun read-pointers][=read-pointers=]] / [[file:../src/browser/fb-browser.lisp::defun read-keyboards][=read-keyboards=]] drain exactly those. Loops still call
   =(fbb-wait 0 *fb-mouse* *fb-kbd*)= and =(read-mouse *fb-mouse* w h)=: =*fb-mouse*= is
   =:pointers=, and =read-mouse= given a non-fd reads every ready pointer.
 - *Per-device state without rewriting the decoder.* =read-mouse= and =pad-motion= keep
   state in special variables — the pad's last finger, the tap in progress, the held
   button. A touchpad's last position must not be differenced against a mouse's packet.
-  [[file:../initramfs/fb-browser.lisp::defmacro with-device-state][=with-device-state=]] rebinds those variables with =progv= to the device's own saved
+  [[file:../src/browser/fb-browser.lisp::defmacro with-device-state][=with-device-state=]] rebinds those variables with =progv= to the device's own saved
   values for one drain, and saves them back. The decoder doesn't know there's more than
   one device, so replaying a file of records through it still works.
 
@@ -561,7 +561,7 @@ Every keyboard and every pointer is open at once, each an =input-dev= in
 
 - *One cursor.* Every pointer moves the same arrow, as under X.
 - *Buttons and modifiers are per device;* the browser reads their OR
-  ([[file:../initramfs/fb-browser.lisp::defun sync-input-globals][=sync-input-globals=]]). Ctrl on the external keyboard makes a touchpad click a
+  ([[file:../src/browser/fb-browser.lisp::defun sync-input-globals][=sync-input-globals=]]). Ctrl on the external keyboard makes a touchpad click a
   Ctrl-click; a press held on the pad while the mouse moves is a drag.
 
 The OR isn't really a choice: the console keeps one =shift_state= for all keyboards
@@ -586,7 +586,7 @@ of truth, and cheap to read.
 - *Why =IN_ATTRIB=.* With a disk found, PID 1 runs as the *user* ([[file:storage.org][storage.org]]), and
   devtmpfs creates input nodes as =root:root 0600= (the input class asks for no mode,
   [[file:../linux/drivers/input/input.c::static char *input_devnode][=input_devnode=]]). So the open at =IN_CREATE= fails with =EACCES=. =lol-rootd= chowns
-  any =/dev/input/event*= not yet the user's once a second ([[file:../initramfs/preinit.c::static void give_devices][=give_devices=]]), causing
+  any =/dev/input/event*= not yet the user's once a second ([[file:../src/c/preinit.c::static void give_devices][=give_devices=]]), causing
   one =IN_ATTRIB= per new node; that wakes us, and the rescan's open succeeds.
 - *A retry.* A rescan is re-run 400 ms after any hotplug event, in case the node, its
   =/proc= line and its owner didn't all land at once.
@@ -620,15 +620,15 @@ which until tag #35 nothing opened. On the XPS 13:
 | "Sleep Button" | =EV=3= =KEY=4000 0 0=           | =KEY_SLEEP= (142)                    |
 
 - *A switch is a state, not a key.* =EV_SW= (type 5) records carry the switch's
-  new position; =SW_LID= is code 0. [[file:../initramfs/fb-browser.lisp::defun read-keyboard-evdev][=read-keyboard-evdev=]] turns them into =:lid-closed= /
+  new position; =SW_LID= is code 0. [[file:../src/browser/fb-browser.lisp::defun read-keyboard-evdev][=read-keyboard-evdev=]] turns them into =:lid-closed= /
   =:lid-open=. A headphone jack also has an =EV_SW= evdev — its bits are
   =SW_HEADPHONE_INSERT= and friends, not =SW_LID= — so the rule asks for bit 0 of
-  =SW== ([[file:../initramfs/fb-browser.lisp::defun scan-input-devices][=scan-input-devices=]] keeps that word now).
+  =SW== ([[file:../src/browser/fb-browser.lisp::defun scan-input-devices][=scan-input-devices=]] keeps that word now).
 - *The buttons are keyboards without autorepeat.* Their =KEY== bitmaps hold one or two
   keys, which is what =:button= asks for ([[#finding-device-without-udev][Finding the device without udev]] reads the
   bitmap: bit 116 is bit 52 of the second word from the end).
 - *Both are read like keyboards* (=key-reader-kind-p=), through the same drain; what
-  they mean is [[file:../initramfs/power.lisp][=power.lisp=]]'s: the lid closing locks the screen and, a turn later,
+  they mean is [[file:../src/system/power.lisp][=power.lisp=]]'s: the lid closing locks the screen and, a turn later,
   suspends (=:lid-action= in =~/.lol/settings=: =:suspend=, =:lock= or =:nothing=);
   the sleep key suspends; the power button opens the leave menu.
   [[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]] has the kernel half.
@@ -651,7 +651,7 @@ read, clicks, what it holds now, where it hangs), then any it wanted and couldn'
 recent arrivals and departures. Enter on a device opens its =input-dev= in the
 inspector. At a REPL: =(show-input-view)= (not =show-input-devices=, the supervisor's
 boot-time list). The subject is =subj-input-devices=, at the end of
-[[file:../initramfs/fb-browser.lisp::defstruct (subj-input-devices][=fb-browser.lisp=]].
+[[file:../src/browser/fb-browser.lisp::defstruct (subj-input-devices][=fb-browser.lisp=]].
 
 ** Tests
 
@@ -725,8 +725,8 @@ Boot with the external mouse and keyboard attached, then:
 :END:
 
 The tty, every device of [[#every-device-once-ones][Every device at once, and the ones plugged in later]] and the hotplug watch may all be idle. Busy-polling would
-spin PID 1 at 100 % CPU; blocking on one would ignore the rest. [[file:../initramfs/fb-browser.lisp::defun poll-input-once][=poll-input-once=]]
-(under [[file:../initramfs/fb-browser.lisp::defun fbb-wait][=fbb-wait=]]) builds =poll(2)='s argument array by hand:
+spin PID 1 at 100 % CPU; blocking on one would ignore the rest. [[file:../src/browser/fb-browser.lisp::defun poll-input-once][=poll-input-once=]]
+(under [[file:../src/browser/fb-browser.lisp::defun fbb-wait][=fbb-wait=]]) builds =poll(2)='s argument array by hand:
 
 #+begin_src c
   struct pollfd { int fd; short events; short revents; };   /* 8 bytes */
@@ -765,10 +765,10 @@ moves in detents. One notch is one record:
   type=2 (EV_REL)  code=8 (REL_WHEEL)  value=-1   ; rolled toward you
 #+end_example
 
-[[file:../initramfs/fb-browser.lisp::defun read-mouse][=read-mouse=]] sums these across one drain and returns them beside the click, so a fast
+[[file:../src/browser/fb-browser.lisp::defun read-mouse][=read-mouse=]] sums these across one drain and returns them beside the click, so a fast
 flick is one =wheel= of =+3=, not three frames. The main loop hands the world one
 =:wheel= event with those notches, at the pointer; the trail area under it turns
-notches into lines ([[file:../poc/morphic.lisp::defun area-scroll][=area-scroll=]]):
+notches into lines ([[file:../src/browser/morphic.lisp::defun area-scroll][=area-scroll=]]):
 
 #+begin_src lisp
   (browser-scroll (* (- (lol.morph:event-notches e)) +wheel-lines+)   ; +wheel-lines+ = 3
@@ -779,11 +779,11 @@ notches into lines ([[file:../poc/morphic.lisp::defun area-scroll][=area-scroll=
 focus, as on every desktop. In a side-by-side — a list beside its preview, the file
 manager's folder beside a file, a text beside a pinned side pane — the right-hand
 column is a pane of its own, and the wheel over it scrolls /it/, wherever the keys
-are ([[file:../poc/morphic.lisp::defun wheel-pane][=wheel-pane=]]). Over the tab strip, the status line or a window's title bar
+are ([[file:../src/browser/morphic.lisp::defun wheel-pane][=wheel-pane=]]). Over the tab strip, the status line or a window's title bar
 there is no column to point at, so the half that has the keys scrolls.
 
 *The negation is a real sign-convention flip.* evdev's =+1= means "rolled away from the
-user"; [[file:../poc/shell.lisp::defun browser-scroll][=browser-scroll=]]'s argument means "this many lines further *down*". Rolling
+user"; [[file:../src/browser/shell.lisp::defun browser-scroll][=browser-scroll=]]'s argument means "this many lines further *down*". Rolling
 away moves you *up* the document, so one =-= reconciles them.
 
 =browser-scroll= then dispatches on the pane. Every kind scrolls its *view* and leaves
@@ -792,14 +792,14 @@ the caret or selection alone — scrolling is looking, not moving:
 - *Ctrl held:* resizes the text instead ([[file:fonts.org::#size-change-reaches-every][fonts.org, How a size change reaches every pixel of layout]]).
 - *A web page* gets the wheel sent to Chrome (=web-wheel=).
 - *A terminal* scrolls its history, or passes the wheel to the program (=terminal-wheel=).
-- *A text pane* scrolls its viewport via [[file:../poc/textview.lisp::defun tv-wheel][=tv-wheel=]], the caret staying put.
+- *A text pane* scrolls its viewport via [[file:../src/graphics/textview.lisp::defun tv-wheel][=tv-wheel=]], the caret staying put.
 - *A list pane* moves =pane-top= with =pane-follow= off for that frame, so the widget
   doesn't drag the view straight back to the selection. The widget clamps at both ends.
 
 ** The wheel a laptop does not have
 
 A touchpad has no wheel; it has a second finger, and says so: =BTN_TOOL_DOUBLETAP=.
-While that's down, [[file:../initramfs/fb-browser.lisp::defun pad-motion][=pad-motion=]] stops moving the cursor and turns vertical motion
+While that's down, [[file:../src/browser/fb-browser.lisp::defun pad-motion][=pad-motion=]] stops moving the cursor and turns vertical motion
 into notches — one per 1/24 of the pad's height, about 2 mm.
 
 The sign follows the same convention: two fingers dragged *toward* you is the gesture
@@ -862,27 +862,27 @@ Enabling the platform driver would give the pad a relative node, but wouldn't ma
 optional: the PS/2 absolute fallback is what every machine without that driver gets.
 
 Full table and reasoning: [[file:kernel-config.org][kernel-config.org]]. Device nodes appear without being listed
-in the cpio because =/dev= is devtmpfs, mounted by [[file:../initramfs/preinit.c][=preinit.c=]] ([[file:sbcl-init.org][sbcl-init.org]]).
+in the cpio because =/dev= is devtmpfs, mounted by [[file:../src/c/preinit.c][=preinit.c=]] ([[file:sbcl-init.org][sbcl-init.org]]).
 
 * 9. Where the code lives
 
 | what                                     | where                                                             |
 |------------------------------------------+-------------------------------------------------------------------|
-| open a node non-blocking                 | [[file:../initramfs/fb-browser.lisp::defun open-evdev][=open-evdev=]]                                                      |
-| list every device / classify one         | [[file:../initramfs/fb-browser.lisp::defun scan-input-devices][=scan-input-devices=]], [[file:../initramfs/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]                         |
-| open them all; hotplug; per-device state | [[file:../initramfs/fb-browser.lisp::defun rescan-input-devices][=rescan-input-devices=]], [[file:../initramfs/fb-browser.lisp::defmacro with-device-state][=with-device-state=]], [[file:../initramfs/fb-browser.lisp::defun sync-input-globals][=sync-input-globals=]] |
-| what the environment sees (the view)     | =subj-input-devices=, =show-input-view= in [[file:../initramfs/fb-browser.lisp][=fb-browser.lisp=]]      |
-| ask an axis its real range (EVIOCGABS)   | [[file:../initramfs/fb-browser.lisp::defun evdev-abs-range][=evdev-abs-range=]]                                                 |
-| decode motion / buttons / wheel          | [[file:../initramfs/fb-browser.lisp::defun read-mouse][=read-mouse=]]                                                      |
-| turn finger positions into cursor motion | [[file:../initramfs/fb-browser.lisp::defun pad-motion][=pad-motion=]]                                                      |
-| the record's timestamp, for the tap      | [[file:../initramfs/fb-browser.lisp::defun evdev-time-us][=evdev-time-us=]]                                                   |
-| track Ctrl / Shift / Super held          | [[file:../initramfs/fb-browser.lisp::defun read-keyboard-evdev][=read-keyboard-evdev=]]                                             |
-| wait on the tty + every device + hotplug | [[file:../initramfs/fb-browser.lisp::defun fbb-wait][=fbb-wait=]], [[file:../initramfs/fb-browser.lisp::defun poll-input-once][=poll-input-once=]]                                     |
-| which button a pad press means           | [[file:../initramfs/fb-browser.lisp::defun pad-press-button][=pad-press-button=]]                                                |
-| press-and-drag selection                 | [[file:../poc/shell.lisp::defun browser-drag][=browser-drag=]], =*button-down*= in =read-mouse=                   |
-| notches -> lines                         | [[file:../poc/shell.lisp::defun browser-scroll][=browser-scroll=]], [[file:../poc/textview.lisp::defun tv-wheel][=tv-wheel=]]                                      |
+| open a node non-blocking                 | [[file:../src/browser/fb-browser.lisp::defun open-evdev][=open-evdev=]]                                                      |
+| list every device / classify one         | [[file:../src/browser/fb-browser.lisp::defun scan-input-devices][=scan-input-devices=]], [[file:../src/browser/fb-browser.lisp::defun input-device-kind][=input-device-kind=]]                         |
+| open them all; hotplug; per-device state | [[file:../src/browser/fb-browser.lisp::defun rescan-input-devices][=rescan-input-devices=]], [[file:../src/browser/fb-browser.lisp::defmacro with-device-state][=with-device-state=]], [[file:../src/browser/fb-browser.lisp::defun sync-input-globals][=sync-input-globals=]] |
+| what the environment sees (the view)     | =subj-input-devices=, =show-input-view= in [[file:../src/browser/fb-browser.lisp][=fb-browser.lisp=]]      |
+| ask an axis its real range (EVIOCGABS)   | [[file:../src/browser/fb-browser.lisp::defun evdev-abs-range][=evdev-abs-range=]]                                                 |
+| decode motion / buttons / wheel          | [[file:../src/browser/fb-browser.lisp::defun read-mouse][=read-mouse=]]                                                      |
+| turn finger positions into cursor motion | [[file:../src/browser/fb-browser.lisp::defun pad-motion][=pad-motion=]]                                                      |
+| the record's timestamp, for the tap      | [[file:../src/browser/fb-browser.lisp::defun evdev-time-us][=evdev-time-us=]]                                                   |
+| track Ctrl / Shift / Super held          | [[file:../src/browser/fb-browser.lisp::defun read-keyboard-evdev][=read-keyboard-evdev=]]                                             |
+| wait on the tty + every device + hotplug | [[file:../src/browser/fb-browser.lisp::defun fbb-wait][=fbb-wait=]], [[file:../src/browser/fb-browser.lisp::defun poll-input-once][=poll-input-once=]]                                     |
+| which button a pad press means           | [[file:../src/browser/fb-browser.lisp::defun pad-press-button][=pad-press-button=]]                                                |
+| press-and-drag selection                 | [[file:../src/browser/shell.lisp::defun browser-drag][=browser-drag=]], =*button-down*= in =read-mouse=                   |
+| notches -> lines                         | [[file:../src/browser/shell.lisp::defun browser-scroll][=browser-scroll=]], [[file:../src/graphics/textview.lisp::defun tv-wheel][=tv-wheel=]]                                      |
 | the X11 equivalents                      | [[file:../host/x11.lisp][=x11.lisp=]], [[file:../host/run-browser.lisp][=run-browser.lisp=]]                                    |
-| the cursor bitmaps we draw ourselves     | =*cursor-shapes*= in [[file:../initramfs/fb-browser.lisp][=fb-browser.lisp=]] (arrow, hand, I-beam)      |
+| the cursor bitmaps we draw ourselves     | =*cursor-shapes*= in [[file:../src/browser/fb-browser.lisp][=fb-browser.lisp=]] (arrow, hand, I-beam)      |
 
 There's no hardware cursor. No sprite, no overlay plane: =*cursor-x*= and =*cursor-y*=
 are two integers, and a small bitmap is painted into a patch composited over the frame

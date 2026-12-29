@@ -10,7 +10,7 @@
 ;;;; real disk never comes near QEMU, and the copy is deleted at the end.
 ;;;;
 ;;;; Before boot 1 a FIXTURE checkout is planted in the copy with debugfs (no root
-;;;; needed for an image file): initramfs/examples.lisp at the absolute path build.sh
+;;;; needed for an image file): src/browser/examples.lisp at the absolute path build.sh
 ;;;; recorded, owned by uid 1000 — so file-out has a real file to fold into.
 ;;;;
 ;;;;   boot 1  Accept (defun zz-persist () 42) and an edit to lol.examples::make-counter
@@ -52,7 +52,7 @@
           (string-right-trim "/" (or (sb-posix:getenv "LOL_PERSIST_DIR") "/tmp")) (sb-posix:getpid)))
 (defparameter *copy* (concatenate 'string *scratch* "disk.img"))
 (defparameter *root-path* (string-right-trim "/" (namestring (truename *root*))))
-(defparameter *fixture* (concatenate 'string *root-path* "/initramfs/examples.lisp"))
+(defparameter *fixture* (concatenate 'string *root-path* "/src/browser/examples.lisp"))
 (defparameter *user-home* "/home/everton")      ; make-test-disk.sh: /home/<build user>
 (defparameter *debugfs* "/sbin/debugfs")
 

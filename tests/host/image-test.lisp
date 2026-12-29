@@ -1,4 +1,4 @@
-;;;; image-test.lisp — host test for poc/inflate.lisp and poc/image.lisp.
+;;;; image-test.lisp — host test for src/formats/inflate.lisp and src/formats/image.lisp.
 ;;;;
 ;;;;   sbcl --script tests/host/image-test.lisp          (from anywhere)
 ;;;;
@@ -10,14 +10,14 @@
 ;;;; and upsamplers). INFLATE is checked against `gzip`, against ZLIB streams
 ;;;; (every PNG is one) and against our own encoder in tools/png.lisp. Then
 ;;;; every fixture is truncated and bit-flipped to check that DECODE-IMAGE never
-;;;; signals. JPEG goes through libstbi.so, built here by poc/build-stbi.sh; the
+;;;; signals. JPEG goes through libstbi.so, built here by src/c/build-stbi.sh; the
 ;;;; test also checks the "library absent" path. Exits non-zero on any failure.
 
 
 
 (defvar *here* (directory-namestring *load-truename*))
-(load (concatenate 'string *here* "../../poc/inflate.lisp"))
-(load (concatenate 'string *here* "../../poc/image.lisp"))
+(load (concatenate 'string *here* "../../src/formats/inflate.lisp"))
+(load (concatenate 'string *here* "../../src/formats/image.lisp"))
 (load (concatenate 'string *here* "../../tools/png.lisp"))
 
 (defpackage :lol.image-test (:use :cl :lol.inflate :lol.image))
@@ -418,7 +418,7 @@
                (t
                 ;; build libstbi.so into the temp dir and point the loader at it
                 (multiple-value-bind (out code)
-                    (sh "bash" (list (concatenate 'string *here* "../../poc/build-stbi.sh") *tmp*))
+                    (sh "bash" (list (concatenate 'string *here* "../../src/c/build-stbi.sh") *tmp*))
                   (format t "~&~a" out)
                   (check (zerop code) "build-stbi.sh failed"))
                 (setf lol.image:*stbi-paths* (list (tmp "libstbi.so")))

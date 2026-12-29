@@ -27,12 +27,12 @@ implement every capability an agent wants, as ordinary functions.
 
 | File                                         | Lines | What it is                                                                                                                                         |
 |----------------------------------------------+-------+----------------------------------------------------------------------------------------------------------------------------------------------------|
-| [[file:../initramfs/json.lisp][json.lisp]]        |   341 | package =LOL.JSON=: JSON in and out, objects a class, key order kept ([[#json-decision-earns-keep][JSON, and one decision that earns its keep]])                                                                          |
-| [[file:../initramfs/agent-wire.lisp][agent-wire.lisp]]  |   109 | incremental SSE framing (a line or a UTF-8 character cut between reads is reassembled), and the URL test the key needs (is this =https://api.anthropic.com=?) |
-| [[file:../initramfs/agent.lisp][agent.lisp]]       |  2074 | settings, the conversation, the tools, the gate, the streamed Messages client, the preflight and failure descriptions, the turn loop, the system prompt, the REPL doorway |
-| [[file:../initramfs/agent-ui.lisp][agent-ui.lisp]]    |  1149 | =present= on conversations, tool calls and the agent; Ask it; the error block; the frame tick; the approval chooser; the indicators; the Activity panel; the debugger doorway |
-| [[file:../initramfs/agent-tools.lisp][agent-tools.lisp]] |   475 | =lisp-inspect=, =lisp-applicable=, =lisp-backtrace=, =browse= and the gated =web-fetch= ([[#tools][The tools]])                                                     |
-| [[file:../initramfs/agent-store.lisp][agent-store.lisp]] |   439 | a conversation saved to =~/.lol/agent/conversations/= after every turn and reopened from the Spotter ([[#persistence][Persistence]])                                         |
+| [[file:../src/formats/json.lisp][json.lisp]]        |   341 | package =LOL.JSON=: JSON in and out, objects a class, key order kept ([[#json-decision-earns-keep][JSON, and one decision that earns its keep]])                                                                          |
+| [[file:../src/agent/agent-wire.lisp][agent-wire.lisp]]  |   109 | incremental SSE framing (a line or a UTF-8 character cut between reads is reassembled), and the URL test the key needs (is this =https://api.anthropic.com=?) |
+| [[file:../src/agent/agent.lisp][agent.lisp]]       |  2074 | settings, the conversation, the tools, the gate, the streamed Messages client, the preflight and failure descriptions, the turn loop, the system prompt, the REPL doorway |
+| [[file:../src/agent/agent-ui.lisp][agent-ui.lisp]]    |  1149 | =present= on conversations, tool calls and the agent; Ask it; the error block; the frame tick; the approval chooser; the indicators; the Activity panel; the debugger doorway |
+| [[file:../src/agent/agent-tools.lisp][agent-tools.lisp]] |   475 | =lisp-inspect=, =lisp-applicable=, =lisp-backtrace=, =browse= and the gated =web-fetch= ([[#tools][The tools]])                                                     |
+| [[file:../src/agent/agent-store.lisp][agent-store.lisp]] |   439 | a conversation saved to =~/.lol/agent/conversations/= after every turn and reopened from the Spotter ([[#persistence][Persistence]])                                         |
 
 All six are in =LISP_SOURCES=, loaded after the shell (line counts at tag #32).
 
@@ -100,7 +100,7 @@ objects a class ([[#json-decision-earns-keep][JSON, and one decision that earns 
 | Conversation         | =agent.lisp= (object), =agent-ui.lisp= (=present=)          | [[#conversation-live-object][The conversation as a live object]], [[#conversation-workspace-chat-pane][A conversation is a Workspace, not a chat pane]]                                            |
 | Doorways             | =repl.lisp=, =agent-ui.lisp=, =fb-browser.lisp=             | REPL, Ask it, debugger ([[#talk][How you talk to it]])                           |
 | Approval             | =agent.lisp= (condition), =agent-ui.lisp= (chooser)         | [[#approval-condition-dialog][Approval is a condition, not a dialog]]                                                  |
-| Modes and indicators | =agent.lisp=, =agent-ui.lisp=, =poc/shell.lisp=              | partly built ([[#modes-because-actors-now][Modes — because there are two actors now]])                                   |
+| Modes and indicators | =agent.lisp=, =agent-ui.lisp=, =src/browser/shell.lisp=              | partly built ([[#modes-because-actors-now][Modes — because there are two actors now]])                                   |
 | Persistence          | =agent-store.lisp=                                        | [[#persistence][Persistence]]                                                   |
 
 None of it needs a kernel option beyond the networking ones.
@@ -129,7 +129,7 @@ QEMU and on real hardware. The cost: a diskless boot has no =/mnt/host=, so no H
 
 - *Where.* =~/.lol/agent/anthropic-api-key=: one line, the key, mode =0600=. A key
   left at the older =~/.config/lol/anthropic-api-key= is moved there at boot by
-  [[file:../initramfs/lol-home.lisp::defun migrate-lol-home][=migrate-lol-home=]], never overwriting one already there.
+  [[file:../src/system/lol-home.lisp::defun migrate-lol-home][=migrate-lol-home=]], never overwriting one already there.
 - *Read at runtime.* =save-lisp-and-die= freezes the heap, so a key present at build
   time would ship in the image forever. It lives in one special variable, is never
   printed or logged, and is sent *only* when the endpoint is =https://api.anthropic.com=
@@ -148,7 +148,7 @@ set them: =:model :max-tokens :effort :thinking-display :endpoint :fallbacks :wr
 - *Read, never loaded.* The file is one plist, =READ= with =*read-eval*= off — a
   settings file must not be able to run code, and =#.= would. Unknown keys and
   ill-typed values are reported and skipped.
-- *Written atomically.* [[file:../initramfs/agent.lisp::defun save-agent-setting][=save-agent-setting=]] rewrites the whole plist through a
+- *Written atomically.* [[file:../src/agent/agent.lisp::defun save-agent-setting][=save-agent-setting=]] rewrites the whole plist through a
   temporary file and a rename, so a crash leaves the old file or the new one.
 
 * 5. JSON, and one decision that earns its keep
@@ -236,7 +236,7 @@ block breaks the turn.
   transcript. A partial reply is never kept in the history.
 - *Not retried.* 400, 401, 403, 404; a certificate that doesn't verify; OpenSSL
   missing; a name that doesn't exist; whatever the preflight refuses ([[#failure-reporting][Failure reporting]]).
-  [[file:../initramfs/agent.lisp::defun retryable-p][=retryable-p=]] decides.
+  [[file:../src/agent/agent.lisp::defun retryable-p][=retryable-p=]] decides.
 - *Cancellation.* =C-g= sets a flag the stream checks between chunks *and* interrupts
   the turn's thread with a =throw=, because a turn can be blocked in a read with no chunk
   coming. The conversation carries on afterwards.
@@ -320,7 +320,7 @@ against its schema, a gated one through the approval condition ([[#approval-cond
   doesn't litter the image with symbols.
 - *The key never leaves in a result.* CL's =describe= prints a variable's value, so
   =lisp-describe= of =*agent-api-key*= once printed the key. Every result now passes
-  [[file:../initramfs/agent.lisp::defun redact-api-key][=redact-api-key=]], and =lisp-inspect= shows it as =[the API key — never shown]=.
+  [[file:../src/agent/agent.lisp::defun redact-api-key][=redact-api-key=]], and =lisp-inspect= shows it as =[the API key — never shown]=.
 - *=lisp-backtrace= reads a copy.* An sb-di frame is a pointer into the debugger
   thread's stack, but the debugger's conversation runs its tools on another thread
   ([[#debugger-where-converges][The debugger — where it converges]]). So the ASK restart first copies every frame's name, definition and locals as
@@ -348,10 +348,10 @@ decides what happens to them:
 
 - *A denial isn't an error.* It goes back as a =tool_result= saying the user declined,
   and the model adapts. That's why =:ask= as the default doesn't make the loop useless.
-- *Allow all writes.* [[file:../initramfs/agent.lisp::defun allow-all-writes][=allow-all-writes=]] sets authority to =:allow= for the
+- *Allow all writes.* [[file:../src/agent/agent.lisp::defun allow-all-writes][=allow-all-writes=]] sets authority to =:allow= for the
   session, and for the conversation if it has its own setting (which would otherwise
   win). =:save t= also writes =:authority :allow= to the settings file.
-  [[file:../initramfs/agent.lisp::defun ask-before-writes][=ask-before-writes=]] undoes it. The agent's commands offer "Allow all writes
+  [[file:../src/agent/agent.lisp::defun ask-before-writes][=ask-before-writes=]] undoes it. The agent's commands offer "Allow all writes
   (stop asking, this session)", "… always (save …)" and "Ask before writes again"; at
   the REPL's approval prompt, =a= allows this call and every later one.
 - *The dial is checked when a call runs*, not only when the request is built ([[#conversation-s-tools-never][A conversation's tools never change]]):
@@ -371,7 +371,7 @@ The array used to be rebuilt per request, so it moved whenever authority entered
 left =:read-only=, a tool's =AVAILABLE-P= changed, or =C-c C-c= on a =define-agent-tool=
 moved it to the end of =*agent-tools*=. Now:
 
-- *Frozen at the first request.* [[file:../initramfs/agent.lisp::defun conversation-tools][=conversation-tools=]] computes the array once and
+- *Frozen at the first request.* [[file:../src/agent/agent.lisp::defun conversation-tools][=conversation-tools=]] computes the array once and
   sends the same bytes for the rest of the conversation (and saves them, [[#persistence][Persistence]]).
 - *Enforced at call time.* =gated-run= declines a write under =:read-only=;
   =execute-tool-call= answers a tool whose =AVAILABLE-P= has turned false with an error
@@ -388,11 +388,11 @@ Tools run on the environment's thread ([[#threads-owner-ui][Two threads, one own
 =lisp-eval= that never returns, or a =container-run= whose program never exits, used to
 stop the screen for good ([[file:diagnostics.org::#should-agent-run-own][diagnostics.org, Should the agent run in its own process?]]). Three limits:
 
-- *Off-main tools.* A tool defined with =:off-main t= ([[file:../initramfs/agent.lisp::defun post-job-and-wait][=post-job-and-wait=]]) sends only
+- *Off-main tools.* A tool defined with =:off-main t= ([[file:../src/agent/agent.lisp::defun post-job-and-wait][=post-job-and-wait=]]) sends only
   its *approval* to the environment's thread; the work runs on the turn's thread, where
   =C-g= reaches it. =container-run= and =web-fetch= are off-main: neither touches Lisp
   state, and either can wait minutes. =cancel-conversation= interrupts the thread, and
-  =container-run='s cleanup ([[file:../initramfs/agent.lisp::defun stop-tool-process][=stop-tool-process=]]) sends TERM, then KILL, then reaps,
+  =container-run='s cleanup ([[file:../src/agent/agent.lisp::defun stop-tool-process][=stop-tool-process=]]) sends TERM, then KILL, then reaps,
   =without-interrupts= so a second =C-g= can't cut it short.
 - *Time limits.* =lisp-eval= is stopped after =*lisp-eval-seconds*= (60) with
   =sb-ext:with-timeout=, unwinding the form as C-c would; the model gets an error naming
@@ -412,7 +412,7 @@ at a time. A looping form is now stopped, but the screen still waits up to 60 s.
 :END:
 
 - *=update-plan=* takes the whole task list each time, one task per line with a mark:
-  =[x]= done, =[>]= active, =[ ]= pending, =[!]= failed ([[file:../initramfs/agent.lisp::defun parse-plan][=parse-plan=]]).
+  =[x]= done, =[>]= active, =[ ]= pending, =[!]= failed ([[file:../src/agent/agent.lisp::defun parse-plan][=parse-plan=]]).
 - *=spawn-subagent=* starts a *read-only* conversation on a goal, on its own thread, and
   returns at once. At most =*subagent-max*= (4) run at a time; a subagent can't start
   its own.
@@ -519,7 +519,7 @@ change set. Conversations are Spotter entries, so =Super-Space= finds the one yo
   =:verbose= shows every =;; #N= line and the thinking; the conversation's menu
   switches. A call waiting for approval is always shown in full.
 - *The Activity panel.* A conversation pane at least 900 px wide gets a list view on its
-  right, about a third of the width: [[file:../initramfs/agent-ui.lisp::defstruct (subj-agent-activity][=subj-agent-activity=]]. Its groups are the
+  right, about a third of the width: [[file:../src/agent/agent-ui.lisp::defstruct (subj-agent-activity][=subj-agent-activity=]]. Its groups are the
   plan, calls waiting for approval, subagents, the last twelve changes (definitions
   accepted, files written) and what =browse= showed you. Rows drill; =SuperL-o= moves
   focus between transcript and panel; the menu hides or shows it. The layout follows

@@ -1,7 +1,7 @@
 ;;;; url-prompt-test.lisp — host test for the web pane's address prompt: the
-;;;; minibuffer's candidate panel (poc/shell.lisp, "The candidate panel"; the morph in
-;;;; poc/morphic.lisp), paths typed into C-l (a folder listed like a small file manager)
-;;;; and the history (initramfs/web.lisp, "the history"). See file:../../doc/web-browser.org::#address-prompt-knows-paths.
+;;;; minibuffer's candidate panel (src/browser/shell.lisp, "The candidate panel"; the morph in
+;;;; src/browser/morphic.lisp), paths typed into C-l (a folder listed like a small file manager)
+;;;; and the history (src/web/web.lisp, "the history"). See file:../../doc/web-browser.org::#address-prompt-knows-paths.
 ;;;;
 ;;;;     sbcl --script tests/host/url-prompt-test.lisp      ; exits 0 if every check passes
 ;;;;
@@ -23,7 +23,7 @@
 
 (let ((*load-verbose* nil) (*load-print* nil))
   (handler-bind ((warning #'muffle-warning))
-    (dolist (m '("initramfs/lol-home.lisp" "initramfs/web-cdp.lisp" "initramfs/web.lisp"))
+    (dolist (m '("src/system/lol-home.lisp" "src/web/web-cdp.lisp" "src/web/web.lisp"))
       (funcall 'load-recording (merge-pathnames m *root-dir*)))))
 
 (defvar *fails* 0)
@@ -42,7 +42,7 @@
 
 (set-browser-font
  (open-browser-font (list "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                    (merge-pathnames "poc/cozette.lolf" *root-dir*)))
+                    (merge-pathnames "initramfs/cozette.lolf" *root-dir*)))
 
 ;;; ---- a scratch home -----------------------------------------------------------
 

@@ -1,4 +1,4 @@
-;;;; org-test.lisp — host test for poc/org.lisp.
+;;;; org-test.lisp — host test for src/editor/org.lisp.
 ;;;;
 ;;;;   sbcl --script tests/host/org-test.lisp
 ;;;;
@@ -9,7 +9,7 @@
 ;;;; buffer it left, are written here — Emacs's 1-based line numbers turned 0-based. Then every .org this
 ;;;; project keeps is read, so the reader is tested on the text it exists for.
 
-(load (merge-pathnames "../../poc/org.lisp" (or *load-truename* *default-pathname-defaults*)))
+(load (merge-pathnames "../../src/editor/org.lisp" (or *load-truename* *default-pathname-defaults*)))
 
 (defpackage :lol.org-test (:use :cl :lol.org))
 (in-package :lol.org-test)
@@ -100,8 +100,8 @@
 
 (check "file link" (parse-link "file:../poc/x.lisp") '(:type :file :path "../poc/x.lisp"))
 (check "file link with a text search"
-       (parse-link "file:../../initramfs/net.lisp::defun bring-up")
-       '(:type :file :path "../../initramfs/net.lisp" :search (:text "defun bring-up")))
+       (parse-link "file:../../src/net/net.lisp::defun bring-up")
+       '(:type :file :path "../../src/net/net.lisp" :search (:text "defun bring-up")))
 (check "file link with a heading search" (parse-link "file:a.org::*Two")
        '(:type :file :path "a.org" :search (:heading "Two")))
 (check "file link with a line number" (parse-link "file:a.txt::12") '(:type :file :path "a.txt" :search (:line 12)))

@@ -1,4 +1,4 @@
-;;;; clipboard-test.lisp — host test for poc/clipboard.lisp.
+;;;; clipboard-test.lisp — host test for src/editor/clipboard.lisp.
 ;;;;
 ;;;;   sbcl --script tests/host/clipboard-test.lisp
 ;;;;
@@ -7,7 +7,7 @@
 ;;;; it out of textview.lisp. Every case builds a FRESH board, so no case can pass
 ;;;; only because an earlier one left state behind.
 
-(load (merge-pathnames "../../poc/clipboard.lisp" (or *load-truename* *default-pathname-defaults*)))
+(load (merge-pathnames "../../src/editor/clipboard.lisp" (or *load-truename* *default-pathname-defaults*)))
 
 (defpackage :lol.clipboard-test (:use :cl :lol.clipboard))
 (in-package :lol.clipboard-test)

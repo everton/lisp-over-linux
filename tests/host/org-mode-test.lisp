@@ -1,4 +1,4 @@
-;;;; org-mode-test.lisp — host test for poc/org-mode.lisp: Org files in the shell.
+;;;; org-mode-test.lisp — host test for src/editor/org-mode.lisp: Org files in the shell.
 ;;;;
 ;;;;   sbcl --script tests/host/org-mode-test.lisp
 ;;;;
@@ -30,7 +30,7 @@
 
 (set-browser-font
  (open-browser-font (list "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                    (merge-pathnames "poc/cozette.lolf" *root-dir*)))
+                    (merge-pathnames "initramfs/cozette.lolf" *root-dir*)))
 
 (defvar *screen* (lol.canvas:make-canvas +w+ +h+))
 (defvar *fresh* (lol.canvas:make-canvas +w+ +h+))
@@ -66,7 +66,7 @@
 (defparameter *links*
   (put "links.org" "* Top" "see [[*Two][the second]] and [[file:fx2.org::*B][B there]]"
        "and [[file:../../nowhere.org][nothing]] and [[https://orgmode.org][Org]]"
-       (format nil "and [[file:~apoc/org.lisp::defun analyze][the reader]]" (namestring *root-dir*))
+       (format nil "and [[file:~asrc/editor/org.lisp::defun analyze][the reader]]" (namestring *root-dir*))
        "* Two" "two body"))
 (defparameter *startup* (put "startup.org" "#+STARTUP: overview" "* One" "one body" "* Two" "two body"))
 

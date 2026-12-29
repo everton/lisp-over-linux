@@ -70,7 +70,7 @@ Protocol/, 1991) came seventeen years before the paper, and they go further:
 dispatch on every argument, not only the receiver, plus method combination.
 
 LoL *reads* the MOP but does not *change* it.
-[[file:../initramfs/model.lisp][model.lisp]] calls =sb-mop:compute-applicable-methods-using-classes= and its
+[[file:../src/image/model.lisp][model.lisp]] calls =sb-mop:compute-applicable-methods-using-classes= and its
 neighbours to *show* dispatch, and no file in the tree defines its own
 generic-function class or redefines =compute-discriminating-function=. The
 openness the paper argues for is present in our image, and nothing uses it yet.
@@ -86,7 +86,7 @@ answers it. The code browser is our answer, in the form of instruments:
   [[file:code-browser.org::#smalltalk-lisp-concept-map][code-browser.org, The Smalltalk → Lisp concept map]], "The hard one: classes vs generic functions";
 - the *Stage* ([[file:code-browser.org::#stage-dispatch-happening-done][The Stage — dispatch, happening  (DONE)]]), where you watch =COLLIDE='s two-argument dispatch happen;
 - the live source: every definition shown, edited and recompiled in place
-  ([[file:../initramfs/registry.lisp][registry.lisp]]).
+  ([[file:../src/image/registry.lisp][registry.lisp]]).
 
 STEPS bet on *late binding everywhere*. LoL accepts that bet and adds the tools
 that let you see the bindings.
@@ -124,7 +124,7 @@ spec it must obey, and HTML/CSS/JS is a very large spec.
 | STEPS                                                                                  | LoL                                                                                              |
 |----------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------|
 | Density from *metalanguages*: OMeta for parsers, Nile for graphics, one DSL per domain | Plain Lisp and CLOS. Macros could do OMeta's job, but we have not used them that way             |
-| Rewrote its foundations (COLA compiles itself)                                         | Trusts SBCL and Linux. The one exception, [[file:../initramfs/logcount-fix.lisp][logcount-fix.lisp]], is a patch, not a rewrite           |
+| Rewrote its foundations (COLA compiles itself)                                         | Trusts SBCL and Linux. The one exception, [[file:../src/system/logcount-fix.lisp][logcount-fix.lisp]], is a patch, not a rewrite           |
 | Measured by the line count                                                             | Measured by readability: the =.org= docs come with the code (see the prose subtotal in =loc.sh=) |
 | A research demo that was never released as a buildable system                          | =build.sh= produces a bootable image from the repo                                               |
 | The reader of the system is a human                                                    | A second reader: the agent ([[file:agent.org][agent.org]]), an LLM using the same introspection layer as its tools       |
@@ -143,7 +143,7 @@ the rule list is at the top of the script:
 | conformance | protocol and format implementations: DEFLATE, the image decoders, TrueType, X11, DHCP, DNS, SNTP, HTTP, JSON, SSE, DevTools, the VT engine, Org's syntax, BDF, ANSI SGR, PNG writing, QMP, the stb_image shim, and the SBCL machine-code patch |
 | tests       | =check-*.lisp=, =*-test.lisp=, the guest harness                                                                                                                  |
 | tooling     | shell scripts, =tools/=, the headless frame renderer                                                                                                        |
-| vendored    | =poc/vendor/= (=stb_image.h=), which we did not write                                                                                                             |
+| vendored    | =src/c/vendor/= (=stb_image.h=), which we did not write                                                                                                             |
 
 Two snapshots: 2026-10-12 (kernel tag #26) and 2026-10-30 (tag #32):
 
@@ -163,7 +163,7 @@ At #26 the system we wrote was about 19k lines, on the scale of STEPS's target.
 At #32 it's about 49k. Either way it doesn't reimplement what it stands on
 (Linux, SBCL, Chrome, OpenSSL); it counts that as calls, not lines.
 
-*A known blur.* [[file:../initramfs/file-views.lisp][file-views.lisp]] contains tar, zip and ELF readers, which are
+*A known blur.* [[file:../src/files/file-views.lisp][file-views.lisp]] contains tar, zip and ELF readers, which are
 conformance code inside a file that is mostly views. It is counted as "ours",
 and the comment in =loc.sh= says so. File granularity is precise enough for a
 trend.

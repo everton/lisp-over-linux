@@ -39,7 +39,7 @@
 
 (set-browser-font
  (open-browser-font (list "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                    (merge-pathnames "poc/cozette.lolf" *root-dir*)))
+                    (merge-pathnames "initramfs/cozette.lolf" *root-dir*)))
 
 (defvar *screen* (lol.canvas:make-canvas +w+ +h+) "Built incrementally, as in the guest.")
 (defvar *fresh* (lol.canvas:make-canvas +w+ +h+) "Drawn from scratch, to compare with.")
@@ -297,7 +297,7 @@
   (check "the screen is right" (screen-right-p))
   (keys "bs")
   (check "the screen is right" (screen-right-p))
-  ;; C-s / C-r (poc/textview.lisp, "Incremental search"): the matches are part of what
+  ;; C-s / C-r (src/graphics/textview.lisp, "Incremental search"): the matches are part of what
   ;; a row shows, the prompt is the status line's content — both found by their keys
   (let ((origin (cons (lol.textview:tv-point-line tv) (lol.textview:tv-point-col tv))))
     (keys "C-s")
@@ -341,7 +341,7 @@
   (check "the screen is right" (screen-right-p)))
 
 (format t "~&== SuperL-o out of a focused preview: the preview follows the list again ==~%")
-(new-trail (parse-subject "module:initramfs/examples.lisp")) (desk-sync *world*) (repair)
+(new-trail (parse-subject "module:browser/examples.lisp")) (desk-sync *world*) (repair)
 (keys "down right")
 (let ((p (tiled-pane)))
   (check "-> focuses the selection beside the list, unpinned"
@@ -359,7 +359,7 @@
 (close-trail) (desk-sync *world*) (repair)
 
 (format t "~&== a pane's body is a morph: a key in a text view beside a list ==~%")
-(new-trail (parse-subject "module:initramfs/examples.lisp")) (desk-sync *world*) (repair)
+(new-trail (parse-subject "module:browser/examples.lisp")) (desk-sync *world*) (repair)
 (keys "down S-ret")
 (let* ((p (tiled-pane)) (side (pane-side p))
        (lb (pane-body p)) (tb (and side (pane-body side))))
@@ -833,7 +833,7 @@
   (ev :drag :x x2 :y y2) (repair)
   (ev :up :x x2 :y y2) (repair))
 ;; a list tiled, a Workspace in a window beside it
-(new-trail (parse-subject "module:initramfs/examples.lisp")) (desk-sync *world*) (repair)
+(new-trail (parse-subject "module:browser/examples.lisp")) (desk-sync *world*) (repair)
 (let* ((list-pane (tiled-pane)) (list-trail (nth *active* *trails*)) (list-root (first list-trail))
        (row 2) (item (nth row (view-items (pane-view list-pane))))
        (sub (item-subject item)))

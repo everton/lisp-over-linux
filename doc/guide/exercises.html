@@ -64,8 +64,8 @@ sbcl --script tools/ppm2png.lisp /tmp/t.ppm /tmp/t.png</code></pre>
 </details>
 <details class="exercise"><summary>4 · The protocol without pixels <em>(host)</em></summary>
   <pre><code>sbcl --non-interactive --eval '(require :sb-introspect)' \
-  --eval '(load "initramfs/registry.lisp")' \
-  --eval '(mapc (function load-recording) (list "initramfs/model.lisp" "initramfs/present.lisp" "initramfs/tour.lisp" "initramfs/examples.lisp"))' \
+  --eval '(load "src/image/registry.lisp")' \
+  --eval '(mapc (function load-recording) (list "src/image/model.lisp" "src/browser/present.lisp" "src/browser/tour.lisp" "src/browser/examples.lisp"))' \
   --eval '(show-view (subj-xref :senders (quote source-of)))'</code></pre>
   <p class="expect">A text rendering of the same view the browser would draw: <code>== senders of source-of [list]</code>, a row
     <code>(fast-method present (subj-defn))</code>, and the commands line. <code>present</code> is pure data, so a REPL is enough
@@ -123,9 +123,9 @@ sbcl --script tools/ppm2png.lisp /tmp/t.ppm /tmp/t.png</code></pre>
     To make it findable, push a function onto <code>*spotter-sources*</code> as <code>tour.lisp</code> does at its end.</p>
 </details>
 <details class="exercise"><summary>10 · Break a guide reference on purpose <em>(host)</em></summary>
-  <p>In a scratch copy, rename <code>jump-at-point</code> in <code>poc/shell.lisp</code> and run
+  <p>In a scratch copy, rename <code>jump-at-point</code> in <code>src/browser/shell.lisp</code> and run
     <code>sbcl --script doc/guide/regen.lisp</code>. Then undo the rename.</p>
-  <p class="expect"><code>UNRESOLVED paths.html: poc/shell.lisp#jump-at-point</code> (and the other pages that cite it), and exit
+  <p class="expect"><code>UNRESOLVED paths.html: src/browser/shell.lisp#jump-at-point</code> (and the other pages that cite it), and exit
     status 1. This is how the guide stays true. <code>check-tour.lisp</code> does the same job for the in-image tour.</p>
 </details>
 <details class="exercise"><summary>11 · Ask the booted guest a question <em>(host + QEMU)</em></summary>

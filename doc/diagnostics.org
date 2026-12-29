@@ -4,8 +4,8 @@
 Under =KD_GRAPHICS= a frozen screen looks the same whatever froze it. This doc
 covers the logs and watchers that make a freeze explain itself afterwards: what
 each cause looks like, what's written to =~/.lol/log/=, and how to read it from the
-host. Code: [[file:../initramfs/session-log.lisp][=initramfs/session-log.lisp=]], with help from [[file:../initramfs/preinit.c][=preinit.c=]] and a
-gzip writer in [[file:../poc/deflate.lisp][=poc/deflate.lisp=]].
+host. Code: [[file:../src/system/session-log.lisp][=src/system/session-log.lisp=]], with help from [[file:../src/c/preinit.c][=preinit.c=]] and a
+gzip writer in [[file:../src/formats/deflate.lisp][=src/formats/deflate.lisp=]].
 
 * 1. Four ways a screen "freezes"
 :PROPERTIES:
@@ -20,7 +20,7 @@ different witness:
 1. *The environment's thread is stuck.* It's one loop: sleep in =poll(2)= until a
    key, a click or a deadline, do the work, sleep again. If the work never ends — a
    loop, a wait on a lock — nothing repaints. An agent's =lisp-eval= runs *on this
-   thread* by design ([[file:../initramfs/agent.lisp::defun post-job-and-wait][=post-job-and-wait=]]), which is how its changes land in the
+   thread* by design ([[file:../src/agent/agent.lisp::defun post-job-and-wait][=post-job-and-wait=]]), which is how its changes land in the
    live image.
 2. *A deadlock* between that thread and another (an agent turn, OpenSSL's setup
    lock): case 1 with a partner.
@@ -55,7 +55,7 @@ on, Ctrl-S (XOFF) is taken by the kernel — it never reaches the program — an
   the next write, e.g. a compiler warning printed to =*error-output*= (the
   console), with the thread waiting in =FLUSH-OUTPUT-BUFFER= — exactly what the
   STALL report ([[#pulse-stall-watcher][The pulse and the stall watcher]]) showed.
-- *The fixes.* Raw mode clears =IXON= and =IXOFF= ([[file:../initramfs/line-editor.lisp::defconstant +ixon][line-editor.lisp]]), so =C-s= /
+- *The fixes.* Raw mode clears =IXON= and =IXOFF= ([[file:../src/editor/line-editor.lisp::defconstant +ixon][line-editor.lisp]]), so =C-s= /
   =C-q= are ordinary keys. The Workspace's =ws-eval= captures =*error-output*= as it
   does =*standard-output*=, so a warning lands in the Workspace as a short note
   (=ws-compiler-notes=), e.g. ~=> ZZ-F   [undefined function: ZZ-BAR]~.
@@ -63,7 +63,7 @@ on, Ctrl-S (XOFF) is taken by the kernel — it never reaches the program — an
   binds it to =Hold= (=K_HOLD=, =0x0209=; keycode 70 in the plain and Alt tables of
   =defkeymap.c_shipped=), and the VT's =fn_hold=
   ([[file:../linux/drivers/tty/vt/keyboard.c::static void fn_hold][=drivers/tty/vt/keyboard.c=]]) calls =stop_tty()= itself.
-  [[file:../initramfs/fb-browser.lisp::defun unbind-console-hold][=unbind-console-hold=]] rewrites every entry holding =Hold= on that key to =K_HOLE=
+  [[file:../src/browser/fb-browser.lisp::defun unbind-console-hold][=unbind-console-hold=]] rewrites every entry holding =Hold= on that key to =K_HOLE=
   (VoidSymbol) when the environment starts, through =KDGKBENT= / =KDSKBENT=
   (=0x4B46= / =0x4B47=; the latter needs =CAP_SYS_TTY_CONFIG=, one of PID 1's five
   capabilities) — the way =unbind-console-ctrl-dot= takes Compose off =Ctrl-.=.
@@ -79,10 +79,10 @@ is what the QEMU tests do.
 
 | file          | written by                                         | holds                                                                                                                                                                                                                    |
 |---------------+----------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| =session.log= | [[file:../initramfs/session-log.lisp::defun session-log][=session-log=]], from every thread                   | the boot, entering/leaving the environment, every agent turn and tool call (with its input, clipped) and how it ended, retries, errors caught and uncaught, debugger entries, the *pulse*, *STALL* reports, the shutdown |
+| =session.log= | [[file:../src/system/session-log.lisp::defun session-log][=session-log=]], from every thread                   | the boot, entering/leaving the environment, every agent turn and tool call (with its input, clipped) and how it ended, retries, errors caught and uncaught, debugger entries, the *pulse*, *STALL* reports, the shutdown |
 | =stderr.log=  | file descriptor 2 — the C runtime, child processes | =lose()='s last words and backtrace, heap-exhaustion reports, Chrome's and =wpa_supplicant='s complaints                                                                                                                 |
-| =network.log= | [[file:../initramfs/dhcp.lisp::defun network-log][=network-log=]]                                      | DHCP, Wi-Fi events ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                                                                                  |
-| =kernel.log=  | the =kmsg= thread ([[file:../initramfs/session-log.lisp::defun kmsg-loop][=kmsg-loop=]])                    | the kernel's log from =/dev/kmsg=, as =dmesg= prints it; records at =err= or worse are also written to =session.log= as =kernel: …=                                                                                     |
+| =network.log= | [[file:../src/net/dhcp.lisp::defun network-log][=network-log=]]                                      | DHCP, Wi-Fi events ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                                                                                  |
+| =kernel.log=  | the =kmsg= thread ([[file:../src/system/session-log.lisp::defun kmsg-loop][=kmsg-loop=]])                    | the kernel's log from =/dev/kmsg=, as =dmesg= prints it; records at =err= or worse are also written to =session.log= as =kernel: …=                                                                                     |
 
 - *Every line is =fsync='d.* A line still in the page cache is lost to a hard reset,
   which is exactly when it's wanted. At a few lines a second it costs nothing
@@ -91,7 +91,7 @@ is what the QEMU tests do.
   EFI pstore catches a dying kernel's last words.
 - *Private.* Files 0600, directories 0700: they quote what the agent ran and what
   the network did. A =file-write= call is logged as path and size, never content
-  ([[file:../initramfs/agent.lisp::defun call-input-for-log][=call-input-for-log=]]); forms and commands are kept, clipped, because after a
+  ([[file:../src/agent/agent.lisp::defun call-input-for-log][=call-input-for-log=]]); forms and commands are kept, clipped, because after a
   freeze they're the evidence.
 
 A line is a UTC stamp, the thread, the event:
@@ -105,7 +105,7 @@ A line is a UTC stamp, the thread, the event:
 ** Taking file descriptor 2
 
 =stderr.log= is the only way to hear the C runtime, which writes straight to fd 2.
-[[file:../initramfs/session-log.lisp::defun capture-stderr][=capture-stderr=]] does it in three steps:
+[[file:../src/system/session-log.lisp::defun capture-stderr][=capture-stderr=]] does it in three steps:
 
 1. =dup(2)= keeps the console on a new descriptor;
 2. =dup2(log, 2)= puts the log file /at/ 2, so every later write to fd 2, from C or
@@ -122,9 +122,9 @@ A line is a UTC stamp, the thread, the event:
   =check-crash.lisp= caught this.
 - *Let go of at power-off.* A file open for writing makes the kernel refuse a
   read-only remount of its filesystem (=EBUSY=), so =lol-rootd='s remount of =/home=
-  failed while fd 2 held =stderr.log=. [[file:../initramfs/session-log.lisp::defun session-log-close][=session-log-close=]], after the shutdown
-  line, points fd 2 back at the console ([[file:../initramfs/session-log.lisp::defun stderr-to-console][=stderr-to-console=]]), and
-  [[file:../initramfs/process.lisp::defun release-disk][=release-disk=]] closes the logs itself when its caller hasn't.
+  failed while fd 2 held =stderr.log=. [[file:../src/system/session-log.lisp::defun session-log-close][=session-log-close=]], after the shutdown
+  line, points fd 2 back at the console ([[file:../src/system/session-log.lisp::defun stderr-to-console][=stderr-to-console=]]), and
+  [[file:../src/system/process.lisp::defun release-disk][=release-disk=]] closes the logs itself when its caller hasn't.
 - *Ruled out: children holding it.* Every =run-program= passes =:error= =nil= or a
   stream (SBCL's default follows =:output=, which defaults to =/dev/null=), and a
   pty child's fd 2 is its pty. The one exception, the supervisor menu's worker
@@ -136,7 +136,7 @@ A line is a UTC stamp, the thread, the event:
 :CUSTOM_ID: pulse-stall-watcher
 :END:
 
-One thread, =lol-watch=, wakes every second ([[file:../initramfs/session-log.lisp::defun watch-loop][=watch-loop=]]).
+One thread, =lol-watch=, wakes every second ([[file:../src/system/session-log.lisp::defun watch-loop][=watch-loop=]]).
 
 - *The pulse.* Every 5 s, one line: the environment's thread (idle, or busy for how
   long doing what), heap in use against its ceiling and what the last GC left, GC
@@ -144,22 +144,22 @@ One thread, =lol-watch=, wakes every second ([[file:../initramfs/session-log.lis
   says when*, and the pulses before it show memory on the way there. Post-GC heap
   over 80% is logged once as =HEAP HIGH=.
 - *Idle or busy.* Every loop in the environment — main loop, Spotter, debugger,
-  menus, prompts — sleeps in one function, [[file:../initramfs/fb-browser.lisp::defun poll-input-once][=poll-input-once=]], which sets
+  menus, prompts — sleeps in one function, [[file:../src/browser/fb-browser.lisp::defun poll-input-once][=poll-input-once=]], which sets
   =*main-state*= to =:idle= going into =poll(2)= and =:busy= coming out. /Busy for
   ten seconds/ means one piece of work hasn't returned to wait for input: the
   definition of a frozen screen. =:away= is the text console, not watched. These are
   global =SETF=s, not bindings, because a =LET= is private to its thread and another
   thread reads them.
-- *A STALL report*, at 10 s, 60 s and 300 s of busy ([[file:../initramfs/session-log.lisp::defun watch-step][=watch-step=]]), is the whole
+- *A STALL report*, at 10 s, 60 s and 300 s of busy ([[file:../src/system/session-log.lisp::defun watch-step][=watch-step=]]), is the whole
   picture: the named activity if any (e.g. =agent tool lisp-eval (conversation 1)=,
-  via [[file:../initramfs/session-log.lisp::defmacro with-main-activity][=with-main-activity=]]), who holds each watched lock, and *every thread's
+  via [[file:../src/system/session-log.lisp::defmacro with-main-activity][=with-main-activity=]]), who holds each watched lock, and *every thread's
   backtrace*. One more line when the thread comes back: =responsive again (it was
   busy 13.0s)=.
 
 ** Reading another thread's stack
 
 A stack can only be walked from inside the thread that owns it.
-[[file:../initramfs/session-log.lisp::defun thread-backtrace][=thread-backtrace=]] sends the thread an =INTERRUPT-THREAD= whose function prints the
+[[file:../src/system/session-log.lisp::defun thread-backtrace][=thread-backtrace=]] sends the thread an =INTERRUPT-THREAD= whose function prints the
 backtrace into a box and returns, then waits up to 2 s.
 
 - *A thread can refuse.* SBCL delays an interruption while interrupts are disabled
@@ -194,34 +194,34 @@ anything that can block in C (OpenSSL, a pipe to Chrome, a container),
 - *LONG reports.* A STALL is about the environment's thread, because that's what
   freezes the screen. An agent turn stuck in a read freezes nothing, but it's the
   next question. A module names its busy threads with
-  [[file:../initramfs/session-log.lisp::defun watch-busy-threads][=watch-busy-threads=]]; =agent.lisp= names each conversation's running turn, except
+  [[file:../src/system/session-log.lisp::defun watch-busy-threads][=watch-busy-threads=]]; =agent.lisp= names each conversation's running turn, except
   while it waits on a posted job or an approval (your time, not its). Past 5 and 15
   minutes the watcher logs /LONG: agent turn 3 has been busy 300s/ with that
   thread's backtrace.
-- *Watched locks.* A module registers mutexes with [[file:../initramfs/session-log.lisp::defun watch-locks][=watch-locks=]] — =agent.lisp= its
+- *Watched locks.* A module registers mutexes with [[file:../src/system/session-log.lisp::defun watch-locks][=watch-locks=]] — =agent.lisp= its
   conversations' locks, =tls.lisp= OpenSSL's setup lock. A deadlock then reads as
   /lock "conversation" held by [agent turn 3]/ beside a main-thread backtrace
   waiting for it.
 
 * 4. Dying loudly instead of silently
 
-- *An unhandled error ends only its own thread.* [[file:../initramfs/session-log.lisp::defun log-unhandled][=log-unhandled=]] replaces the
+- *An unhandled error ends only its own thread.* [[file:../src/system/session-log.lisp::defun log-unhandled][=log-unhandled=]] replaces the
   disabled-debugger hook: it logs =UNHANDLED <type>: <message>= with the backtrace,
   and on a background thread calls =ABORT-THREAD= (which runs the thread's
   =UNWIND-PROTECT= cleanups). On the main thread there's no one to hand it to, so it
   logs and passes it to the old hook. The environment's own errors never get here:
   its =HANDLER-BIND= opens the framebuffer debugger first, which is logged too
-  ([[file:../initramfs/fb-browser.lisp::defun run-debugger-fb][=run-debugger-fb=]]).
+  ([[file:../src/browser/fb-browser.lisp::defun run-debugger-fb][=run-debugger-fb=]]).
 - *A failing turn of the environment is survived.* An error in one turn of
   =fb-cycle= (a key's command, a morph's drawing, a service) is caught by
-  [[file:../initramfs/fb-browser.lisp::defun guarded-fb-cycle][=guarded-fb-cycle=]]: logged with its backtrace ("a turn of the environment
+  [[file:../src/browser/fb-browser.lisp::defun guarded-fb-cycle][=guarded-fb-cycle=]]: logged with its backtrace ("a turn of the environment
   failed"), shown on the status line, the whole screen marked for repair, and the
   loop goes on with every tab. Three failed turns in a row — the error is in the
   drawing itself — still leave.
-- *LDB is off.* [[file:../initramfs/session-log.lisp::defun disable-ldb][=disable-ldb=]] calls the runtime's =disable_lossage_handler=
+- *LDB is off.* [[file:../src/system/session-log.lisp::defun disable-ldb][=disable-ldb=]] calls the runtime's =disable_lossage_handler=
   (exported for this; SBCL's =DISABLE-DEBUGGER= calls it), restoring the default:
   print a backtrace to fd 2 — =stderr.log= — and =exit(1)=. Every role of the image
-  does this first ([[file:../initramfs/supervisor.lisp::defun init-toplevel][=init-toplevel=]]), not only PID 1.
+  does this first ([[file:../src/system/supervisor.lisp::defun init-toplevel][=init-toplevel=]]), not only PID 1.
 - *A dead PID 1 reboots.* =exit(1)= from PID 1 is still a panic, and
   =CONFIG_PANIC_TIMEOUT=0= means a panic waits forever. preinit writes =10= to
   =/proc/sys/kernel/panic= while still root: ten seconds after a panic the machine
@@ -234,12 +234,12 @@ anything that can block in C (OpenSSL, a pipe to Chrome, a container),
 
 * 5. One session per file, archived at every boot
 
-[[file:../initramfs/session-log.lisp::defun session-boot][=session-boot=]] is the supervisor's first act, before anything else writes a line:
+[[file:../src/system/session-log.lisp::defun session-boot][=session-boot=]] is the supervisor's first act, before anything else writes a line:
 
 1. *Set the last session aside.* Each non-empty live log is renamed
    =session.20261016T031650Z.log=, stamped with when it was *last written* — when
    that session ended or died. If =session.log='s last line isn't the =shutdown:=
-   line [[file:../initramfs/process.lisp::defun power-off][=power-off=]] writes, the session didn't end on purpose: the new log says
+   line [[file:../src/system/process.lisp::defun power-off][=power-off=]] writes, the session didn't end on purpose: the new log says
    so, quoting that last line, and the status line says /the last session ended
    without a shutdown/. (So nothing is logged after the shutdown line —
    =session-log-close=.)
@@ -249,7 +249,7 @@ anything that can block in C (OpenSSL, a pipe to Chrome, a container),
    is written to =.tmp= and renamed, so a crash midway leaves the plain file for
    the next boot, never a half-written archive that looks finished.
 
-Right after, the supervisor runs [[file:../initramfs/lol-home.lisp::defun migrate-lol-home][=migrate-lol-home=]], which moves files left at the
+Right after, the supervisor runs [[file:../src/system/lol-home.lisp::defun migrate-lol-home][=migrate-lol-home=]], which moves files left at the
 old XDG places into =~/.lol/= and logs one =lol-home: moved OLD -> NEW= (or =NOT
 moved …= with the reason) line each ([[file:session-persistence.org::#where-things-live-when][session-persistence.org, Where things live, and when there is no disk]]).
 =grep lol-home ~/.lol/log/session.log= shows what a boot moved.
@@ -258,8 +258,8 @@ A log that passes 16 MB mid-session is set aside the same way and restarted, so 
 session running for weeks can't fill the disk.
 
 *Why our own gzip.* The image has no =gzip= binary and doesn't take new ones
-casually. =poc/inflate.lisp= already read DEFLATE; the writer, from the PNG
-screenshot tool, lives in [[file:../poc/deflate.lisp][=poc/deflate.lisp=]] (=lol.deflate=), shared by both. It's
+casually. =src/formats/inflate.lisp= already read DEFLATE; the writer, from the PNG
+screenshot tool, lives in [[file:../src/formats/deflate.lisp][=src/formats/deflate.lisp=]] (=lol.deflate=), shared by both. It's
 LZ77 with DEFLATE's fixed Huffman code: about 10% of the text on a real
 =network.log= (=gzip -9=: 8.4%), about 10 MB/s, and every file passes =gzip -t=.
 

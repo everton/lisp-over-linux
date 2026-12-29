@@ -38,7 +38,7 @@ against the source. The line numbers are generated, so they stay correct when th
 
 <h2>How to use this guide</h2>
 <ul>
-  <li><strong>References</strong> look like <a class="ref" data-ref="poc/shell.lisp#browser-key" href="../../poc/shell.lisp"><code>browser-key</code><span class="loc">poc/shell.lisp:3240</span></a>.
+  <li><strong>References</strong> look like <a class="ref" data-ref="src/browser/shell.lisp#browser-key" href="../../src/browser/shell.lisp"><code>browser-key</code><span class="loc">src/browser/shell.lisp:3240</span></a>.
     The link opens the file. The grey <code>file:line</code> is for Emacs: <kbd>M-x find-file</kbd>, then
     <kbd>M-g g</kbd> to the line. Better still, open the definition in the running environment itself
     (<a href="paths.html">Reading paths</a> shows how).</li>
@@ -74,9 +74,9 @@ function, that does that step.</p>
   <a href="../kernel-config.org"><rect class="box k-kernel" x="500" y="24" width="200" height="58" rx="6"/>
   <text x="510" y="46" class="title">Linux kernel</text>
   <text x="510" y="66" class="dim">built-in cmdline; unpacks the cpio</text></a>
-  <a href="../../initramfs/preinit.c"><rect class="box hot" x="740" y="24" width="200" height="58" rx="6"/>
+  <a href="../../src/c/preinit.c"><rect class="box hot" x="740" y="24" width="200" height="58" rx="6"/>
   <text x="750" y="46" class="title">/init = preinit</text>
-  <text x="750" y="66" class="dim">initramfs/preinit.c · PID 1 · C</text></a>
+  <text x="750" y="66" class="dim">src/c/preinit.c · PID 1 · C</text></a>
   <path class="edge" d="M220,53 H258" marker-end="url(#ar)"/>
   <text x="225" y="98" class="lbl">loads from the ESP</text>
   <path class="edge" d="M460,53 H498" marker-end="url(#ar)"/>
@@ -106,15 +106,15 @@ function, that does that step.</p>
 
   <!-- tier 3: the Lisp -->
   <rect class="zone" x="10" y="364" width="940" height="226" rx="8"/>
-  <text x="20" y="382" class="lbl">/sbin/lisp — THE SAVED SBCL IMAGE (initramfs/lisp-init), running as the user</text>
+  <text x="20" y="382" class="lbl">/sbin/lisp — THE SAVED SBCL IMAGE (build/lisp-init), running as the user</text>
   <path class="edge" d="M840,328 V398" marker-end="url(#ar)"/>
-  <a href="../../initramfs/supervisor.lisp"><rect class="box k-runtime" x="740" y="400" width="200" height="54" rx="6"/>
+  <a href="../../src/system/supervisor.lisp"><rect class="box k-runtime" x="740" y="400" width="200" height="54" rx="6"/>
   <text x="750" y="422" class="title">init-toplevel</text>
   <text x="750" y="440" class="dim">argv chooses the role</text></a>
-  <a href="../../initramfs/supervisor.lisp"><rect class="box k-runtime" x="500" y="400" width="200" height="54" rx="6"/>
+  <a href="../../src/system/supervisor.lisp"><rect class="box k-runtime" x="500" y="400" width="200" height="54" rx="6"/>
   <text x="510" y="422" class="title">supervisor-main</text>
   <text x="510" y="440" class="dim">PID 1's Lisp body; never returns</text></a>
-  <a href="../../initramfs/fb-browser.lisp"><rect class="box hot" x="260" y="400" width="200" height="54" rx="6"/>
+  <a href="../../src/browser/fb-browser.lisp"><rect class="box hot" x="260" y="400" width="200" height="54" rx="6"/>
   <text x="270" y="422" class="title">run-browser-fb</text>
   <text x="270" y="440" class="dim">the environment, on /dev/fb0</text></a>
   <path class="edge" d="M740,427 H702" marker-end="url(#ar)"/>
@@ -122,21 +122,21 @@ function, that does that step.</p>
   <path class="edge" d="M500,427 H462" marker-end="url(#ar)"/>
   <text x="466" y="418" class="lbl">then</text>
 
-  <a href="../../initramfs/dhcp.lisp"><rect class="box k-kernel" x="500" y="500" width="200" height="66" rx="6"/>
+  <a href="../../src/net/dhcp.lisp"><rect class="box k-kernel" x="500" y="500" width="200" height="66" rx="6"/>
   <text x="510" y="520" class="title">boot diagnostics</text>
   <text x="510" y="538" class="dim">input devices · configure-eth0</text>
   <text x="510" y="554" class="dim">(DHCP) · net REPL if asked</text></a>
   <path class="edge" d="M600,454 V498" marker-end="url(#ar)"/>
   <text x="606" y="482" class="lbl">first</text>
 
-  <a href="../../initramfs/worker.lisp"><rect class="box k-runtime" x="740" y="500" width="200" height="66" rx="6"/>
+  <a href="../../src/browser/worker.lisp"><rect class="box k-runtime" x="740" y="500" width="200" height="66" rx="6"/>
   <text x="750" y="520" class="title">child roles</text>
   <text x="750" y="538" class="dim">"worker N" → worker-main</text>
   <text x="750" y="554" class="dim">"job NAME" → run-worker-job</text></a>
   <path class="edge dash" d="M840,454 V498" marker-end="url(#ar)"/>
   <text x="846" y="482" class="lbl">re-exec'd copies</text>
 
-  <a href="../../initramfs/supervisor.lisp"><rect class="box k-runtime" x="260" y="500" width="200" height="66" rx="6"/>
+  <a href="../../src/system/supervisor.lisp"><rect class="box k-runtime" x="260" y="500" width="200" height="66" rx="6"/>
   <text x="270" y="520" class="title">the menu loop</text>
   <text x="270" y="538" class="dim">r b p c l w a m t s</text>
   <text x="270" y="554" class="dim">(on the text console)</text></a>
@@ -145,7 +145,7 @@ function, that does that step.</p>
   <text x="300" y="482" class="lbl">leave</text>
   <text x="386" y="482" class="lbl">b p c l</text>
 
-  <a href="../../initramfs/process.lisp"><rect class="box k-kernel" x="20" y="500" width="200" height="66" rx="6"/>
+  <a href="../../src/system/process.lisp"><rect class="box k-kernel" x="20" y="500" width="200" height="66" rx="6"/>
   <text x="30" y="520" class="title">power-off</text>
   <text x="30" y="538" class="dim">sync · release-disk</text>
   <text x="30" y="554" class="dim">reboot(2) RB_POWER_OFF</text></a>
@@ -166,37 +166,37 @@ it still has to do). Without a disk, steps 3 to 5 are skipped and the Lisp runs 
   <li><span class="where">firmware → <code>BOOTX64.EFI</code></span>
     There is no bootloader. The kernel's <code>bzImage</code> <em>is</em> an EFI application (the "EFI stub"),
     and <code>build.sh</code> copies it to <code>iso_root/efi/boot/bootx64.efi</code>
-    (<a class="ref" data-ref="build.sh#&quot;cp &quot;$KERNEL/arch/x86/boot/bzImage&quot;&quot;" data-label="build.sh step 4" href="../../build.sh"><code>build.sh step 4</code><span class="loc">build.sh:481</span></a>).
+    (<a class="ref" data-ref="build.sh#&quot;cp &quot;$KERNEL/arch/x86/boot/bzImage&quot;&quot;" data-label="build.sh step 4" href="../../build.sh"><code>build.sh step 4</code><span class="loc">build.sh:482</span></a>).
     The kernel's command line is compiled in (
     <a class="ref" data-ref="kernel/config-7.3.11#&quot;CONFIG_CMDLINE=&quot;" data-label="CONFIG_CMDLINE" href="../../kernel/config-7.3.11"><code>CONFIG_CMDLINE</code><span class="loc">kernel/config-7.3.11:429</span></a>). It says
     <code>initrd=initramfs.cpio</code>, so the stub loads the second file from the same partition. That is
     the "separate initrd", and it is why a Lisp change rebuilds in seconds without touching the kernel. More in
     <a href="../micro-distro.org">micro-distro.org</a>.</li>
   <li><span class="where"><a class="ref" data-ref="initramfs/initramfs.sbcl.list#&quot;file /init&quot;" data-label="/init in the cpio list" href="../../initramfs/initramfs.sbcl.list"><code>/init in the cpio list</code><span class="loc">initramfs/initramfs.sbcl.list:30</span></a></span>
-    The cpio list maps <code>initramfs/preinit</code> to <code>/init</code> and <code>initramfs/lisp-init</code>
+    The cpio list maps <code>build/preinit</code> to <code>/init</code> and <code>build/lisp-init</code>
     to <code>/sbin/lisp</code>. It also ships glibc's loader, <code>libc</code> and <code>libm</code>, because
     the SBCL runtime is a dynamically linked program.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/preinit.c#&quot;int main(void)&quot;" data-label="preinit main" href="../../initramfs/preinit.c"><code>preinit main</code><span class="loc">initramfs/preinit.c:1109</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/c/preinit.c#&quot;int main(void)&quot;" data-label="preinit main" href="../../src/c/preinit.c"><code>preinit main</code><span class="loc">src/c/preinit.c:1109</span></a></span>
     Why C first? An SBCL executable finds its own heap by reading <code>/proc/self/exe</code>, so
     <code>/proc</code> has to be mounted before SBCL starts. preinit then does the privileged work once, while
     it is still root:
-    <a class="ref" data-ref="initramfs/preinit.c#&quot;static int mount_storage(void)&quot;" data-label="mount_storage" href="../../initramfs/preinit.c"><code>mount_storage</code><span class="loc">initramfs/preinit.c:281</span></a>,
-    <a class="ref" data-ref="initramfs/preinit.c#&quot;static pid_t start_rootd&quot;" data-label="start_rootd" href="../../initramfs/preinit.c"><code>start_rootd</code><span class="loc">initramfs/preinit.c:1003</span></a>,
-    <a class="ref" data-ref="initramfs/preinit.c#&quot;static int become_user&quot;" data-label="become_user" href="../../initramfs/preinit.c"><code>become_user</code><span class="loc">initramfs/preinit.c:1077</span></a>.
+    <a class="ref" data-ref="src/c/preinit.c#&quot;static int mount_storage(void)&quot;" data-label="mount_storage" href="../../src/c/preinit.c"><code>mount_storage</code><span class="loc">src/c/preinit.c:281</span></a>,
+    <a class="ref" data-ref="src/c/preinit.c#&quot;static pid_t start_rootd&quot;" data-label="start_rootd" href="../../src/c/preinit.c"><code>start_rootd</code><span class="loc">src/c/preinit.c:1003</span></a>,
+    <a class="ref" data-ref="src/c/preinit.c#&quot;static int become_user&quot;" data-label="become_user" href="../../src/c/preinit.c"><code>become_user</code><span class="loc">src/c/preinit.c:1077</span></a>.
     Then it <code>execve</code>s the Lisp. <code>execve</code> replaces the program, not the process, so the Lisp
     <em>is</em> PID 1. Details are on <a href="system.html">Storage, privilege, network</a>.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/supervisor.lisp#init-toplevel" href="../../initramfs/supervisor.lisp"><code>init-toplevel</code><span class="loc">initramfs/supervisor.lisp:199</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/system/supervisor.lisp#init-toplevel" href="../../src/system/supervisor.lisp"><code>init-toplevel</code><span class="loc">src/system/supervisor.lisp:199</span></a></span>
     <code>save-lisp-and-die</code> named this function as the image's <code>:toplevel</code>
     (<a href="build.html">How the image is built</a>). One binary plays three roles, chosen by
     <code>argv</code>. The <code>worker</code> and <code>job</code> roles exist so that the image can run
     <em>itself</em> as a child process (<a href="../processes.org">processes.org</a>).</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/supervisor.lisp#supervisor-main" href="../../initramfs/supervisor.lisp"><code>supervisor-main</code><span class="loc">initramfs/supervisor.lisp:108</span></a></span>
-    It prints diagnostics, runs DHCP (<a class="ref" data-ref="initramfs/dhcp.lisp#configure-eth0" href="../../initramfs/dhcp.lisp"><code>configure-eth0</code><span class="loc">initramfs/dhcp.lisp:482</span></a>),
+  <li><span class="where"><a class="ref" data-ref="src/system/supervisor.lisp#supervisor-main" href="../../src/system/supervisor.lisp"><code>supervisor-main</code><span class="loc">src/system/supervisor.lisp:108</span></a></span>
+    It prints diagnostics, runs DHCP (<a class="ref" data-ref="src/net/dhcp.lisp#configure-eth0" href="../../src/net/dhcp.lisp"><code>configure-eth0</code><span class="loc">src/net/dhcp.lisp:482</span></a>),
     starts the network REPL only if the boot asked for it, and then calls
-    <a class="ref" data-ref="initramfs/fb-browser.lisp#run-browser-fb" href="../../initramfs/fb-browser.lisp"><code>run-browser-fb</code><span class="loc">initramfs/fb-browser.lisp:1850</span></a>. That function catches every
+    <a class="ref" data-ref="src/browser/fb-browser.lisp#run-browser-fb" href="../../src/browser/fb-browser.lisp"><code>run-browser-fb</code><span class="loc">src/browser/fb-browser.lisp:1850</span></a>. That function catches every
     error, so a broken environment drops you at the menu instead of killing PID 1. A kernel panics if PID 1
     exits, so every path here either loops or powers off.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/fb-browser.lisp#run-browser-fb" href="../../initramfs/fb-browser.lisp"><code>run-browser-fb</code><span class="loc">initramfs/fb-browser.lisp:1850</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/fb-browser.lisp#run-browser-fb" href="../../src/browser/fb-browser.lisp"><code>run-browser-fb</code><span class="loc">src/browser/fb-browser.lisp:1850</span></a></span>
     The environment: one loop that redraws when something changed, then blocks in <code>poll(2)</code> on the
     keyboard and mouse. It opens on the Workspace. Everything from here on is the subject of
     <a href="present.html">present and the shell</a> and <a href="pixels.html">Pixels and input</a>.</li>
@@ -224,7 +224,7 @@ it still has to do). Without a disk, steps 3 to 5 are skipped and the Lisp runs 
   <tr><td><code>initramfs/</code></td><td>The guest userland: preinit, the supervisor, the model and
     <code>present</code> layers, the framebuffer runtime, networking, files.</td><td>Yes. The <code>.lisp</code> files are
     compiled into <code>lisp-init</code>. They are not shipped as files, but their text is kept in the registry.</td></tr>
-  <tr><td><code>poc/</code></td><td>The pixel toolkit shared with the host: canvas, textview, widgets,
+  <tr><td><code>src/graphics/</code></td><td>The pixel toolkit shared with the host: canvas, textview, widgets,
     shell, the file manager's keys, decoders. Also host-only runners, <code>x11.lisp</code> and
     <code>render-frame.lisp</code>.</td><td>Partly: whatever <code>LISP_SOURCES</code> lists
     (<a href="modules.html">module map</a> marks it).</td></tr>

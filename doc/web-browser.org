@@ -18,8 +18,8 @@ distribution, driven over the DevTools protocol, and drawn by our Lisp.
 screen ([[#video-calls-google-meet][Video calls: Google Meet, with screen sharing]]), and Chrome's own DevTools beside the page
 ([[#inspector-devtools][The inspector: Chrome's DevTools, beside the page]]). Tested against Chrome 148.
 
-- *Code.* [[file:../initramfs/web-cdp.lisp][initramfs/web-cdp.lisp]] (the wire),
-  [[file:../initramfs/web.lisp][initramfs/web.lisp]] (the pane).
+- *Code.* [[file:../src/web/web-cdp.lisp][src/web/web-cdp.lisp]] (the wire),
+  [[file:../src/web/web.lisp][src/web/web.lisp]] (the pane).
 - *Tests.* [[file:../tests/host/web-test.lisp][tests/host/web-test.lisp]] on the host (124 checks, about two
   minutes), [[file:../tests/guest/check-web.lisp][check-web.lisp]] in the guest ([[#asserted][What is asserted]]).
 - *Illustrated walk.* [[file:design/browser-and-terminal.html][design/browser-and-terminal.html]] covers this
@@ -193,7 +193,7 @@ which can't occur inside JSON text.
 No HTTP, no WebSocket framing, no port another program could connect to. The one
 difficulty: =sb-ext:run-program= gives a child fresh pipes on stdin and stdout only.
 So a shell moves them before it becomes Chrome
-([[file:../initramfs/web-cdp.lisp::defun pipe-wrapper][=pipe-wrapper=]]):
+([[file:../src/web/web-cdp.lisp::defun pipe-wrapper][=pipe-wrapper=]]):
 
 #+begin_src sh
 exec 3<&0 4>&1 >>/tmp/lol-chrome-1.log 2>&1 </dev/null; exec google-chrome --headless=new --remote-debugging-pipe ...
@@ -207,7 +207,7 @@ with the protocol.
 command pipe matters because the writer is the environment's thread: a Chrome that
 stops reading fills its 64 KB, and a blocking write would freeze the screen.
 
-- *A wait without progress.* [[file:../initramfs/web-cdp.lisp::defun cdp-write-octets][=cdp-write-octets=]] gives up after
+- *A wait without progress.* [[file:../src/web/web-cdp.lisp::defun cdp-write-octets][=cdp-write-octets=]] gives up after
   =+cdp-write-seconds+= (5) with /no progress/; every octet Chrome takes restarts the
   wait. A deadline for the whole message is wrong: a Chrome busy in a call reads a
   multi-megabyte message slower than that while reading steadily ([[#video-calls-google-meet][Video calls: Google Meet, with screen sharing]]).
@@ -254,7 +254,7 @@ page "in front" (the newest, unless told otherwise), and only that one runs its
 compositor. A page behind it takes clicks and keys, but a =mouseWheel= sent to it
 never completes, so it never scrolls, and its frames arrive seconds late. So a tab
 that starts streaming is first made the front page with =Target.activateTarget=
-([[file:../initramfs/web.lisp::defun web-activate][=web-activate=]]). Measured in the guest: input-to-frame latency fell from 2.4–43 s
+([[file:../src/web/web.lisp::defun web-activate][=web-activate=]]). Measured in the guest: input-to-frame latency fell from 2.4–43 s
 to 20–96 ms.
 
 ** 3.4 Input
@@ -301,8 +301,8 @@ page is.
   whenever a load finishes — for a =file://= page Chrome 148 keeps reporting the file
   name as the title.
 - *The home page is the project's guide.* A tab opened without a URL loads
-  =doc/guide/index.html= ([[file:../initramfs/web.lisp::defun web-home-url][=web-home-url=]]). The build freezes the repo's path into
-  the image, as [[file:../initramfs/sbcl-source.lisp][=sbcl-source.lisp=]] does for =./sbcl=; on real hardware the repo is
+  =doc/guide/index.html= ([[file:../src/web/web.lisp::defun web-home-url][=web-home-url=]]). The build freezes the repo's path into
+  the image, as [[file:../src/image/sbcl-source.lisp][=sbcl-source.lisp=]] does for =./sbcl=; on real hardware the repo is
   at the same path under the mounted =/home=, which Chrome's container sees too. A
   diskless boot has no =/home=, so it gets =about:blank=. Setting =*web-home*= to a
   URL overrides both. The address prompt opens empty on the home page.
@@ -426,7 +426,7 @@ blind.
 | =<input type=date>=, =time=, =datetime-local=, =month=, =week= | no picker at all: the calendar icon does nothing                                            | the minibuffer asks (=yyyy-mm-dd= …); typing digits into the field also works, and is visible  |
 | =<input list=…>= with a =<datalist>=                           | no visible suggestions; once open, they swallowed the arrow keys (=Esc= closed them)       | our chooser, on Down / Alt-Down / a click on the field's arrow                                 |
 
-*How we draw them.* Three pieces, all in [[file:../initramfs/web.lisp::defparameter +web-picker-js+][=web.lisp='s "pickers" section]]:
+*How we draw them.* Three pieces, all in [[file:../src/web/web.lisp::defparameter +web-picker-js+][=web.lisp='s "pickers" section]]:
 
 1. *A page script* (=+WEB-PICKER-JS+=) is installed into every document the tab will
    load (=Page.addScriptToEvaluateOnNewDocument=) and once into the current one. It
@@ -450,7 +450,7 @@ blind.
    =Runtime.enable= and the script cancels the click while its report goes nowhere.
 3. *Our chooser.* The event is queued and, after the pipe has been read, shown by
    =WEB-PICK=. A list goes to the right-button menu's card,
-   [[file:../poc/overlays.lisp::defun run-chooser][=RUN-CHOOSER=]], with a kind of its own, =:select=:
+   [[file:../src/browser/overlays.lisp::defun run-chooser][=RUN-CHOOSER=]], with a kind of its own, =:select=:
    - placed under the control (CSS pixels times =*web-zoom*= plus the page's origin on
      screen, the mapping =WEB-PAGE-POINT= inverts), at least as wide as it, opening on
      the current option, optgroups as section headers, disabled options dim and never
@@ -503,7 +503,7 @@ things give a headless, pipe-driven Chrome away:
 - *Empty client hints.* A modern Chrome describes itself twice: the =User-Agent=
   string and the /User-Agent Client Hints/ (the =Sec-CH-UA*= headers,
   =navigator.userAgentData= for scripts). Overriding the string alone leaves the hints
-  empty, a known sign of automation. [[file:../initramfs/web.lisp::defun web-ua-metadata][=web-ua-metadata=]] builds the matching
+  empty, a known sign of automation. [[file:../src/web/web.lisp::defun web-ua-metadata][=web-ua-metadata=]] builds the matching
   =userAgentMetadata=: the brands =Chromium=, =Google Chrome= and the "GREASE" brand
   =Not/A)Brand= (a deliberately odd name that keeps servers from hard-coding the
   list); the full version from =Browser.getVersion='s =product= into
@@ -511,11 +511,11 @@ things give a headless, pipe-driven Chrome away:
   and hints together.
 - *=navigator.webdriver= is true.* That W3C flag marks a browser driven by automation,
   and =--remote-debugging-pipe= sets it. =--disable-blink-features=AutomationControlled=
-  in [[file:../initramfs/web.lisp::defun web-chrome-argv][=web-chrome-argv=]] clears it.
+  in [[file:../src/web/web.lisp::defun web-chrome-argv][=web-chrome-argv=]] clears it.
 - *An impossible screen.* Headless reports an 800 x 600 screen whatever the window,
   and its window (=--window-size=) was smaller than the page inside it.
   =Emulation.setDeviceMetricsOverride= now also sends =screenWidth= / =screenHeight=,
-  the world's size from [[file:../initramfs/web.lisp::defun web-screen-size][=web-screen-size=]] (divided by the zoom, as Chrome's own zoom
+  the world's size from [[file:../src/web/web.lisp::defun web-screen-size][=web-screen-size=]] (divided by the zoom, as Chrome's own zoom
   does), and Chrome's window starts at that size.
 
 Measured against Chrome 148 inside the environment:
@@ -572,30 +572,30 @@ So a folder is browsed with Tab: =~/= lists your home, =Doc= =Tab= gives
 =Enter= on a file opens it. =Enter= on a folder opens Chrome's own listing. A typed
 path is always a file, never a web search.
 
-*The panel is generic.* [[file:../poc/shell.lisp::defun minibuffer-read][=minibuffer-read=]] takes =:candidates=, a function from the
+*The panel is generic.* [[file:../src/browser/shell.lisp::defun minibuffer-read][=minibuffer-read=]] takes =:candidates=, a function from the
 text to a list of plists (label, detail, the text the row stands for, a section, a
 "forget" function), and a title. The panel is a morph of the desk,
-[[file:../poc/morphic.lisp::defclass minibuffer-panel][=minibuffer-panel=]], not of the shell, so the panes under it keep their size: a page
+[[file:../src/browser/morphic.lisp::defclass minibuffer-panel][=minibuffer-panel=]], not of the shell, so the panes under it keep their size: a page
 isn't resized because you typed into its address bar. =desk-sync= adds, sizes and
 removes it. It isn't an overlay, because the keys stay the minibuffer's. The web
-pane's candidates come from [[file:../initramfs/web.lisp::defun web-address-candidates][=web-address-candidates=]].
+pane's candidates come from [[file:../src/web/web.lisp::defun web-address-candidates][=web-address-candidates=]].
 
 *A row can bring a preview.* A candidate's =:preview= is a function of no arguments
 returning a subject (=web-path-candidates= gives each file's row
 =(subj-file path)=). While that row is chosen, the panel splits: the list on the left,
 on the right the subject's =present-preview= in a read-only pane built by
 =open-pane :preview t= — the same pane the nav split shows
-([[file:../poc/shell.lisp::defun minibuffer-preview-pane][=minibuffer-preview-pane=]]). The function is called only for the chosen row, and
+([[file:../src/browser/shell.lisp::defun minibuffer-preview-pane][=minibuffer-preview-pane=]]). The function is called only for the chosen row, and
 its pane kept while that row stays chosen, so a folder of hundreds of files costs
 nothing until you move. The pane is not a morph of the desk: the panel draws its body
-with the drawer of the body's kind ([[file:../poc/shell.lisp::defun draw-preview-body][=draw-preview-body=]]), so a press over it
+with the drawer of the body's kind ([[file:../src/browser/shell.lisp::defun draw-preview-body][=draw-preview-body=]]), so a press over it
 stays the panel's and never reaches a list or text body that expects to be in a
 trail. The panel's signature includes that pane, so a new one — another row, or a
 video whose frame is ready (=forget-minibuffer-preview=, called by
-=initramfs/player.lisp='s preview service) — redraws it.
+=src/video/player.lisp='s preview service) — redraws it.
 
 *The history is ours, not Chrome's.* Chrome's is an SQLite file in the profile, which
-would need an SQLite reader. [[file:../initramfs/web.lisp::defun web-history-note][=web-history-note=]] keeps one plist per URL
+would need an SQLite reader. [[file:../src/web/web.lisp::defun web-history-note][=web-history-note=]] keeps one plist per URL
 (=:url :title :visits :last=, newest first, at most 2000) in
 =~/.lol/web/history.lisp=, mode 0600.
 
@@ -605,7 +605,7 @@ would need an SQLite reader. [[file:../initramfs/web.lisp::defun web-history-not
   and the home page aren't kept.
 - *Writes.* Atomic and fsync'd, at most every 10 s and at power-off. A crash loses at
   most the last few seconds. A diskless boot keeps it in memory.
-- *Ranking* ([[file:../initramfs/web.lisp::defun web-history-matches][=web-history-matches=]]). Every word must occur in the URL or title,
+- *Ranking* ([[file:../src/web/web.lisp::defun web-history-matches][=web-history-matches=]]). Every word must occur in the URL or title,
   ignoring case. Then a blend of recency and frequency ("frecency"): each visit
   counts as a day more recent, up to a month's worth, and a page whose address
   /starts/ with the first word (=git= for =github.com=) comes first. The Spotter uses
@@ -616,7 +616,7 @@ them, but Chrome opens them inside its container ([[file:containers.org][contain
 host's distribution. The two agree only under the folders =lol-ct.c= binds in:
 =/home=, =/tmp=, =/dev=, =/sys=. So in the guest an absolute path outside those is
 listed from =/mnt/host=, our mount of the host's root
-([[file:../initramfs/web.lisp::defun web-chrome-root][=web-chrome-root=]]); the rows still read =/usr/share/=, as Chrome names them. The
+([[file:../src/web/web.lisp::defun web-chrome-root][=web-chrome-root=]]); the rows still read =/usr/share/=, as Chrome names them. The
 container's overlays can add files =/mnt/host= doesn't show — close enough for a
 listing. On the host both run in the same root and nothing is mapped.
 
@@ -651,17 +651,17 @@ the pane, and clicks land off. Measured against Chrome 148 with a 1256 x 677 pan
 A /screenshot/ (=Page.captureScreenshot=) does come at device size, but takes
 46–55 ms — too slow for every frame while you scroll. So each zoomed frame is scaled
 up at once and replaced once the page is still
-([[file:../initramfs/web.lisp::defun web-sharpen][=web-sharpen=]]):
+([[file:../src/web/web.lisp::defun web-sharpen][=web-sharpen=]]):
 
-1. *Upscale.* [[file:../initramfs/web.lisp::defun web-upscale][=web-upscale=]] stretches a CSS-sized frame to the pane, bilinear (each
+1. *Upscale.* [[file:../src/web/web.lisp::defun web-upscale][=web-upscale=]] stretches a CSS-sized frame to the pane, bilinear (each
    output pixel a weighted mix of the four source pixels around it, in 16.16 fixed
    point). 13 ms for 837 x 451 -> 1256 x 677 on the host. Full at once, slightly soft.
 2. *Sharpen.* When no frame has come for 150 ms, one screenshot replaces it, crisp.
    It's dropped if a newer frame arrived meanwhile. The poll loop's timeout
-   ([[file:../initramfs/web.lisp::defun web-timeout][=web-timeout=]]) wakes us when one is due, so nothing spins.
+   ([[file:../src/web/web.lisp::defun web-timeout][=web-timeout=]]) wakes us when one is due, so nothing spins.
 
 Chrome renders =floor(1256 / 1.5)= = 837 CSS pixels, so a 150% screenshot is
-1255 x 676, one pixel short each way. [[file:../initramfs/web.lisp::defun web-pad][=web-pad=]] repeats the last column and row
+1255 x 676, one pixel short each way. [[file:../src/web/web.lisp::defun web-pad][=web-pad=]] repeats the last column and row
 rather than resampling, which would blur the crisp picture.
 
 *Ruled out:* =setDeviceMetricsOverride='s =scale= parameter changes nothing in the
@@ -709,8 +709,8 @@ Measured with Chrome 148 on a Realtek ALC289 (Dell XPS 13 9300):
   =RUNNING= on the card and the microphone streams (capture =RUNNING=, peak level
   0.097 from the room). =enumerateDevices= lists the card's ALSA devices by name.
 
-So [[file:../initramfs/web.lisp::defun web-chrome-argv][=web-chrome-argv=]] passes both switches, with the device from
-[[file:../initramfs/web.lisp::defun web-audio-device][=web-audio-device=]]: =plughw:0,0= (the card itself, as the recorder uses it), unless a
+So [[file:../src/web/web.lisp::defun web-chrome-argv][=web-chrome-argv=]] passes both switches, with the device from
+[[file:../src/web/web.lisp::defun web-audio-device][=web-audio-device=]]: =plughw:0,0= (the card itself, as the recorder uses it), unless a
 sound server is running (a socket at =$XDG_RUNTIME_DIR/pipewire-0= or =pulse/native=,
 as on a host desktop where PipeWire holds the card).
 
@@ -720,13 +720,13 @@ Without a window Chrome can't ask "allow microphone?": an unanswered =getUserMed
 refused at once with =NotAllowedError=. What works is =Browser.grantPermissions= for
 the page's origin, after which =navigator.permissions= says =granted=.
 
-*The script asks us first.* [[file:../initramfs/web.lisp::defparameter +web-media-js+][=+web-media-js+=]], installed into every document like
+*The script asks us first.* [[file:../src/web/web.lisp::defparameter +web-media-js+][=+web-media-js+=]], installed into every document like
 the pickers' script ([[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]]), wraps =MediaDevices.prototype.getUserMedia= (and the old
 =navigator.webkitGetUserMedia=): it asks through a binding and calls Chrome's own
 function only after the answer. Wrapping the prototype, not the one
 =navigator.mediaDevices= object, catches pages that call the prototype's function.
 
-*The question.* [[file:../initramfs/web.lisp::defun web-ask-media][=web-ask-media=]] asks in the minibuffer: "meet.google.com wants your
+*The question.* [[file:../src/web/web.lisp::defun web-ask-media][=web-ask-media=]] asks in the minibuffer: "meet.google.com wants your
 microphone and camera: y allow · a always · n no".
 
 - *=y=* grants the origin until Chrome exits.
@@ -737,7 +737,7 @@ microphone and camera: y allow · a always · n no".
   grant every origin, so it's refused without asking.
 
 *Grant facts.* A grant lasts only as long as Chrome, and it /replaces/ an origin's
-set, so [[file:../initramfs/web.lisp::defun web-grant][=web-grant=]] always sends the union of what the origin has.
+set, so [[file:../src/web/web.lisp::defun web-grant][=web-grant=]] always sends the union of what the origin has.
 
 *Pan-tilt-zoom.* A page may ask =navigator.permissions.query({name: 'camera',
 panTiltZoom: true})=; with =videoCapture= alone granted, that reads =denied= while the
@@ -809,18 +809,18 @@ if it were one:
    that canvas.
 2. *We paint the canvas through the pipe we hold*, with =Runtime.evaluate= calling the
    page's =__lolShare.put=. Only what changed goes:
-   [[file:../initramfs/web.lisp::defun web-share-note][=web-share-note=]] is one of =*frame-taps*= (fb-browser.lisp, the recorder's hook),
+   [[file:../src/web/web.lisp::defun web-share-note][=web-share-note=]] is one of =*frame-taps*= (fb-browser.lisp, the recorder's hook),
    told the rects of every repair; a full frame, or more than 32 rects, sends the
    whole screen. The page draws the pointer over a copy, since ours is never in the
    canvas.
 3. *Base64 without carrying.* Three bytes of colour are exactly four base64
-   characters, so [[file:../initramfs/web.lisp::defun web-share-message][=web-share-message=]] turns each pixel into four octets, building
+   characters, so [[file:../src/web/web.lisp::defun web-share-message][=web-share-message=]] turns each pixel into four octets, building
    the message as octets (=cdp-send-built=, web-cdp.lisp) instead of through
    =json-string=.
 4. *Rate and flow control.* At most =+web-share-fps+= (10) updates a second, and the
    next waits for the page's answer to the last: the screencast's flow control, run
    the other way.
-5. *Bounded updates.* [[file:../initramfs/web.lisp::defun web-share-take][=web-share-take=]] sends at most =+web-share-max-pixels+=
+5. *Bounded updates.* [[file:../src/web/web.lisp::defun web-share-take][=web-share-take=]] sends at most =+web-share-max-pixels+=
    (512 x 512, 1 MB of base64) per update; a rect too big is cut into bands of whole
    rows, the rest kept for the next. A whole screen is nine updates, about a second.
    The environment's thread never writes more than 1 MB at a time — one 8.8 MB write
@@ -847,7 +847,7 @@ foreground page ([[#tabs-sessions-frames][Tabs, sessions, and frames]]). Measure
 but timers ran at about 1 Hz (5 ticks of a 100 ms =setInterval= in 5 s; 52 in the
 foreground). Meet runs on timers. With =Emulation.setFocusEmulationEnabled= the timers
 came back (52 in 5 s), so a tab given the microphone, camera or screen is kept focused
-([[file:../initramfs/web.lisp::defun web-in-call][=web-in-call=]]). The test asserts 19 ticks in about 2 s with another tab on screen.
+([[file:../src/web/web.lisp::defun web-in-call][=web-in-call=]]). The test asserts 19 ticks in about 2 s with another tab on screen.
 
 *** Still open
 
@@ -878,12 +878,12 @@ used to leave the old page on screen with no sign except =reload= turning into
 (=web-tab-loading=).
 
 - *The strip.* A few pixels between toolbar and page
-  ([[file:../initramfs/web.lisp::defun draw-web-progress][=draw-web-progress=]]): still while the page is, and while it loads a bar a third
+  ([[file:../src/web/web.lisp::defun draw-web-progress][=draw-web-progress=]]): still while the page is, and while it loads a bar a third
   of its width slides across once every 1.2 s, in the accent colour.
 - *Clock-driven.* The bar's place comes from the clock, so the whole pane and the
   strip drawn alone show the same picture.
 - *Cheap.* While a page loads, =web-timeout= wakes the loop every 50 ms, and
-  [[file:../initramfs/web.lisp::defun web-loop-service][=web-loop-service=]] paints only the strip, as a frame is painted ([[#event-loop-services][The event loop: services]]).
+  [[file:../src/web/web.lisp::defun web-loop-service][=web-loop-service=]] paints only the strip, as a frame is painted ([[#event-loop-services][The event loop: services]]).
 
 *Not covered:* a page's background requests (=fetch=, =XMLHttpRequest=), such as a
 sign-in's "Next". They send no =Page= event; seeing them would need the =Network=
@@ -904,8 +904,8 @@ pointer to draw, and the protocol has nothing that reports it: Chrome 148's
 =/json/protocol= (56 domains) has no command or event whose definition mentions a
 cursor. So the page reports it.
 
-- *The script.* [[file:../initramfs/web.lisp::defparameter +web-cursor-js+][=+web-cursor-js+=]], installed like the pickers' ([[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]]), listens to
-  =mousemove= in the capture phase. The moves are ours: [[file:../initramfs/web.lisp::defun web-hover][=web-hover=]] sends an
+- *The script.* [[file:../src/web/web.lisp::defparameter +web-cursor-js+][=+web-cursor-js+=]], installed like the pickers' ([[#pickers-popups-screencast-cannot][Pickers: the popups the screencast cannot see]]), listens to
+  =mousemove= in the capture phase. The moves are ours: [[file:../src/web/web.lisp::defun web-hover][=web-hover=]] sends an
   =Input.dispatchMouseEvent= for every pointer move over the page. Each time the
   script reads =getComputedStyle(el).cursor= under the pointer and, when it differs
   from the last, calls the =__lolCursor= binding.
@@ -913,7 +913,7 @@ cursor. So the page reports it.
   field or over a text's characters (=caretRangeFromPoint=, and the point must lie on
   that text's boxes, since the caret lands in the nearest text even from blank space),
   the arrow elsewhere.
-- *Our three shapes.* [[file:../initramfs/web.lisp::defun web-cursor][=web-cursor=]] maps =pointer= to the hand, =text= and
+- *Our three shapes.* [[file:../src/web/web.lisp::defun web-cursor][=web-cursor=]] maps =pointer= to the hand, =text= and
   =vertical-text= to the I-beam, everything else (=move=, =wait=, resize arrows) to
   the arrow, and draws it at once ([[file:framebuffer.org][framebuffer.org]], the pointer's shapes).
 - *Off the page* (toolbar, another pane) =web-hover= gives the arrow back; during a
@@ -961,15 +961,15 @@ web tab of ours, in the background.
 and without a debugging port: =Target.openDevTools= (Chrome 148, =--headless=new=)
 answers with a new target whose page /is/ the DevTools frontend
 (=devtools://devtools/bundled/devtools_app.html=), already connected to the page
-through Chrome's own embedder channel. To us it is one more page, a [[file:../initramfs/web.lisp::defstruct (web-tab][=web-tab=]] that
+through Chrome's own embedder channel. To us it is one more page, a [[file:../src/web/web.lisp::defstruct (web-tab][=web-tab=]] that
 hangs off the tab it inspects (=web-tab-devtools=, never in =*web-tabs*=): we attach
 to it, stream it and send it input exactly as we do a page ([[#tabs-sessions-frames][Tabs, sessions, and frames]]),
-and [[file:../initramfs/web.lisp::defun draw-web-body][=draw-web-body=]] draws both in the one pane, split by [[file:../initramfs/web.lisp::defun web-split-area][=web-split-area=]].
+and [[file:../src/web/web.lisp::defun draw-web-body][=draw-web-body=]] draws both in the one pane, split by [[file:../src/web/web.lisp::defun web-split-area][=web-split-area=]].
 Both stream while the pane is on screen; a click, the wheel and the pointer's shape go
-to the half under the pointer ([[file:../initramfs/web.lisp::defun web-tab-at][=web-tab-at=]]).
+to the half under the pointer ([[file:../src/web/web.lisp::defun web-tab-at][=web-tab-at=]]).
 
 *The frontend expects a desktop Chrome around it.* A script we run in it,
-[[file:../initramfs/web.lisp::defparameter +web-devtools-js+][=+web-devtools-js+=]], waits for its main view to exist and then sets three things:
+[[file:../src/web/web.lisp::defparameter +web-devtools-js+][=+web-devtools-js+=]], waits for its main view to exist and then sets three things:
 
 - /Undocked./ It opens docked: it reserves the part of its window where a desktop
   Chrome draws the page /over/ it, and tells Chrome the page's place
@@ -992,9 +992,9 @@ blank but working. The script tries for 20 s and gives up quietly.
 - *DevTools at half size.* Undocked, DevTools is a 1280 × 800 window of its own, and
   its screencast frame is the whole /window/, whatever viewport we emulate: our
   628 × 700 viewport sat in a corner, and every frame came shrunk to fit. So its window
-  is sized too, every time its viewport is ([[file:../initramfs/web.lisp::defun web-devtools-fit-window][=web-devtools-fit-window=]], from
+  is sized too, every time its viewport is ([[file:../src/web/web.lisp::defun web-devtools-fit-window][=web-devtools-fit-window=]], from
   =web-sync-screencast=). Docked it has no window (=Browser.getWindowForTarget=:
-  "Browser window not found"), so [[file:../initramfs/web.lisp::defun web-devtools-find-window][=web-devtools-find-window=]] asks every 250 ms
+  "Browser window not found"), so [[file:../src/web/web.lisp::defun web-devtools-find-window][=web-devtools-find-window=]] asks every 250 ms
   until it does. A one-shot "the frontend is ready" callback was tried first and
   fired too early in about one run in four (the frontend's first document is replaced
   as it loads).
@@ -1003,7 +1003,7 @@ blank but working. The script tries for 20 s and gives up quietly.
   window's size (1280 × 713) while the page's layout keeps our viewport: =innerWidth=
   stays right, but each frame is the whole window shrunk into the pane. A frame's
   metadata says the view's size (=deviceWidth=, =deviceHeight=); when that isn't what
-  we asked for, [[file:../initramfs/web.lisp::defun web-heal-stream][=web-heal-stream=]] marks the stream, and [[file:../initramfs/web.lisp::defun web-heal-due][=web-heal-due=]] (each turn,
+  we asked for, [[file:../src/web/web.lisp::defun web-heal-stream][=web-heal-stream=]] marks the stream, and [[file:../src/web/web.lisp::defun web-heal-due][=web-heal-due=]] (each turn,
   since a still page sends no more frames) sends the size again and restarts the
   stream, at most once a second. Only for a page with DevTools open and DevTools
   itself.
@@ -1015,10 +1015,10 @@ blank but working. The script tries for 20 s and gives up quietly.
   control across restarts (a probe left frames un-acked and restarted: no stall);
   DevTools' window covering the page's (the stall came back after DevTools stopped
   being activated and its window was moved clear, two changes that stay because they
-  are right anyway: [[file:../initramfs/web.lisp::defun web-activate][=web-activate=]] skips DevTools, and its window sits at x 20000); 16
+  are right anyway: [[file:../src/web/web.lisp::defun web-activate][=web-activate=]] skips DevTools, and its window sits at x 20000); 16
   open–close cycles in an isolated probe did not reproduce it. So it is caught
   instead: while DevTools is open, a page that has sent no frame for 2 s gets its
-  stream restarted ([[file:../initramfs/web.lisp::defun web-keep-streaming][=web-keep-streaming=]]). On a still page that costs about a frame
+  stream restarted ([[file:../src/web/web.lisp::defun web-keep-streaming][=web-keep-streaming=]]). On a still page that costs about a frame
   every two seconds, only while DevTools is open. (Not seen in the 10 runs since the
   phantom tab below was fixed. That tab, adopted, took the focus, and a page that is
   not on screen stops streaming by design, so it may well have been the cause; the
@@ -1080,7 +1080,7 @@ below; the bar dragged; =F12= again closing its target.
 :CUSTOM_ID: event-loop-services
 :END:
 
-The browser's loop ([[file:../initramfs/fb-browser.lisp][fb-browser.lisp]]) wakes for input, a running stage or a clock
+The browser's loop ([[file:../src/browser/fb-browser.lisp][fb-browser.lisp]]) wakes for input, a running stage or a clock
 deadline. A web page adds another reason: Chrome writes to a pipe whenever the page
 changes, and the loop must wake for that without polling on a timer. =*FB-SERVICES*=
 is the general mechanism; a service registers functions the loop calls by key:
@@ -1252,7 +1252,7 @@ through the shell's own entry points (a press through the world to the page's pa
   that records what it was offered and answers, since the host has no modal loop),
   the user agent, zoom, calls, the loading strip, the pointer's shape, the inspector
   (19); plus [[#pipe-socket][The pipe, not a socket]]'s write guard.
-- *Output.* PPMs of four states in =poc/out/= (=web-devtools.ppm= is the inspector).
+- *Output.* PPMs of four states in =build/= (=web-devtools.ppm= is the inspector).
 - *Ruled out:* a =file://= page's =download= attribute is ignored by Chrome (a file
   URL is an opaque origin, so Chrome navigates to the file), which is why the test's
   download link is a =data:= URL.

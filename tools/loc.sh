@@ -37,35 +37,35 @@ CATS=(
 # case pattern * also matches /). First match wins, so the order matters.
 # file-views.lisp stays in "ours" although it carries tar/zip/ELF readers: they
 # are a minority of a file that is otherwise views.
-# initramfs/lol-ct.c is "ours" too: it calls the kernel's namespace ABI, but which
+# src/c/lol-ct.c is "ours" too: it calls the kernel's namespace ABI, but which
 # mounts, in which order, with which fallbacks is a design (doc/containers.org);
 # ansi.lisp stays "conformance" with its SGR READER added, since both directions
-# implement ECMA-48's colour codes. initramfs/web-cdp.lisp is "conformance" (the
+# implement ECMA-48's colour codes. src/web/web-cdp.lisp is "conformance" (the
 # DevTools protocol's framing, plus the JSON and base64 it rides on); web.lisp,
 # which decides what a web tab IS in the environment, is "ours". The network:
 # dns/sntp/http are RFC wire formats and tls.lisp is an FFI binding to OpenSSL's
 # API — conformance; wifi.lisp and net-views.lisp are "ours" (which supplicant
 # requests, when, what to keep — a design, though it speaks wpa_supplicant's
-# control protocol). poc/terminal.lisp (the VT engine) is conformance too — its
+# control protocol). src/terminal/terminal.lisp (the VT engine) is conformance too — its
 # floor is xterm's behaviour, not our design; pty.lisp and terminal-pane.lisp are ours.
 # Persistence (journal.lisp, file-out.lisp, desk.lisp) is "ours": the record shape,
 # the replay rules and the desk's reference whitelist are designs
 # (doc/session-persistence.org), even though they print with the Lisp printer.
-# poc/morph.lisp and poc/morphic.lisp (Morphic, doc/morphic.org) are "ours": the
+# src/graphics/morph.lisp and src/browser/morphic.lisp (Morphic, doc/morphic.org) are "ours": the
 # vocabulary is Self's and Squeak's, but no spec fixes the code — the damage rules,
 # the desk and the trail windows are designs.
 # agent-tools.lisp is "ours" although it carries html-text: a skimmer for the
 # model, not an HTML parser; agent-store.lisp (the conversation file) is ours too.
-# poc/org.lisp is "conformance": its floor is Org's syntax and Org 9.7's folding and
-# structure commands, which it reproduces; poc/org-mode.lisp — what an Org file is in
+# src/editor/org.lisp is "conformance": its floor is Org's syntax and Org 9.7's folding and
+# structure commands, which it reproduces; src/editor/org-mode.lisp — what an Org file is in
 # the environment (the outline subject, links, the keys' wiring) — is "ours".
-# poc/paredit.lisp is "conformance" on the same reasoning: its floor is Emacs
+# src/editor/paredit.lisp is "conformance" on the same reasoning: its floor is Emacs
 # paredit's commands, whose own examples its test replays; their keys' wiring
 # in shell.lisp is ours.
 ORIGINS=(
-  "vendored|poc/vendor/*"
+  "vendored|src/c/vendor/*"
   "tests|tests/* *-test.lisp"
-  "conformance|poc/ttf.lisp initramfs/json.lisp initramfs/agent-wire.lisp poc/inflate.lisp poc/image.lisp host/x11.lisp tools/bdf2font.lisp poc/stbi-shim.c initramfs/dhcp.lisp initramfs/dns.lisp initramfs/sntp.lisp initramfs/http.lisp initramfs/tls.lisp initramfs/ansi.lisp poc/terminal.lisp initramfs/logcount-fix.lisp initramfs/web-cdp.lisp tools/png.lisp tools/qmp.lisp poc/org.lisp poc/paredit.lisp"
+  "conformance|src/graphics/ttf.lisp src/formats/json.lisp src/agent/agent-wire.lisp src/formats/inflate.lisp src/formats/image.lisp host/x11.lisp tools/bdf2font.lisp src/c/stbi-shim.c src/net/dhcp.lisp src/net/dns.lisp src/net/sntp.lisp src/net/http.lisp src/net/tls.lisp src/editor/ansi.lisp src/terminal/terminal.lisp src/system/logcount-fix.lisp src/web/web-cdp.lisp tools/png.lisp tools/qmp.lisp src/editor/org.lisp src/editor/paredit.lisp"
   "tooling|*.sh tools/* host/* doc/guide/*.lisp"
   "ours|*"
 )

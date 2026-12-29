@@ -1,5 +1,5 @@
 /* rootd-auth-harness.c — lol-rootd's password check (ROOTD_SIG_AUTH, 45), the
- * REAL do_auth from initramfs/preinit.c, run on the host without root for
+ * REAL do_auth from src/c/preinit.c, run on the host without root for
  * tests/host/lock-test.lisp. Twin of rootd-install-harness.c.
  *
  * Usage (always under `unshare -rm`: root of a private user + mount namespace):
@@ -14,7 +14,7 @@
  * the test points both sides at the same path, as on the guest.)
  */
 #define main preinit_main
-#include "../../initramfs/preinit.c"
+#include "../../src/c/preinit.c"
 #undef main
 
 static volatile sig_atomic_t done = 0;

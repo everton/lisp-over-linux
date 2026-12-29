@@ -42,13 +42,13 @@ proven by =draw-alien=, [[file:../doc/framebuffer.org][[[file:../doc/framebuffer
 | =render-frame.lisp=                                      | *the verification harness*: one browser frame rendered headless to a PPM. See [[*Verifying a visual change][Verifying a visual change]].                                                                                                                                  |
 | =clipboard.lisp=                                         | =lol.clipboard=: the clipboard core as plain data — history, PRIMARY, the =C-x r= rectangle commands. No dependencies. [[file:../doc/clipboard.org][doc/clipboard.org]].                                                                                                   |
 | =terminal.lisp=                                          | =lol.terminal=: the VT engine as plain data — UTF-8 bytes in, a cell grid out; keys / mouse / paste encoded back. [[file:../doc/terminal.org][doc/terminal.org]].                                                                                                         |
-| =terminal-pane.lisp=                                     | =subj-terminal=: the terminal as a pane, over [[file:../initramfs/pty.lisp][initramfs/pty.lisp]]. =render-frame.lisp terminal:CMD= renders a real program in it.                                                                                                       |
-| =file-manager.lisp=                                      | the file manager's keys, minibuffer prompts and operations, and =C-x C-s=. Data and views: [[file:../initramfs/files.lisp][initramfs/files.lisp]], [[file:../initramfs/file-views.lisp][file-views.lisp]]; design: [[file:../doc/file-manager.org][doc/file-manager.org]].                                  |
+| =terminal-pane.lisp=                                     | =subj-terminal=: the terminal as a pane, over [[file:../src/terminal/pty.lisp][src/terminal/pty.lisp]]. =render-frame.lisp terminal:CMD= renders a real program in it.                                                                                                       |
+| =file-manager.lisp=                                      | the file manager's keys, minibuffer prompts and operations, and =C-x C-s=. Data and views: [[file:../src/files/files.lisp][src/files/files.lisp]], [[file:../src/files/file-views.lisp][file-views.lisp]]; design: [[file:../doc/file-manager.org][doc/file-manager.org]].                                  |
 | =org.lisp= / =org-mode.lisp=                             | Org's structure as data, and Org files in the shell ([[file:../doc/org.org][doc/org.org]]).                                                                                                                                                                            |
 | =inflate.lisp= / =deflate.lisp= / =image.lisp=           | DEFLATE reader and writer, and image decoding for previews ([[file:../doc/previews.org][doc/previews.org]]).                                                                                                                                                            |
 | =cozette.lolf= / =bdf2font.lisp= / =cozette-LICENSE.txt= | the *committed* fallback font (Cozette, MIT, as our 6×15 blob), the BDF → =.lolf= converter, and the licence. See [[*The fonts][The fonts]].                                                                                                                                 |
 | =build-poc.sh=                                           | builds a throwaway =lisp-init= + initramfs for the POC scene and boots it headless in QEMU.                                                                                                                                                                  |
-| =*-test.lisp=                                            | host tests, each =sbcl --script poc/NAME-test.lisp=, non-zero exit on failure. See [[*Host tests][Host tests]].                                                                                                                                                            |
+| =*-test.lisp=                                            | host tests, each =sbcl --script tests/host/NAME-test.lisp=, non-zero exit on failure. See [[*Host tests][Host tests]].                                                                                                                                                            |
 
 * Run it
 
@@ -57,7 +57,7 @@ The fallback font is committed, so there's no setup:
 #+begin_src sh
   sbcl --script host/run-host.lisp      # the POC scene in a window. arrows/click; q quits.
   sbcl --script host/run-browser.lisp   # the real browser in a window
-  ./host/build-poc.sh                   # boots the POC scene as PID 1; writes poc/screen-fb.png
+  ./host/build-poc.sh                   # boots the POC scene as PID 1; writes build/screen-fb.png
 #+end_src
 
 - *X11 runners* need =$DISPLAY= and =$XAUTHORITY= (an ordinary X session).
@@ -111,7 +111,7 @@ minutes. =render-frame.lisp= takes about a second:
   contents, not an approximation of them.
 - *Size.* =-s WxH= sets the canvas (default 1280x720); =-s 1280x800= matches the
   guest checks' QEMU.
-- *Output.* =poc/out/frame.ppm= by default (gitignored; =-o FILE= elsewhere). PPM
+- *Output.* =build/frame.ppm= by default (gitignored; =-o FILE= elsewhere). PPM
   is dependency-free; =pnmtopng= or =convert= makes a PNG.
 
 ** Reaching a state that isn't a root
@@ -159,7 +159,7 @@ agreement a real one does.
   sbcl --script tools/render-frame.lisp workspace --spotter "~/"           # a PATH: completions
   sbcl --script tools/render-frame.lisp org:doc/org.org -k "down down"     # outline + a section's preview
   sbcl --script tools/render-frame.lisp file:doc/org.org -k "S-tab"        # OVERVIEW: every top heading folded
-  sbcl --script tools/render-frame.lisp dir:poc -k "/ l i s p"             # the live filter
+  sbcl --script tools/render-frame.lisp dir:src/browser -k "/ l i s p"             # the live filter
   sbcl --script tools/render-frame.lisp dir:/tmp -k "down r"               # the rename prompt
   sbcl --script tools/render-frame.lisp workspace --halo 110,280           # the symbol under the point
   sbcl --script tools/render-frame.lisp workspace --halo 110,280,1         # the TEXTVIEW holding it
@@ -184,7 +184,7 @@ machine behaves.
 
 * Host tests
 
-Each runs as =sbcl --script poc/NAME-test.lisp= and exits non-zero on failure. The
+Each runs as =sbcl --script tests/host/NAME-test.lisp= and exits non-zero on failure. The
 ones about the toolkit and the shell:
 
 | test                 | what it checks                                                                                                                                                                                 |
@@ -195,9 +195,9 @@ ones about the toolkit and the shell:
 | =font-test.lisp=     | the TrueType reader against the host's DejaVu Sans Mono (or =$LOL_FONT=): tables, cmap, coverage, sizes, the cache, blending, the bitmap fallback, timings.                                   |
 | =clipboard-test.lisp= | the clipboard core.                                                                                                                                                                           |
 | =undo-test.lisp=     | the text view's Emacs-style undo (=tv-undo=): amalgamated typing, undo-the-undo as redo ([[file:../doc/clipboard.org::#undo-other-history-beside][clipboard.org, Undo — the other history beside the kill ring]]).                                                                                      |
-| =terminal-test.lisp= | the VT engine, against recordings in =poc/terminal-data/=.                                                                                                                                     |
+| =terminal-test.lisp= | the VT engine, against recordings in =tests/data/terminal-data/=.                                                                                                                                     |
 | =files-test.lisp=    | the file manager's data layer in a scratch directory (=$FILES_TEST_DIR=, else =/tmp=; never =$HOME=): create, rename, delete, links, copy, move, atomic save, sort, find, the path grammar. |
-| =sysinfo-test.lisp=  | the systray data ([[file:../initramfs/sysinfo.lisp][initramfs/sysinfo.lisp]]) against fake =/sys/class/power_supply= trees ([[file:../doc/systray.org][doc/systray.org]]).                                                                          |
+| =sysinfo-test.lisp=  | the systray data ([[file:../src/system/sysinfo.lisp][src/system/sysinfo.lisp]]) against fake =/sys/class/power_supply= trees ([[file:../doc/systray.org][doc/systray.org]]).                                                                          |
 
 The other =*-test.lisp= files test image modules (networking, the agent, the
 journal, …); each doc names its own.
@@ -229,5 +229,5 @@ To regenerate =cozette.lolf= (only for updates; the blob is committed):
 #+begin_src sh
   curl -fsSL -o /tmp/cozette.bdf \
     https://github.com/slavfox/Cozette/releases/latest/download/cozette.bdf
-  sbcl --script tools/bdf2font.lisp /tmp/cozette.bdf poc/cozette.lolf
+  sbcl --script tools/bdf2font.lisp /tmp/cozette.bdf initramfs/cozette.lolf
 #+end_src

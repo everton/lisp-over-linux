@@ -6,7 +6,7 @@ This is a *from-scratch* tutorial: it assumes you can read basic Common Lisp
 code browser is made of — *CLOS*, Lisp's object system, and the *MOP*, the
 protocol that lets a program ask CLOS about itself.
 
-Why it earns a place here: [[file:../../initramfs/model.lisp][=model.lisp=]] calls about two dozen distinct
+Why it earns a place here: [[file:../../src/image/model.lisp][=model.lisp=]] calls about two dozen distinct
 =sb-mop:= functions, and the whole browser is built on generic-function dispatch.
 Most docs here explain a piece of Linux; this one explains the piece of *Lisp* the
 project leans on hardest, which C and Python readers have no prior for.
@@ -57,7 +57,7 @@ write, without modifying them.* Our =present= generic function has methods for
 not touch SBCL to do it. That single property is what makes the browser's
 "everything is browsable" claim cheap instead of impossible.
 
-*In the code:* [[file:../../initramfs/present.lisp][=present.lisp=]] is nothing but this idea: one generic function,
+*In the code:* [[file:../../src/browser/present.lisp][=present.lisp=]] is nothing but this idea: one generic function,
 a method per kind of thing, and a =(defmethod present ((x t)) …)= catch-all so
 nothing is ever a dead end.
 
@@ -85,7 +85,7 @@ Slot options do the work:
 Multiple inheritance is allowed: =(defclass x (a b) …)= is legal and normal, not
 exotic. [[#specificity-clos-picks-method][Specificity: how CLOS picks a method]] is how CLOS keeps that unambiguous.
 
-*In the code:* [[file:../../initramfs/examples.lisp][=examples.lisp=]] defines a deliberately small hierarchy —
+*In the code:* [[file:../../src/browser/examples.lisp][=examples.lisp=]] defines a deliberately small hierarchy —
 =space-object= with =asteroid=, =ship=, =station= and =missile= under it — that
 exists purely to be looked at in the browser.
 
@@ -119,7 +119,7 @@ the =ship= half has to be recovered by hand.
 Multiple dispatch is why a generic function's coverage is a *grid*, not a list —
 one axis per specialized argument. Our browser draws exactly that grid.
 
-*In the code:* =collide= in [[file:../../initramfs/examples.lisp][=examples.lisp=]] is the project's showcase: 13
+*In the code:* =collide= in [[file:../../src/browser/examples.lisp][=examples.lisp=]] is the project's showcase: 13
 methods (10 primary, plus an =:around=/=:before=/=:after= trio — see [[#method-combination-before-after][Method combination: =:before=, =:after=, =:around=]]) over 4
 classes, dispatching on *both* arguments, with real gaps where nobody wrote a
 rule. Our own =present= dispatches on one argument, so its matrix
@@ -151,8 +151,8 @@ class ultimately has =t= in its CPL, a method specialized on =t= is the universa
 fallback. That is precisely how =(defmethod present ((x t)) …)= guarantees the
 browser can present *anything*.
 
-*In the code:* [[file:../../initramfs/model.lisp::defun precedence-list][=precedence-list=]] in [[file:../../initramfs/model.lisp][=model.lisp=]] exposes the CPL, and
-[[file:../../initramfs/model.lisp::defun applicable-methods][=applicable-methods=]] shows which methods apply to a given class tuple, most
+*In the code:* [[file:../../src/image/model.lisp::defun precedence-list][=precedence-list=]] in [[file:../../src/image/model.lisp][=model.lisp=]] exposes the CPL, and
+[[file:../../src/image/model.lisp::defun applicable-methods][=applicable-methods=]] shows which methods apply to a given class tuple, most
 specific first — the browser's "effective method preview".
 
 *Check yourself:* for =(collide missile ship)=, which is consulted first to break
@@ -190,7 +190,7 @@ the onion; omit it and you have suppressed the whole operation.
 This is how you add behaviour without touching existing code: logging, locking
 and validation become =:before= / =:around= methods bolted on from outside.
 
-*In the code:* [[file:../../initramfs/model.lisp::defun effective-method-onion][=effective-method-onion=]] computes exactly this structure, indented
+*In the code:* [[file:../../src/image/model.lisp::defun effective-method-onion][=effective-method-onion=]] computes exactly this structure, indented
 so the indentation *is* the call stack. =examples.lisp='s =(missile ship)= pair
 deliberately carries =:around=, =:before= and =:after= methods so the onion has
 real layers to show. In the browser: find =collide=, drill the dispatch matrix,
@@ -213,12 +213,12 @@ recovery path the erroring code published by name — and *resume*, rather than
 abort.
 
 That's the entire reason our debugger works. The Workspace's Debug it
-(=workspace-debug-it= in [[file:../../poc/shell.lisp][=shell.lisp=]]) catches with =handler-bind=, not
+(=workspace-debug-it= in [[file:../../src/browser/shell.lisp][=shell.lisp=]]) catches with =handler-bind=, not
 =handler-case=, so when =(/ 1 0)= signals we can show live restarts, walk real
 frames, read and set their locals, and let you choose to continue.
 
-*In the code:* [[file:../../initramfs/model.lisp::defun restart-list][=restart-list=]] and [[file:../../initramfs/model.lisp::defun backtrace-frames][=backtrace-frames=]] in [[file:../../initramfs/model.lisp][=model.lisp=]]; the
-live debugger is =run-debugger-fb= in [[file:../../initramfs/fb-browser.lisp][=fb-browser.lisp=]]. Design notes:
+*In the code:* [[file:../../src/image/model.lisp::defun restart-list][=restart-list=]] and [[file:../../src/image/model.lisp::defun backtrace-frames][=backtrace-frames=]] in [[file:../../src/image/model.lisp][=model.lisp=]]; the
+live debugger is =run-debugger-fb= in [[file:../../src/browser/fb-browser.lisp][=fb-browser.lisp=]]. Design notes:
 [[file:../code-browser.org][code-browser.org]] Phase 6.
 
 *Check yourself:* why would =handler-case= make a useful debugger impossible?
@@ -246,8 +246,8 @@ In SBCL the package is =sb-mop=. (It is not in the ANSI standard — the MOP com
 from *The Art of the Metaobject Protocol*, and implementations that provide it
 mostly agree.)
 
-*In the code:* [[file:../../initramfs/model.lisp][=model.lisp=]] is the project's entire MOP surface. Everything
-above it — [[file:../../initramfs/present.lisp][=present.lisp=]], the shell, the browser — is a renderer over these
+*In the code:* [[file:../../src/image/model.lisp][=model.lisp=]] is the project's entire MOP surface. Everything
+above it — [[file:../../src/browser/present.lisp][=present.lisp=]], the shell, the browser — is a renderer over these
 accessors and touches =sb-mop= not at all.
 
 *Check yourself:* which of the MOP's two uses does this project rely on?
@@ -276,8 +276,8 @@ instantiated may not be. Hence the guard in our code:
 
 Miss that and browsing a never-used class errors instead of showing you anything.
 
-*In the code:* [[file:../../initramfs/model.lisp::defun class-info][=class-info=]], [[file:../../initramfs/model.lisp::defun subclasses][=subclasses=]], [[file:../../initramfs/model.lisp::defun superclasses][=superclasses=]] and
-[[file:../../initramfs/model.lisp::defun show-class][=show-class=]]. The browser's class view is a direct rendering of =class-info=.
+*In the code:* [[file:../../src/image/model.lisp::defun class-info][=class-info=]], [[file:../../src/image/model.lisp::defun subclasses][=subclasses=]], [[file:../../src/image/model.lisp::defun superclasses][=superclasses=]] and
+[[file:../../src/image/model.lisp::defun show-class][=show-class=]]. The browser's class view is a direct rendering of =class-info=.
 
 *Check yourself:* why might =class-slots= fail on a class you have never
 instantiated?
@@ -304,8 +304,8 @@ From these six accessors the whole generic-function view falls out: build the se
 of specializer classes → those are the grid's axes; count primaries per cell →
 that is the coverage; sort by specificity → that is the onion.
 
-*In the code:* [[file:../../initramfs/model.lisp::defun gf-info][=gf-info=]], [[file:../../initramfs/model.lisp::defun methods-of][=methods-of=]], [[file:../../initramfs/model.lisp::defun dispatch-matrix][=dispatch-matrix=]],
-[[file:../../initramfs/model.lisp::defun applicable-methods][=applicable-methods=]], [[file:../../initramfs/model.lisp::defun effective-method-onion][=effective-method-onion=]].
+*In the code:* [[file:../../src/image/model.lisp::defun gf-info][=gf-info=]], [[file:../../src/image/model.lisp::defun methods-of][=methods-of=]], [[file:../../src/image/model.lisp::defun dispatch-matrix][=dispatch-matrix=]],
+[[file:../../src/image/model.lisp::defun applicable-methods][=applicable-methods=]], [[file:../../src/image/model.lisp::defun effective-method-onion][=effective-method-onion=]].
 
 *Check yourself:* what does =compute-applicable-methods-using-classes= give you
 that actually calling the generic function would not?
@@ -314,13 +314,13 @@ that actually calling the generic function would not?
 
 Put the pieces together and the code browser stops looking like a big program:
 
-1. *The registry* ([[file:../../initramfs/registry.lisp][=registry.lisp=]]) captures each definition's source text as it
+1. *The registry* ([[file:../../src/image/registry.lisp][=registry.lisp=]]) captures each definition's source text as it
    loads — the one part that is *not* CLOS, because Lisp does not keep your
    source.
-2. *The model* ([[file:../../initramfs/model.lisp][=model.lisp=]]) asks the MOP everything else: classes, slots,
+2. *The model* ([[file:../../src/image/model.lisp][=model.lisp=]]) asks the MOP everything else: classes, slots,
    methods, specializers, applicability. No parsing. No index. The live image
    already knows.
-3. *The protocol* ([[file:../../initramfs/present.lisp][=present.lisp=]]) is *one generic function*, =present=, with a
+3. *The protocol* ([[file:../../src/browser/present.lisp][=present.lisp=]]) is *one generic function*, =present=, with a
    method per kind of subject and a =t= fallback — [[#big-idea-methods-do][The one big idea: methods do not live in classes]] and [[#specificity-clos-picks-method][Specificity: how CLOS picks a method]] doing the work.
 4. *The shell* renders whatever =present= returned, and knows nothing about
    classes, methods or the MOP.

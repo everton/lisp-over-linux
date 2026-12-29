@@ -1,8 +1,8 @@
 ;;;; host-logging.lisp — the session log, for a host test that loads image modules.
 ;;;;
-;;;;     (load (merge-pathnames "host-logging.lisp" <poc dir>))   ; before any initramfs module
+;;;;     (load "tests/support/host-logging.lisp")   ; before any module of src/
 ;;;;
-;;;; Most image modules log (initramfs/session-log.lisp): SESSION-LOG lines from the
+;;;; Most image modules log (src/system/session-log.lisp): SESSION-LOG lines from the
 ;;;; agent, the web pane, the journal, the mixer, power, the lock and more; tls.lisp
 ;;;; and agent.lisp name their locks to the stall watcher; dhcp.lisp's NETWORK-LOG
 ;;;; writes through APPEND-LOG-LINE. In the image session-log.lisp loads early
@@ -17,9 +17,9 @@
 ;;;; All original code, under this project's MIT licence.
 
 (let ((here (make-pathname :name nil :type nil :defaults *load-truename*)))
-  (load (merge-pathnames "../../initramfs/lol-home.lisp" here))   ; LOL-PATH: where the logs live
-  (load (merge-pathnames "../../poc/deflate.lisp" here))
-  (load (merge-pathnames "../../initramfs/session-log.lisp" here)))
+  (load (merge-pathnames "../../src/system/lol-home.lisp" here))   ; LOL-PATH: where the logs live
+  (load (merge-pathnames "../../src/formats/deflate.lisp" here))
+  (load (merge-pathnames "../../src/system/session-log.lisp" here)))
 
 (setf *log-dir* (format nil "/tmp/lol-host-log-~d/" (sb-unix:unix-getpid)))
 

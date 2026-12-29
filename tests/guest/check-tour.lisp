@@ -2,7 +2,7 @@
 ;;;;
 ;;;;     LOL_PORT=4018 sbcl --script tests/guest/check-tour.lisp     ; exits 0 if all pass
 ;;;;
-;;;; initramfs/tour.lisp names its stops by STRINGS ("CL-USER" "BROWSER-KEY") and
+;;;; src/browser/tour.lisp names its stops by STRINGS ("CL-USER" "BROWSER-KEY") and
 ;;;; resolves them only when the tour is shown, so that a stop never breaks the
 ;;;; build. The price is that a renamed function turns its stop into a polite
 ;;;; "not in this image" row and nothing else complains. render-frame cannot catch

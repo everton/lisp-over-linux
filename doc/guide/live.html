@@ -62,16 +62,16 @@ Design: <a href="../code-browser.org">code-browser.org</a>: “The Smalltalk →
 a reviewable list of changes with history.</figcaption>
 </figure>
 <ul>
-  <li><a class="ref" data-ref="poc/shell.lisp#accept-pane" href="../../poc/shell.lisp"><code>accept-pane</code><span class="loc">poc/shell.lisp:2984</span></a>,
-    <a class="ref" data-ref="initramfs/present.lisp#accept-target" href="../../initramfs/present.lisp"><code>accept-target</code><span class="loc">initramfs/present.lisp:1027</span></a>,
-    <a class="ref" data-ref="initramfs/registry.lisp#accept-source" href="../../initramfs/registry.lisp"><code>accept-source</code><span class="loc">initramfs/registry.lisp:247</span></a>,
-    <a class="ref" data-ref="initramfs/registry.lisp#accept-package" href="../../initramfs/registry.lisp"><code>accept-package</code><span class="loc">initramfs/registry.lisp:212</span></a>,
-    <a class="ref" data-ref="initramfs/registry.lisp#changed-definitions" href="../../initramfs/registry.lisp"><code>changed-definitions</code><span class="loc">initramfs/registry.lisp:431</span></a>.</li>
+  <li><a class="ref" data-ref="src/browser/shell.lisp#accept-pane" href="../../src/browser/shell.lisp"><code>accept-pane</code><span class="loc">src/browser/shell.lisp:2984</span></a>,
+    <a class="ref" data-ref="src/browser/present.lisp#accept-target" href="../../src/browser/present.lisp"><code>accept-target</code><span class="loc">src/browser/present.lisp:1027</span></a>,
+    <a class="ref" data-ref="src/image/registry.lisp#accept-source" href="../../src/image/registry.lisp"><code>accept-source</code><span class="loc">src/image/registry.lisp:256</span></a>,
+    <a class="ref" data-ref="src/image/registry.lisp#accept-package" href="../../src/image/registry.lisp"><code>accept-package</code><span class="loc">src/image/registry.lisp:221</span></a>,
+    <a class="ref" data-ref="src/image/registry.lisp#changed-definitions" href="../../src/image/registry.lisp"><code>changed-definitions</code><span class="loc">src/image/registry.lisp:440</span></a>.</li>
   <li>Why the package matters: an edit of <code>lol.textview::tv-draw</code> read in <code>CL-USER</code> would define a
     <em>new</em> <code>cl-user::tv-draw</code> and leave the real one running. Accept would appear to work and change nothing.
     The <code>package</code> slot of each DEFN prevents this.</li>
   <li>Why the method label matters: a generic function's methods share one name. Accept finds the right DEFN by the
-    printed specializer list, the same string <a class="ref" data-ref="initramfs/registry.lisp#method-label" href="../../initramfs/registry.lisp"><code>method-label</code><span class="loc">initramfs/registry.lisp:86</span></a> produced
+    printed specializer list, the same string <a class="ref" data-ref="src/image/registry.lisp#method-label" href="../../src/image/registry.lisp"><code>method-label</code><span class="loc">src/image/registry.lisp:95</span></a> produced
     at build time.</li>
   <li>Not yet: writing changes back to files on disk ("file-out"). The plan is in
     <a href="../session-persistence.org">session-persistence.org</a>. Today a reboot loses every Accept.</li>
@@ -80,15 +80,15 @@ a reviewable list of changes with history.</figcaption>
 <h2>The Workspace verbs</h2>
 <table>
   <tr><th>Keys</th><th>Verb</th><th>Function</th><th>What it does</th></tr>
-  <tr><td><kbd>C-x C-e</kbd></td><td>Do it</td><td><a class="ref" data-ref="poc/shell.lisp#workspace-do-it" href="../../poc/shell.lisp"><code>workspace-do-it</code><span class="loc">poc/shell.lisp:1025</span></a></td><td>evaluates the form before point; value in the status line</td></tr>
-  <tr><td><kbd>C-c C-p</kbd></td><td>Print it</td><td><a class="ref" data-ref="poc/shell.lisp#workspace-print-it" href="../../poc/shell.lisp"><code>workspace-print-it</code><span class="loc">poc/shell.lisp:1044</span></a></td><td>inserts output and value into the buffer, under the form</td></tr>
-  <tr><td><kbd>C-c C-i</kbd></td><td>Inspect it</td><td><a class="ref" data-ref="poc/shell.lisp#workspace-inspect-it" href="../../poc/shell.lisp"><code>workspace-inspect-it</code><span class="loc">poc/shell.lisp:1060</span></a></td><td><code>trail-push</code> of the value, so the inspector opens</td></tr>
-  <tr><td><kbd>C-c C-d</kbd></td><td>Debug it</td><td><a class="ref" data-ref="poc/shell.lisp#workspace-debug-it" href="../../poc/shell.lisp"><code>workspace-debug-it</code><span class="loc">poc/shell.lisp:1075</span></a></td><td>evaluates with the debugger armed</td></tr>
-  <tr><td><kbd>C-c C-c</kbd></td><td>Accept</td><td><a class="ref" data-ref="poc/shell.lisp#accept-pane" href="../../poc/shell.lisp"><code>accept-pane</code><span class="loc">poc/shell.lisp:2984</span></a></td><td>defines it, as above</td></tr>
+  <tr><td><kbd>C-x C-e</kbd></td><td>Do it</td><td><a class="ref" data-ref="src/browser/shell.lisp#workspace-do-it" href="../../src/browser/shell.lisp"><code>workspace-do-it</code><span class="loc">src/browser/shell.lisp:1025</span></a></td><td>evaluates the form before point; value in the status line</td></tr>
+  <tr><td><kbd>C-c C-p</kbd></td><td>Print it</td><td><a class="ref" data-ref="src/browser/shell.lisp#workspace-print-it" href="../../src/browser/shell.lisp"><code>workspace-print-it</code><span class="loc">src/browser/shell.lisp:1044</span></a></td><td>inserts output and value into the buffer, under the form</td></tr>
+  <tr><td><kbd>C-c C-i</kbd></td><td>Inspect it</td><td><a class="ref" data-ref="src/browser/shell.lisp#workspace-inspect-it" href="../../src/browser/shell.lisp"><code>workspace-inspect-it</code><span class="loc">src/browser/shell.lisp:1060</span></a></td><td><code>trail-push</code> of the value, so the inspector opens</td></tr>
+  <tr><td><kbd>C-c C-d</kbd></td><td>Debug it</td><td><a class="ref" data-ref="src/browser/shell.lisp#workspace-debug-it" href="../../src/browser/shell.lisp"><code>workspace-debug-it</code><span class="loc">src/browser/shell.lisp:1075</span></a></td><td>evaluates with the debugger armed</td></tr>
+  <tr><td><kbd>C-c C-c</kbd></td><td>Accept</td><td><a class="ref" data-ref="src/browser/shell.lisp#accept-pane" href="../../src/browser/shell.lisp"><code>accept-pane</code><span class="loc">src/browser/shell.lisp:2984</span></a></td><td>defines it, as above</td></tr>
 </table>
 <p>"The form before point" is found by reading forms from the start of the buffer to the caret and keeping the last
-complete one (<a class="ref" data-ref="poc/shell.lisp#form-before-point" href="../../poc/shell.lisp"><code>form-before-point</code><span class="loc">poc/shell.lisp:911</span></a>). Evaluation captures
-<code>*standard-output*</code> and catches every error (<a class="ref" data-ref="poc/shell.lisp#ws-eval" href="../../poc/shell.lisp"><code>ws-eval</code><span class="loc">poc/shell.lisp:951</span></a>), so a bad form
+complete one (<a class="ref" data-ref="src/browser/shell.lisp#form-before-point" href="../../src/browser/shell.lisp"><code>form-before-point</code><span class="loc">src/browser/shell.lisp:911</span></a>). Evaluation captures
+<code>*standard-output*</code> and catches every error (<a class="ref" data-ref="src/browser/shell.lisp#ws-eval" href="../../src/browser/shell.lisp"><code>ws-eval</code><span class="loc">src/browser/shell.lisp:951</span></a>), so a bad form
 cannot take PID 1 down.</p>
 
 <h2>The debugger</h2>
@@ -112,19 +112,19 @@ cannot take PID 1 down.</p>
 <code>handler-case</code>, which unwinds first. This is the whole trick, and it is why the restarts listed are live.</figcaption>
 </figure>
 <ul>
-  <li><a class="ref" data-ref="initramfs/fb-browser.lisp#run-debugger-fb" href="../../initramfs/fb-browser.lisp"><code>run-debugger-fb</code><span class="loc">initramfs/fb-browser.lisp:2303</span></a>: a modal loop over the same canvas and the
+  <li><a class="ref" data-ref="src/browser/fb-browser.lisp#run-debugger-fb" href="../../src/browser/fb-browser.lisp"><code>run-debugger-fb</code><span class="loc">src/browser/fb-browser.lisp:2303</span></a>: a modal loop over the same canvas and the
     same three fds, published in <code>*fb-canvas*</code> and friends.</li>
-  <li>Data from the model: <a class="ref" data-ref="initramfs/model.lisp#restart-list" href="../../initramfs/model.lisp"><code>restart-list</code><span class="loc">initramfs/model.lisp:729</span></a> (<code>compute-restarts</code>),
-    <a class="ref" data-ref="initramfs/model.lisp#backtrace-frame-objects" href="../../initramfs/model.lisp"><code>backtrace-frame-objects</code><span class="loc">initramfs/model.lisp:739</span></a> (walks <code>sb-di</code> frames),
-    <a class="ref" data-ref="initramfs/model.lisp#frame-locals" href="../../initramfs/model.lisp"><code>frame-locals</code><span class="loc">initramfs/model.lisp:807</span></a>.</li>
+  <li>Data from the model: <a class="ref" data-ref="src/image/model.lisp#restart-list" href="../../src/image/model.lisp"><code>restart-list</code><span class="loc">src/image/model.lisp:727</span></a> (<code>compute-restarts</code>),
+    <a class="ref" data-ref="src/image/model.lisp#backtrace-frame-objects" href="../../src/image/model.lisp"><code>backtrace-frame-objects</code><span class="loc">src/image/model.lisp:737</span></a> (walks <code>sb-di</code> frames),
+    <a class="ref" data-ref="src/image/model.lisp#frame-locals" href="../../src/image/model.lisp"><code>frame-locals</code><span class="loc">src/image/model.lisp:805</span></a>.</li>
   <li>A frame's locals are places, as an object's fields are: <kbd>Tab</kbd> to them, <kbd>Enter</kbd> or
     <kbd>C-c C-c</kbd> writes a value into the standing frame
-    (<a class="ref" data-ref="initramfs/model.lisp#set-frame-var" href="../../initramfs/model.lisp"><code>set-frame-var</code><span class="loc">initramfs/model.lisp:936</span></a>), then CONTINUE runs on with it, or <kbd>R</kbd>
+    (<a class="ref" data-ref="src/image/model.lisp#set-frame-var" href="../../src/image/model.lisp"><code>set-frame-var</code><span class="loc">src/image/model.lisp:934</span></a>), then CONTINUE runs on with it, or <kbd>R</kbd>
     calls the frame again with the arguments it now holds
-    (<a class="ref" data-ref="initramfs/model.lisp#restart-frame" href="../../initramfs/model.lisp"><code>restart-frame</code><span class="loc">initramfs/model.lisp:1015</span></a>). Why only some locals can be set, and the SBCL
+    (<a class="ref" data-ref="src/image/model.lisp#restart-frame" href="../../src/image/model.lisp"><code>restart-frame</code><span class="loc">src/image/model.lisp:1013</span></a>). Why only some locals can be set, and the SBCL
     setter that faults on one kind: <a href="../inspector-history.org">inspector-history.org</a>, “Set a local in a debugger frame — and re-enter it”.</li>
   <li>The stage arms the same handler around every simulation tick
-    (<a class="ref" data-ref="poc/morphic.lisp#step-stage-pane" href="../../poc/morphic.lisp"><code>step-stage-pane</code><span class="loc">poc/morphic.lisp:1953</span></a>), so a collision with no method opens the
+    (<a class="ref" data-ref="src/browser/morphic.lisp#step-stage-pane" href="../../src/browser/morphic.lisp"><code>step-stage-pane</code><span class="loc">src/browser/morphic.lisp:1953</span></a>), so a collision with no method opens the
     debugger with the stage's own restarts (<code>define-method</code> drops a method template into the Workspace).</li>
 </ul>
 <div class="ruled-out">Several comments and two docs said the debugger is entered through <code>*debugger-hook*</code>.
@@ -134,12 +134,12 @@ handler catches reaches the <code>handler-case</code> around <code>run-browser-f
 supervisor menu.</div>
 
 <h2>The inspector's powers</h2>
-<p>The <code>(present (x t))</code> fallback is the inspector (<a class="ref" data-ref="initramfs/present.lisp#inspector-view" href="../../initramfs/present.lisp"><code>inspector-view</code><span class="loc">initramfs/present.lisp:1281</span></a>).
-Its rows come from <a class="ref" data-ref="initramfs/model.lisp#inspect-places" href="../../initramfs/model.lisp"><code>inspect-places</code><span class="loc">initramfs/model.lisp:512</span></a>. A row that is a real place carries
+<p>The <code>(present (x t))</code> fallback is the inspector (<a class="ref" data-ref="src/browser/present.lisp#inspector-view" href="../../src/browser/present.lisp"><code>inspector-view</code><span class="loc">src/browser/present.lisp:1281</span></a>).
+Its rows come from <a class="ref" data-ref="src/image/model.lisp#inspect-places" href="../../src/image/model.lisp"><code>inspect-places</code><span class="loc">src/image/model.lisp:510</span></a>. A row that is a real place carries
 a setter in <code>item-edit</code>, and <kbd>C-c C-c</kbd> on it writes a value
-(<a class="ref" data-ref="poc/shell.lisp#set-field" href="../../poc/shell.lisp"><code>set-field</code><span class="loc">poc/shell.lisp:2871</span></a>). <kbd>C-c C-e</kbd> evaluates with <code>self</code> and the slots
-bound (<a class="ref" data-ref="initramfs/model.lisp#eval-in-context" href="../../initramfs/model.lisp"><code>eval-in-context</code><span class="loc">initramfs/model.lisp:603</span></a>). "Why is this alive?" asks the GC
-(<a class="ref" data-ref="initramfs/model.lisp#retention-path" href="../../initramfs/model.lisp"><code>retention-path</code><span class="loc">initramfs/model.lisp:667</span></a>). The history and cost of each power is in
+(<a class="ref" data-ref="src/browser/shell.lisp#set-field" href="../../src/browser/shell.lisp"><code>set-field</code><span class="loc">src/browser/shell.lisp:2871</span></a>). <kbd>C-c C-e</kbd> evaluates with <code>self</code> and the slots
+bound (<a class="ref" data-ref="src/image/model.lisp#eval-in-context" href="../../src/image/model.lisp"><code>eval-in-context</code><span class="loc">src/image/model.lisp:601</span></a>). "Why is this alive?" asks the GC
+(<a class="ref" data-ref="src/image/model.lisp#retention-path" href="../../src/image/model.lisp"><code>retention-path</code><span class="loc">src/image/model.lisp:665</span></a>). The history and cost of each power is in
 <a href="../inspector-history.org">inspector-history.org</a>.</p>
 
 <div class="pager"><a href="pixels.html">← Pixels and input</a><a href="system.html">Storage, privilege, network →</a></div>

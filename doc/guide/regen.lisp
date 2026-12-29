@@ -380,34 +380,34 @@
 
 (defparameter +layers+
   '(("kernel interface" "the image talking to Linux: syscalls via sb-alien, ioctls, sysfs, /dev"
-     "initramfs/logcount-fix.lisp" "poc/fb.lisp" "initramfs/framebuffer.lisp" "initramfs/files.lisp"
-     "initramfs/sysinfo.lisp" "initramfs/meminfo.lisp" "initramfs/process.lisp"
-     "initramfs/net.lisp" "initramfs/dhcp.lisp" "initramfs/dns.lisp" "initramfs/sntp.lisp"
-     "initramfs/tls.lisp" "initramfs/http.lisp" "initramfs/wifi.lisp" "initramfs/mixer.lisp"
-     "initramfs/backlight.lisp" "initramfs/power.lisp")
+     "src/system/logcount-fix.lisp" "src/graphics/fb.lisp" "src/graphics/framebuffer.lisp" "src/files/files.lisp"
+     "src/system/sysinfo.lisp" "src/system/meminfo.lisp" "src/system/process.lisp"
+     "src/net/net.lisp" "src/net/dhcp.lisp" "src/net/dns.lisp" "src/net/sntp.lisp"
+     "src/net/tls.lisp" "src/net/http.lisp" "src/net/wifi.lisp" "src/system/mixer.lisp"
+     "src/system/backlight.lisp" "src/system/power.lisp")
     ("data" "pure formats and algorithms: bytes in, values out, no I/O of their own"
-     "poc/inflate.lisp" "poc/deflate.lisp" "poc/image.lisp" "poc/clipboard.lisp" "poc/paredit.lisp" "poc/org.lisp" "initramfs/ansi.lisp")
+     "src/formats/inflate.lisp" "src/formats/deflate.lisp" "src/formats/image.lisp" "src/editor/clipboard.lisp" "src/editor/paredit.lisp" "src/editor/org.lisp" "src/editor/ansi.lisp")
     ("model" "the image describing itself: captured source, CLOS via the MOP, SBCL's own source"
-     "initramfs/registry.lisp" "initramfs/model.lisp" "initramfs/sbcl-source.lisp"
-     "initramfs/sandbox.lisp" "initramfs/quicklisp.lisp" "initramfs/libraries.lisp")
+     "src/image/registry.lisp" "src/image/model.lisp" "src/image/sbcl-source.lisp"
+     "src/image/sandbox.lisp" "src/image/quicklisp.lisp" "src/image/libraries.lisp")
     ("present protocol" "subjects -> views of items + commands; pure, headless"
-     "initramfs/present.lisp" "initramfs/tour.lisp" "initramfs/file-views.lisp"
-     "initramfs/worker.lisp" "initramfs/worker-live.lisp" "initramfs/examples.lisp" "initramfs/stage.lisp"
-     "initramfs/containers.lisp" "initramfs/runs.lisp" "initramfs/net-views.lisp" "initramfs/pdf.lisp" "initramfs/git.lisp")
+     "src/browser/present.lisp" "src/browser/tour.lisp" "src/files/file-views.lisp"
+     "src/browser/worker.lisp" "src/browser/worker-live.lisp" "src/browser/examples.lisp" "src/browser/stage.lisp"
+     "src/terminal/containers.lisp" "src/terminal/runs.lisp" "src/net/net-views.lisp" "src/files/pdf.lisp" "src/files/git.lisp")
     ("UI toolkit" "pixels and text: the canvas, fonts, widgets, the text editor, the TTY line editor"
-     "poc/ttf.lisp" "poc/canvas.lisp" "poc/textview.lisp" "poc/widgets.lisp" "poc/morph.lisp"
-     "initramfs/line-editor.lisp")
+     "src/graphics/ttf.lisp" "src/graphics/canvas.lisp" "src/graphics/textview.lisp" "src/graphics/widgets.lisp" "src/graphics/morph.lisp"
+     "src/editor/line-editor.lisp")
     ("shell" "the one stateful layer: trails, panes, keys, menus, halo, Spotter — and the desk it runs in"
-     "poc/shell.lisp" "poc/file-manager.lisp" "poc/org-mode.lisp" "poc/morphic.lisp" "poc/overlays.lisp")
+     "src/browser/shell.lisp" "src/files/file-manager.lisp" "src/editor/org-mode.lisp" "src/browser/morphic.lisp" "src/browser/overlays.lisp")
     ("persistence" "what a session keeps on /home, all under ~/.lol: where (and the move from the old layout), the change journal and its replay, file-out, the desk"
-     "initramfs/lol-home.lisp" "initramfs/journal.lisp" "initramfs/file-out.lisp" "initramfs/desk.lisp")
+     "src/system/lol-home.lisp" "src/image/journal.lisp" "src/image/file-out.lisp" "src/browser/desk.lisp")
     ("framebuffer runtime" "PID 1's loops: the poll loop on /dev/fb0 + evdev, the REPL, the supervisor and its session log, updating the image"
-     "initramfs/fb-browser.lisp" "initramfs/keyboard-layout.lisp" "initramfs/repl.lisp" "initramfs/supervisor.lisp"
-     "initramfs/update.lisp" "initramfs/lock.lisp"
-     "initramfs/session-log.lisp" "initramfs/player.lisp" "initramfs/damage-log.lisp" "initramfs/recorder.lisp")
+     "src/browser/fb-browser.lisp" "src/system/keyboard-layout.lisp" "src/editor/repl.lisp" "src/system/supervisor.lisp"
+     "src/system/update.lisp" "src/browser/lock.lisp"
+     "src/system/session-log.lisp" "src/video/player.lisp" "src/video/damage-log.lisp" "src/video/recorder.lisp")
     ("agent" "the LLM client living in the image: the wire, the conversation, its tools over the model, its panes, its store"
-     "initramfs/json.lisp" "initramfs/agent-wire.lisp" "initramfs/agent.lisp" "initramfs/agent-ui.lisp"
-     "initramfs/agent-tools.lisp" "initramfs/agent-store.lisp")
+     "src/formats/json.lisp" "src/agent/agent-wire.lisp" "src/agent/agent.lisp" "src/agent/agent-ui.lisp"
+     "src/agent/agent-tools.lisp" "src/agent/agent-store.lisp")
     ("host tools" "never in the image: the X11 backend, runners, the frame renderer, converters"
      "host/x11.lisp" "host/run-browser.lisp" "host/run-editor.lisp" "host/run-host.lisp"
      "host/run-guest.lisp" "host/scene.lisp" "tools/render-frame.lisp" "tools/bdf2font.lisp")))
@@ -419,16 +419,14 @@
 (defun build-order ()
   "build.sh's LISP_SOURCES as repo-relative paths, registry.lisp first (it is LOADed
    before the list), in load order."
-  (let ((out (list "initramfs/registry.lisp")) (in nil))
+  (let ((out (list "src/image/registry.lisp")) (in nil))
     (loop for line across (lines-of (slurp (merge-pathnames "build.sh" *root*))) do
       (cond ((starts-with "LISP_SOURCES=(" line) (setf in t))
             ((and in (starts-with ")" line)) (setf in nil))
             (in (let* ((q (position #\" line)) (e (and q (position #\" line :start (1+ q)))))
                   (when q
                     (let ((s (subseq line (1+ q) e)))
-                      (push (cond ((starts-with "$INITRAMFS_DIR/" s) (concatenate 'string "initramfs/" (subseq s 15)))
-                                  ((starts-with "$POC_DIR/" s) (concatenate 'string "poc/" (subseq s 9)))
-                                  (t s))
+                      (push (if (starts-with "$SRC_DIR/" s) (concatenate 'string "src/" (subseq s 9)) s)
                             out)))))))
     (nreverse out)))
 
@@ -586,8 +584,10 @@
 ;;; ---- main -------------------------------------------------------------------
 
 (defun lisp-files ()
-  (sort (mapcar #'rel (append (directory (merge-pathnames "initramfs/*.lisp" *root*))
-                              (directory (merge-pathnames "poc/*.lisp" *root*))))
+  (sort (mapcar #'rel (append (directory (merge-pathnames "src/**/*.lisp" *root*))
+                              (directory (merge-pathnames "host/*.lisp" *root*))
+                              (list (merge-pathnames "tools/render-frame.lisp" *root*)
+                                    (merge-pathnames "tools/bdf2font.lisp" *root*))))
         #'string<))
 
 (defun js-string (s)

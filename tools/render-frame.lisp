@@ -59,43 +59,43 @@
 (defparameter *root-dir* (merge-pathnames "../" (make-pathname :directory (pathname-directory *load-truename*))))
 
 (defparameter *stack*
-  '("initramfs/sbcl-source.lisp"  ; SBCL's own source, read from ./sbcl on demand
-    "initramfs/model.lisp"        ; CLOS/introspection model
-    "initramfs/present.lisp"      ; the present / commands-for protocol
-    "initramfs/tour.lisp"         ; the guided tour (subj-tour) — doc/tour.org
-    "initramfs/examples.lisp"     ; COLLIDE — a real 2-axis dispatch matrix to render
-    "initramfs/stage.lisp"        ; the COLLIDE stage (file:../doc/code-browser.org::#stage-dispatch-happening-done) — bodies, dispatch, enact
-    "poc/ttf.lisp"                ; lol.ttf — TrueType outlines + the rasteriser
-    "poc/canvas.lisp"             ; the pixel buffer, the font, draw-string
-    "poc/textview.lisp"           ; the editable, syntax-colouring text view
-    "poc/widgets.lisp"            ; phase 3 toolkit: panel / list / scrollbar / grid
-    "poc/morph.lisp"              ; lol.morph — morph, world, hand, damage repair
-    "initramfs/ansi.lisp"         ; needed by line-editor
-    "initramfs/line-editor.lisp"  ; token-start / longest-common-prefix, used by the shell
-    "poc/clipboard.lisp"          ; lol.clipboard — the shell's copy / paste / rectangles
-    "poc/paredit.lisp"            ; lol.paredit — structural editing of Lisp
-    "poc/org.lisp"                ; lol.org — Org's outline, folding and structure edits
-    "initramfs/sysinfo.lisp"      ; the systray's battery + clock
-    "poc/inflate.lisp"            ; lol.inflate — gzip previews
-    "poc/image.lisp"              ; lol.image — image previews
-    "initramfs/files.lisp"        ; the file system as data
-    "poc/terminal.lisp"           ; lol.terminal — the VT engine
-    "initramfs/pty.lisp"          ; pseudo-terminals (real ones: terminal:CMD runs CMD)
-    "initramfs/file-views.lisp"   ; folders and files as subjects
-    "poc/shell.lisp"              ; the shell: panes, tabs, the status line, input
-    "poc/file-manager.lisp"       ; the file manager's keys and prompts
-    "poc/org-mode.lisp"           ; Org files: colour, the outline, links, keys
-    "initramfs/runs.lisp"         ; run panes: a command's output, streamed (needs shell)
-    "initramfs/containers.lisp"   ; containers as subjects (no lol-ct on the host: says so)
-    "initramfs/json.lisp"         ; lol.json — the agent's wire format
-    "initramfs/agent-wire.lisp"   ; SSE + the plain-http transport
-    "initramfs/agent.lisp"        ; the agent: conversations, tools
-    "initramfs/agent-ui.lisp"     ; a conversation as a Workspace pane, the tray item
-    "poc/terminal-pane.lisp"      ; the terminal pane
-    "poc/morphic.lisp"            ; the desk: the shell as a morph, trail windows
-    "poc/overlays.lisp"           ; the modal cards as morphs (the Spotter, menus, halo)
-    "initramfs/framebuffer.lisp"  ; draw-alien — a definition worth drilling to
-    "initramfs/meminfo.lisp")     ; report-memory — likewise
+  '("src/image/sbcl-source.lisp"  ; SBCL's own source, read from ./sbcl on demand
+    "src/image/model.lisp"        ; CLOS/introspection model
+    "src/browser/present.lisp"      ; the present / commands-for protocol
+    "src/browser/tour.lisp"         ; the guided tour (subj-tour) — doc/tour.org
+    "src/browser/examples.lisp"     ; COLLIDE — a real 2-axis dispatch matrix to render
+    "src/browser/stage.lisp"        ; the COLLIDE stage (file:../doc/code-browser.org::#stage-dispatch-happening-done) — bodies, dispatch, enact
+    "src/graphics/ttf.lisp"                ; lol.ttf — TrueType outlines + the rasteriser
+    "src/graphics/canvas.lisp"             ; the pixel buffer, the font, draw-string
+    "src/graphics/textview.lisp"           ; the editable, syntax-colouring text view
+    "src/graphics/widgets.lisp"            ; phase 3 toolkit: panel / list / scrollbar / grid
+    "src/graphics/morph.lisp"              ; lol.morph — morph, world, hand, damage repair
+    "src/editor/ansi.lisp"         ; needed by line-editor
+    "src/editor/line-editor.lisp"  ; token-start / longest-common-prefix, used by the shell
+    "src/editor/clipboard.lisp"          ; lol.clipboard — the shell's copy / paste / rectangles
+    "src/editor/paredit.lisp"            ; lol.paredit — structural editing of Lisp
+    "src/editor/org.lisp"                ; lol.org — Org's outline, folding and structure edits
+    "src/system/sysinfo.lisp"      ; the systray's battery + clock
+    "src/formats/inflate.lisp"            ; lol.inflate — gzip previews
+    "src/formats/image.lisp"              ; lol.image — image previews
+    "src/files/files.lisp"        ; the file system as data
+    "src/terminal/terminal.lisp"           ; lol.terminal — the VT engine
+    "src/terminal/pty.lisp"          ; pseudo-terminals (real ones: terminal:CMD runs CMD)
+    "src/files/file-views.lisp"   ; folders and files as subjects
+    "src/browser/shell.lisp"              ; the shell: panes, tabs, the status line, input
+    "src/files/file-manager.lisp"       ; the file manager's keys and prompts
+    "src/editor/org-mode.lisp"           ; Org files: colour, the outline, links, keys
+    "src/terminal/runs.lisp"         ; run panes: a command's output, streamed (needs shell)
+    "src/terminal/containers.lisp"   ; containers as subjects (no lol-ct on the host: says so)
+    "src/formats/json.lisp"         ; lol.json — the agent's wire format
+    "src/agent/agent-wire.lisp"   ; SSE + the plain-http transport
+    "src/agent/agent.lisp"        ; the agent: conversations, tools
+    "src/agent/agent-ui.lisp"     ; a conversation as a Workspace pane, the tray item
+    "src/terminal/terminal-pane.lisp"      ; the terminal pane
+    "src/browser/morphic.lisp"            ; the desk: the shell as a morph, trail windows
+    "src/browser/overlays.lisp"           ; the modal cards as morphs (the Spotter, menus, halo)
+    "src/graphics/framebuffer.lisp"  ; draw-alien — a definition worth drilling to
+    "src/system/meminfo.lisp")     ; report-memory — likewise
   "The modules to load-record, in dependency order (a subset of build.sh's list).
 
    Because the registry is keyed by PROVENANCE, this list IS the module index the
@@ -111,7 +111,7 @@
     ;; load time (WATCH-LOCKS), and without session-log.lisp that is an undefined
     ;; function — this harness stopped loading on 2026-10-16 until this line
     (load (merge-pathnames "tests/support/host-logging.lisp" *root-dir*))
-    (load (merge-pathnames "initramfs/registry.lisp" *root-dir*))
+    (load (merge-pathnames "src/image/registry.lisp" *root-dir*))
     (dolist (m *stack*)
       (funcall 'load-recording (merge-pathnames m *root-dir*)))))
 
@@ -129,7 +129,7 @@ exactly as open-environment does in the guest):
 
   modules                  the module index (the browser's default root)
   stage[:TICKS]            the COLLIDE stage, stepped TICKS times (default 240)
-  module:NAME              one module's definitions   e.g. module:initramfs/model.lisp
+  module:NAME              one module's definitions   e.g. module:image/model.lisp
   package:NAME             a package's flat definition list      e.g. package:CL-USER
   class:NAME               the class DAG + slots                  e.g. class:STREAM
   defn:NAME[:KIND]         a definition's source            e.g. defn:draw-alien
@@ -142,7 +142,7 @@ exactly as open-environment does in the guest):
   workspace                the Workspace scratch buffer
   containers               the containers view (on the host: unavailable, and it says so)
   run:CMD                  a run pane: sh -c CMD on the host, run to its end
-  tour                     the guided tour (initramfs/tour.lisp)
+  tour                     the guided tour (src/browser/tour.lisp)
   changes                  the change set
   network                  the network view: links, routes, DNS, Wi-Fi (this host's state)
   terminal:CMD             a terminal running CMD (through /bin/sh -c) on a REAL
@@ -156,7 +156,7 @@ exactly as open-environment does in the guest):
 
 OPTIONS
 
-  -o FILE     output path (default poc/out/frame.ppm)
+  -o FILE     output path (default build/frame.ppm)
   -s WxH      canvas size (default 1280x720; the QEMU guest is 1280x800)
   -k \"KEYS\"   replay a script before drawing, so a frame can be a DRILLED state:
               tokens are up down left right ret tab bs esc space pgup pgdn,
@@ -167,7 +167,7 @@ OPTIONS
   --spotter Q draw the Spotter palette, filtered by Q, over the chosen subject
   --size N    the font's pixel size (default 18; 10..40), as SuperL-= sets it
   --font PATH a TrueType file, or a .lolf for the bitmap fallback (default:
-              $LOL_FONT, else Cascadia Mono NF, else DejaVu Sans Mono, else poc/cozette.lolf)
+              $LOL_FONT, else Cascadia Mono NF, else DejaVu Sans Mono, else initramfs/cozette.lolf)
   --halo X,Y[,D] open the middle-button halo at X,Y on layer D (0 = innermost) and
               list the layers under that point
   -h          this text
@@ -276,7 +276,7 @@ OPTIONS
        (let ((run (start-run (list "sh" "-c" rest) :title rest)))
          (loop while (run-live-p run) do (sleep 0.05))
          run))
-      ((string= head "tour")      (subj-tour))        ; initramfs/tour.lisp
+      ((string= head "tour")      (subj-tour))        ; src/browser/tour.lisp
       ;; dir:PATH / file:PATH — the file manager (doc/file-manager.org). The path is
       ;; resolved like a prompt's: ~ is $HOME, a relative path is relative to where
       ;; the harness was started.
@@ -284,7 +284,7 @@ OPTIONS
        (let ((path (fm-resolve rest (string-right-trim "/" (sb-ext:native-namestring
                                                                *default-pathname-defaults*)))))
          (cond ((string= head "dir") (subj-dir path))
-               ((string= head "org") (subj-org path))     ; poc/org-mode.lisp
+               ((string= head "org") (subj-org path))     ; src/editor/org-mode.lisp
                (t (subj-file path)))))
       ((string= head "changes")   (subj-change-set))
       ((string= head "agent")     (subj-agent))
@@ -296,8 +296,8 @@ OPTIONS
       ((string= head "network")
        (require :sb-bsd-sockets)
        (handler-bind ((warning #'muffle-warning))
-         (dolist (m '("process" "net" "dhcp" "dns" "sntp" "tls" "http" "wifi" "net-views"))
-           (load (merge-pathnames (format nil "initramfs/~a.lisp" m) *root-dir*))))
+         (dolist (m '("system/process" "net/net" "net/dhcp" "net/dns" "net/sntp" "net/tls" "net/http" "net/wifi" "net/net-views"))
+           (load (merge-pathnames (format nil "src/~a.lisp" m) *root-dir*))))
        (funcall 'subj-network))
       ;; terminal:CMD — a real program on a real pty of THIS host (doc/terminal.org)
       ((and (string= head "terminal") rest)
@@ -403,7 +403,7 @@ OPTIONS
 
 (defun replay-keys (script canvas w h)
   "Replay SCRIPT (space-separated tokens) through the real input entry points — the
-   world's event routing (poc/morph.lisp), exactly as the guest's loop feeds it. The
+   world's event routing (src/graphics/morph.lisp), exactly as the guest's loop feeds it. The
    world is repaired between steps because clicks hit-test against geometry the
    drawing records (a pane's PANE-ROWS, PANE-BODY-TOP and PANE-CELLS) — without a
    draw in between, a scripted click would test against a stale layout, which is
@@ -473,7 +473,7 @@ OPTIONS
 
 (defun main (argv)
   (let ((subject-spec nil)
-        (out (merge-pathnames "poc/out/frame.ppm" *root-dir*))
+        (out (merge-pathnames "build/frame.ppm" *root-dir*))
         (w 1280) (h 720) (script nil) (size nil) (font-path nil))
     (setf *spotter-query* nil)
     (loop while argv
@@ -505,7 +505,7 @@ OPTIONS
          (open-browser-font (list font-path (sb-ext:posix-getenv "LOL_FONT")
                                   "/usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf"
                                   "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                            (merge-pathnames "poc/cozette.lolf" *root-dir*) :size size
+                            (merge-pathnames "initramfs/cozette.lolf" *root-dir*) :size size
                             :fallbacks (host-symbol-fonts))))
     (let ((canvas (lol.canvas:make-canvas w h)))
       (open-environment (parse-subject subject-spec))

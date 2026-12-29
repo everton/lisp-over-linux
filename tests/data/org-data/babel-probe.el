@@ -1,4 +1,4 @@
-;;; Where Org Babel writes a block's results (C-c C-c), for poc/org-test.lisp's
+;;; Where Org Babel writes a block's results (C-c C-c), for tests/host/org-test.lisp's
 ;;; "source blocks and their results". Emacs Lisp blocks stand in for Lisp ones:
 ;;; ob-lisp needs SLIME, and what is probed here is placement, not evaluation.
 (require 'org) (require 'ob-emacs-lisp)

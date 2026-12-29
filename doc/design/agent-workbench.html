@@ -216,7 +216,7 @@ const SCENARIO = [
   [900, () => { agentDone("design","8 line kinds, one colour each; steps collapse to one line; findings get a bar."); task(3,"done"); } ],
   [500, () => { task(4,"active"); steps("s4"); step("s4","container-run","python3 apply.py  (25 forms)"); } ],
   [900, () => { step("s4","container-run","./build.sh"); ["tls-read","retryable-p","tls-interrupted-p","allow-all-writes","approval-entries"].forEach(n=>change("λ",n,"file")); } ],
-  [1200,() => { endSteps("s4"); S.changes.forEach(c=>c.where="built"); task(4,"done"); change("📄","initramfs/lisp-init","built"); } ],
+  [1200,() => { endSteps("s4"); S.changes.forEach(c=>c.where="built"); task(4,"done"); change("📄","build/lisp-init","built"); } ],
   [500, () => summary() ],
 ];
 

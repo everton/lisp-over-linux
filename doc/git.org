@@ -4,7 +4,7 @@
 The environment edits its own checkout: =C-c C-c= accepts a definition into the
 running image, and file-out writes it back into its =.lisp= file
 ([[file:session-persistence.org][session-persistence.org]]). What follows — read the diff, commit, push — needed
-Debian or a terminal. [[file:../initramfs/git.lisp][=git.lisp=]] makes the repository one more subject of the
+Debian or a terminal. [[file:../src/files/git.lisp][=git.lisp=]] makes the repository one more subject of the
 browser: a view of what changed, a file drilling to its diff, a commit to its patch.
 
 * Asking git, the machine's way
@@ -13,14 +13,14 @@ browser: a view of what changed, a file drilling to its diff, a commit to its pa
 :END:
 
 Every command is the host's =git=, run in the container like =pdftoppm= and =ffmpeg=
-are, its output captured by [[file:../initramfs/containers.lisp::defun host-program-output][=host-program-output=]] — no pty, so no colour and no
+are, its output captured by [[file:../src/terminal/containers.lisp::defun host-program-output][=host-program-output=]] — no pty, so no colour and no
 pager. And git is asked in the formats it keeps stable for programs, not the text it
 writes for people:
 
 | What        | Command                                                        | Read by                                                   |
 |-------------+----------------------------------------------------------------+-----------------------------------------------------------|
-| the status  | =git status --porcelain=v2 --branch -z=                        | [[file:../initramfs/git.lisp::defun parse-git-status][=parse-git-status=]]: one record per NUL               |
-| the history | =git log -n 30 --format=%H%x00%h%x00%an%x00%ar%x00%s%x1e=     | [[file:../initramfs/git.lisp::defun parse-git-log][=parse-git-log=]]: fields by NUL, commits by RS (=0x1e=) |
+| the status  | =git status --porcelain=v2 --branch -z=                        | [[file:../src/files/git.lisp::defun parse-git-status][=parse-git-status=]]: one record per NUL               |
+| the history | =git log -n 30 --format=%H%x00%h%x00%an%x00%ar%x00%s%x1e=     | [[file:../src/files/git.lisp::defun parse-git-log][=parse-git-log=]]: fields by NUL, commits by RS (=0x1e=) |
 | a diff      | =git diff [--cached] -- PATH=                                  | shown as it is, coloured by the =:diff= syntax            |
 | a commit    | =git show --stat --patch COMMIT=                               | the same                                                  |
 
@@ -56,7 +56,7 @@ and you decide), =g= refreshes. Push and pull run in a *run pane*
 ([[file:containers.org::#using][containers.org, Using it]]): they take time, and they may ask for a password or a host
 key, which a run pane shows. After a file-out the status line points here.
 
-*The =:diff= colours* ([[file:../initramfs/git.lisp::defun diff-runs][=diff-runs=]]) are the environment's own, not a new palette: an
+*The =:diff= colours* ([[file:../src/files/git.lisp::defun diff-runs][=diff-runs=]]) are the environment's own, not a new palette: an
 added line wears a method's green, a removed one a condition's red, a hunk head the
 accent, the file and index heads a comment's grey, a commit's first line amber.
 

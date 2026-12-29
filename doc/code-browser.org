@@ -40,7 +40,7 @@ ships *only the binary*: the sources aren't in the cpio (=build.sh= [[#model-lay
 host's* path:
 
 #+begin_src
-  #P"/home/<user>/lisp-over-linux/initramfs/framebuffer.lisp"
+  #P"/home/<user>/lisp-over-linux/src/graphics/framebuffer.lisp"
 #+end_src
 
 That path doesn't exist in the booted guest, so a browser that reads files has
@@ -114,7 +114,7 @@ With that rule, porting to another display is one new file.
 
 ** Rejected: a text-mode / character-cell browser
 
-Rendering into the 160x50 fbcon grid first (reusing [[file:../initramfs/ansi.lisp][ansi.lisp]] and the raw-mode
+Rendering into the 160x50 fbcon grid first (reusing [[file:../src/editor/ansi.lisp][ansi.lisp]] and the raw-mode
 line editor) was considered and rejected:
 
 - *No faster to iterate.* A pixel backend prototypes on the *host* just as easily
@@ -178,7 +178,7 @@ source string, a version history. Lisp has no such object, so we build one.
 
 ** The definition registry
 
-From [[file:../initramfs/registry.lisp][registry.lisp]]:
+From [[file:../src/image/registry.lisp][registry.lisp]]:
 
 #+begin_src lisp
   (defstruct defn
@@ -218,7 +218,7 @@ The generated build script calls =(load-recording "foo.lisp")= instead of =load=
   that form's span, which is where it belongs. Leading blank lines are trimmed.
 - *Trailing comments stay with their own form.* A comment after a form on its last
   line (=(defparameter *x* 1)   ; what x is=) and its indented continuation lines
-  would otherwise open the *next* definition. [[file:../initramfs/registry.lisp::defun trailing-comment-end][=trailing-comment-end=]] extends each
+  would otherwise open the *next* definition. [[file:../src/image/registry.lisp::defun trailing-comment-end][=trailing-comment-end=]] extends each
   span past them; a comment at column 0 still goes with the form below. Trap:
   =READ= consumes the one whitespace character after a form, so the position can
   already be on the next line — the function steps back over it first.
@@ -240,7 +240,7 @@ sources never ship. =source-of= layers, cleanest first:
 2. *The source location on disk.* =sb-introspect= knows the pathname and character
    offset of any compiled definition (ours, third-party or SBCL's). If the file is on
    disk, read the form on demand — SLIME's =M-.=, library-agnostic. Built for SBCL's
-   own source (tag #25): [[file:../initramfs/sbcl-source.lisp][sbcl-source.lisp]], below. Third-party libraries would take
+   own source (tag #25): [[file:../src/image/sbcl-source.lisp][sbcl-source.lisp]], below. Third-party libraries would take
    the same road.
 3. *Reference only* (=show-reference=).
 
@@ -254,7 +254,7 @@ store derived entries; it asks SBCL:
 
 - *defstruct functions.* =(info :function :source-transform name)= is =(dd . dsd)= for
   an accessor and =(dd . :constructor/:predicate/:copier)= for the others;
-  [[file:../initramfs/registry.lisp::defun structure-defining][=structure-defining=]] turns that into the struct's name, and =present= on the
+  [[file:../src/image/registry.lisp::defun structure-defining][=structure-defining=]] turns that into the struct's name, and =present= on the
   =subj-defn= shows the struct's recorded =defstruct=. So =M-.= on =view-kind= opens
   =struct view=.
 - *defclass accessors* need nothing: they're generic functions with recorded methods.
@@ -266,9 +266,9 @@ store derived entries; it asks SBCL:
 ** Two kinds of subject: your code vs. the builtins (SBCL source read from the disk)
 
 The browser tells the truth about the difference rather than faking uniformity
-([[file:../initramfs/registry.lisp][registry.lisp]]):
+([[file:../src/image/registry.lisp][registry.lisp]]):
 
-- *Your code* — the =initramfs/*.lisp= and =poc/*.lisp= modules, captured by
+- *Your code* — the =src/= modules, captured by
   =load-recording=. Editable source, Accept, senders, versions.
 - *A CL/SBCL builtin* — =car=, =mapcar=, =if=, =sb-introspect:who-calls=, … A
   *reference* subject:
@@ -302,7 +302,7 @@ on your own code.
 Nothing is baked into the heap (the src tree is 34 MB; its =.lisp= files 25 MB). The
 source is read on demand from the =./sbcl= tree the image was built from, which lives
 under the =/home= the guest mounts ([[file:storage.org][storage.org]]).
-[[file:../initramfs/sbcl-source.lisp][sbcl-source.lisp]] does it in four steps:
+[[file:../src/image/sbcl-source.lisp][sbcl-source.lisp]] does it in four steps:
 
 1. *Logical → physical.* SBCL records =SYS:SRC;CODE;LIST.LISP=. The core's =SYS= host
    pointed at the build tree when =./sbcl= was built; a =defvar=
@@ -438,7 +438,7 @@ renderer handles that.
 
 *** Built: the matrix and the onion
 
-=COLLIDE= in [[file:../initramfs/examples.lisp][=examples.lisp=]] dispatches on both arguments, so its coverage is a
+=COLLIDE= in [[file:../src/browser/examples.lisp][=examples.lisp=]] dispatches on both arguments, so its coverage is a
 real grid: rows and columns are the specializer classes, each cell holds the
 primary-method count, and a dim =·= is a genuine gap where nobody wrote a rule.
 
@@ -450,7 +450,7 @@ A filled cell drills the onion for that pair. The =(missile ship)= pair carries 
 full =:around= / =:before= / =:after= trio so the view has something to show.
 =(effective-method-onion 'collide 'missile 'ship)= prints it from any REPL. (No
 screenshot of the onion: a =:matrix= pane has no keyboard cell cursor —
-=matrix-cell-click= in [[file:../poc/shell.lisp][=poc/shell.lisp=]] is the only way in — and the QMP harness
+=matrix-cell-click= in [[file:../src/browser/shell.lisp][=src/browser/shell.lisp=]] is the only way in — and the QMP harness
 can't land a click on an absolute pixel through QEMU's relative PS/2 mouse. Stepping
 the cursor in small increments would fix that.)
 
@@ -465,7 +465,7 @@ at each position, and an EQL specializer is the LIST =(EQL OBJECT)=.
 =symbol= × ='t= is real. =sbcl --script tools/render-frame.lisp matrix:DOCUMENTATION -s
 1280x800=./
 
-=label-text= in [[file:../poc/widgets.lisp][=poc/widgets.lisp=]] draws axis labels:
+=label-text= in [[file:../src/graphics/widgets.lisp][=src/graphics/widgets.lisp=]] draws axis labels:
 
 - *It prints what =STRING= refuses.* Calling =STRING= on =(EQL ALIEN-CALLABLE)=
   signalled and took the whole frame with it: any GF with an =eql= method was
@@ -484,7 +484,7 @@ at each position, and an EQL specializer is the LIST =(EQL OBJECT)=.
 
 Every place that renders a specializer tuple — method rows in a GF view, the onion's
 layers and title, a method pane's title, the degraded text matrix — goes through
-=specializer-label= and =qualifier-label= in [[file:../initramfs/registry.lisp][=registry.lisp=]], the first module
+=specializer-label= and =qualifier-label= in [[file:../src/image/registry.lisp][=registry.lisp=]], the first module
 loaded. =~a= used to drop keywords' colons, so =(eql :hull-breach)= read as =(eql
 hull-breach)= and =:around= read as =around= (itself a legal, different qualifier).
 
@@ -506,7 +506,7 @@ a source, 0 registry labels without a live match. Rules:
 :END:
 
 Smalltalk's method categories (=accessing=, =printing=, =private=) are metadata
-attached to a method. =categorize= in [[file:../initramfs/model.lisp][model.lisp]] derives them:
+attached to a method. =categorize= in [[file:../src/image/model.lisp][model.lisp]] derives them:
 
 - *By kind* — Functions / Macros / Classes / Generic Functions / Variables.
 - *By file* — in this project *the files already are the categories*. This is
@@ -574,7 +574,7 @@ debugger=./
   WORKSPACE-DEBUG-IT → RUN-BROWSER-FB → SUPERVISOR-MAIN → %START-LISP=, down to PID 1's
   entry point. =Tab= walks the frame cursor to =LAUNCH=, whose locals (=stage=, =fuel=,
   =drift=) are live.
-- *Readable locals need debug info.* [[file:../initramfs/examples.lisp][=examples.lisp=]] declares =(optimize (debug
+- *Readable locals need debug info.* [[file:../src/browser/examples.lisp][=examples.lisp=]] declares =(optimize (debug
   3))= so its locals stay alive. Frame 0 reads =#<unavailable>=: it's SBCL's own
   compiled =WITH-SIMPLE-CONDITION-RESTARTS=, built without that debug info.
 
@@ -588,7 +588,7 @@ the registry's source ([[#phases][Phases (each independently demoable — this r
 :END:
 
 Smalltalk's Workspace: the piece that makes the browser a place you *work*. It reuses
-the source pane's text view ([[file:../poc/textview.lisp][poc/textview.lisp]]: caret, selection, kill ring, syntax
+the source pane's text view ([[file:../src/graphics/textview.lisp][src/graphics/textview.lisp]]: caret, selection, kill ring, syntax
 colour, auto-indent), but its verbs act on the selection or the form at point, not on a
 whole definition:
 
@@ -604,7 +604,7 @@ whole definition:
 
 Which form the verbs take, and how output is captured, is in [[#phases][Phases (each independently demoable — this repo likes screenshots)]] (Phase 3a).
 
-It is *not* the REPL. [[file:../initramfs/repl.lisp][repl.lisp]] is the *typewriter* (one form, history,
+It is *not* the REPL. [[file:../src/editor/repl.lisp][repl.lisp]] is the *typewriter* (one form, history,
 transcript); the Workspace is the *notebook* (multi-form, editable, results woven
 in). Values from the matrix or a restart land here.
 
@@ -625,9 +625,9 @@ default font. The verbs also sit in the status bar:
 
 The dispatch matrix ([[#smalltalk-lisp-concept-map][The Smalltalk → Lisp concept map]]) shows which collisions *have a rule*. The Stage shows
 collisions *happening*: every sprite is a live CLOS instance from
-[[file:../initramfs/examples.lisp][=examples.lisp=]], every contact a real =collide= call, and every hole in the matrix a
+[[file:../src/browser/examples.lisp][=examples.lisp=]], every contact a real =collide= call, and every hole in the matrix a
 =no-applicable-method= that opens the debugger with the stack standing. Code:
-[[file:../initramfs/stage.lisp][=stage.lisp=]]; design spec with a running prototype: [[file:../media/stage-design.html][media/stage-design.html]].
+[[file:../src/browser/stage.lisp][=stage.lisp=]]; design spec with a running prototype: [[file:../media/stage-design.html][media/stage-design.html]].
 
 [[file:../media/screenshots/stage-2026-10-20.png]]
 
@@ -680,7 +680,7 @@ the code that knows the recovery options establishes them. =define-method= drops
 =defmethod= template into the Workspace with the specializers filled from the two
 arguments.
 
-The step is *armed*: =step-stage-pane= ([[file:../poc/morphic.lisp][poc/morphic.lisp]]) wraps each step in a
+The step is *armed*: =step-stage-pane= ([[file:../src/browser/morphic.lisp][src/browser/morphic.lisp]]) wraps each step in a
 =handler-bind= that hands the condition to =run-debugger-fb=, exactly as the
 Workspace's Debug it does (nothing in the image sets =*debugger-hook*=). A
 =handler-case= further out would catch by *unwinding*, dropping you at the supervisor
@@ -860,7 +860,7 @@ once was rejected: it doesn't let you *drill*.
 
 A bare name is ambiguous — =ship= could be anyone's — so every place that names a
 definition says its package too, the way the reader would have to be told it from
-=CL-USER= (the Workspace's package): =qualified-name= in [[file:../initramfs/present.lisp::defun qualified-name][present.lisp]] prints with
+=CL-USER= (the Workspace's package): =qualified-name= in [[file:../src/browser/present.lisp::defun qualified-name][present.lisp]] prints with
 =*package*= bound to =CL-USER=, so a name of ours reads =lol.examples:ship= (one colon:
 exported) or =lol.examples::armed-p= (two: internal), while =mapcar= and =CL-USER='s own
 stay bare.
@@ -897,14 +897,14 @@ It reads top-down like the package itself, in counted sections:
 - *used by · N* — last, because =COMMON-LISP= is used by every package and forty rows
   would bury its API.
 
-=(present (p package))= in [[file:../initramfs/present.lisp][=present.lisp=]]; =definition-items= takes the section as
+=(present (p package))= in [[file:../src/browser/present.lisp][=present.lisp=]]; =definition-items= takes the section as
 =:group-of=. The module view groups by file, so there the API is a mark: a row whose
 name its reading package exports ends in =· exported= (=:mark-exported=). "Exported"
 means by /that/ package — a method on =print-object= isn't marked, nor is a
 =defpackage='s keyword name.
 
 Drill a few levels and parents collapse into stacked breadcrumb bars, each labelled on
-the right with *what was picked from it* (=picked initramfs/examples=, =picked
+the right with *what was picked from it* (=picked browser/examples=, =picked
 collide=, =picked dispatch matrix=) — the matrix shot in [[#smalltalk-lisp-concept-map][The Smalltalk → Lisp concept map]] shows three.
 
 ** One generic function and one data rule
@@ -989,29 +989,29 @@ changing ([[file:morphic.org::#damage-per-morph][morphic.org, Damage per morph]]
 ** The right button and the halo
 
 Both start from *what* is under the pointer, answered by
-[[file:../poc/shell.lisp::defun pane-target][=pane-target=]] from what the pane recorded when it drew: a *row* (and the subject
+[[file:../src/browser/shell.lisp::defun pane-target][=pane-target=]] from what the pane recorded when it drew: a *row* (and the subject
 it opens), a *word* in text (and the symbol it names), an *instance* on the stage, or
 the pane itself — and by the tab strip for a *tab*. Each is asked by the morph the
 press lands on ([[file:morphic.org::#routing-presses-keys][morphic.org, Routing presses and keys]]).
 
-- *Right button* → [[file:../poc/shell.lisp::defun context-menu-entries][=context-menu-entries=]]: the obvious verbs for that kind of thing
+- *Right button* → [[file:../src/browser/shell.lisp::defun context-menu-entries][=context-menu-entries=]]: the obvious verbs for that kind of thing
   first (Cut / Copy / Paste / Paste the selection / Select all in text, then Go to
   definition / Senders / Inspect for a word naming a symbol; Open / Open in a new tab /
   Open beside / Copy name on a row), then the subject's own =:menu= commands, then the
   places you can always go (new Workspace, module index, Spotter, clipboard history,
   keys). The type-specific part is exactly =commands-for=, so a new subject type extends
-  the menu by writing a method. [[file:../poc/shell.lisp::defun run-command][=run-command=]] executes one.
+  the menu by writing a method. [[file:../src/browser/shell.lisp::defun run-command][=run-command=]] executes one.
 - *Middle button* → the *halo*, which is about *layers*.
 
 *** The halo walks the layers under the pointer
 
 - *Inspect means the instance.* =present= picks a view by type, so a value with a view
   of its own (every =SUBJ-*=, a pane) would never be shown field by field.
-  [[file:../initramfs/present.lisp::defstruct (subj-object][=subj-object=]] wraps a value to mean "this, as an object", and
-  [[file:../initramfs/present.lisp::defun inspect-subject][=inspect-subject=]] wraps exactly when the value's most specific =present= method
+  [[file:../src/browser/present.lisp::defstruct (subj-object][=subj-object=]] wraps a value to mean "this, as an object", and
+  [[file:../src/browser/present.lisp::defun inspect-subject][=inspect-subject=]] wraps exactly when the value's most specific =present= method
   isn't the =T= inspector. Functions, classes, packages and symbols keep their own
   richer views. Inside, fields keep drilling as objects, =C-c C-c= sets a field, =C-c
-  C-e= evaluates with =self= bound ([[file:../initramfs/present.lisp::defun subject-value][=subject-value=]] unwraps it), and "Open its view"
+  C-e= evaluates with =self= bound ([[file:../src/browser/present.lisp::defun subject-value][=subject-value=]] unwraps it), and "Open its view"
   goes back.
 - *Every thing on screen says who drew it.* Every pane, the tab strip, systray, status
   line, trail area and shell are morphs, and so is each pane's body (a text view: the
@@ -1019,14 +1019,14 @@ press lands on ([[file:morphic.org::#routing-presses-keys][morphic.org, Routing 
   =draw-list=; the grid; the stage and each sprite). The halo walks the tree under the
   point, each morph offering its instance and drawing functions — and, for a pane, what
   it shows.
-- *One layer at a time.* [[file:../poc/morphic.lisp::defun halo-layers][=halo-layers=]] lists what's under the point, innermost
+- *One layer at a time.* [[file:../src/browser/morphic.lisp::defun halo-layers][=halo-layers=]] lists what's under the point, innermost
   first: the thing the pointer is *on* (the word and its symbol; what a row opens, then
   its =ITEM=; what a sprite stands for), then each morph out to the shell (or the
   window), each pane followed by what it *shows*.
 
 For a word in the Workspace:
 
-| layer             | object                 | handles ([[file:../poc/shell.lisp::defun halo-entries][=halo-entries=]])                                                                 |
+| layer             | object                 | handles ([[file:../src/browser/shell.lisp::defun halo-entries][=halo-entries=]])                                                                 |
 |-------------------+------------------------+------------------------------------------------------------------------------------------|
 | =greet=           | the symbol =GREET=     | Source, Senders, Inspect, Copy                                                           |
 | text view         | the =TEXT-BODY= morph  | Inspect, Code: tv-draw, Code: tv-row-keys, Class: text-body, Copy                        |
@@ -1038,7 +1038,7 @@ For a word in the Workspace:
 - *Walking.* =Up=, =Tab= or the middle button again walk *out* (Morphic's repeated
   middle-click), =Down= walks back *in*, =Left= / =Right= move between handles.
 - *Shown, not described.* The current layer stays bright and outlined in the accent
-  while everything else dims ([[file:../poc/shell.lisp::defun spotlight][=spotlight=]]); a caption lists every layer with the
+  while everything else dims ([[file:../src/browser/shell.lisp::defun spotlight][=spotlight=]]); a caption lists every layer with the
   current one lit, then what it is ("text view — a LOL.TEXTVIEW:TEXTVIEW").
 - *Handles don't cover the thing.* On a small element (a word, a row, a tab) they hang
   off its outline as a strip; on a large one (a pane) they ring the point clicked. Dots
@@ -1053,7 +1053,7 @@ For a word in the Workspace:
 *** Buttons, gestures and the chooser
 
 - *The middle button's two jobs.* X's PRIMARY paste ([[file:clipboard.org::#selections-clipboard-primary][clipboard.org, Two selections: CLIPBOARD and PRIMARY]]) and the halo
-  both want it. [[file:../poc/shell.lisp::defun pane-middle-click][=pane-middle-click=]] splits by *place*: in editable text with
+  both want it. [[file:../src/browser/shell.lisp::defun pane-middle-click][=pane-middle-click=]] splits by *place*: in editable text with
   something to paste, it pastes at the pointer; anywhere else (a row, a sprite,
   read-only text) it opens the halo; =SuperL=-middle forces the halo even in editable
   text.
@@ -1063,8 +1063,8 @@ For a word in the Workspace:
   ([[file:input.org][input.org]], "Three buttons on a pad with one"). Ctrl-click jumps to the
   definition, which is the halo's Source handle anyway.
 - *One chooser.* Menu and halo are overlays drawn by the shell
-  ([[file:../poc/shell.lisp::defun draw-context-menu][=draw-context-menu=]], [[file:../poc/shell.lisp::defun draw-halo][=draw-halo=]]) and read by
-  [[file:../poc/overlays.lisp::defun run-chooser][=run-chooser=]], installed as the shell's =*chooser*= hook (as =*value-prompt*= is):
+  ([[file:../src/browser/shell.lisp::defun draw-context-menu][=draw-context-menu=]], [[file:../src/browser/shell.lisp::defun draw-halo][=draw-halo=]]) and read by
+  [[file:../src/browser/overlays.lisp::defun run-chooser][=run-chooser=]], installed as the shell's =*chooser*= hook (as =*value-prompt*= is):
   arrows or hover move, Enter or a click picks, a digit picks directly, Esc or a click
   elsewhere leaves.
 - *Tested* in the guest by [[file:../tests/guest/check-clipboard.lisp][check-clipboard.lisp]] with QEMU's real right and middle
@@ -1078,9 +1078,9 @@ For a word in the Workspace:
 
 A package view answers *"what exists"* and is the wrong shape for *"where does this
 live"*: rooted at =CL-USER= it's a 300-plus-row list. Smalltalk's class categories are
-what Lisp doesn't give us ([[#smalltalk-lisp-concept-map][The Smalltalk → Lisp concept map]]) — but [[file:../initramfs/registry.lisp][=load-recording=]] stamps every =DEFN= with
-its file, and [[file:../initramfs/model.lisp::defun categorize][=categorize=]] groups by it (=:file= is its default scheme). Two
-subjects in [[file:../initramfs/present.lisp][=present.lisp=]] surface it:
+what Lisp doesn't give us ([[#smalltalk-lisp-concept-map][The Smalltalk → Lisp concept map]]) — but [[file:../src/image/registry.lisp][=load-recording=]] stamps every =DEFN= with
+its file, and [[file:../src/image/model.lisp::defun categorize][=categorize=]] groups by it (=:file= is its default scheme). Two
+subjects in [[file:../src/browser/present.lisp][=present.lisp=]] surface it:
 
 - *=subj-modules= — the index.* One row per source file with a definition count,
   drilling into the file. =SuperL-m= opens it; the Spotter reaches it by name.
@@ -1136,8 +1136,8 @@ no window manager. The =present=/trail model underneath doesn't care, so with Mo
 =(present workspace)= is the Workspace, =(present condition)= the Debugger, =(present
 object)= the Inspector. They live in the *same tab strip* as everything else; there's
 no separate rail listing them twice. New surfaces arrive the same way — the process
-view did: [[file:../initramfs/worker.lisp][worker.lisp]] runs a job in a second process and presents the view it sends
-back, [[file:../initramfs/worker-live.lisp][worker-live.lisp]] keeps such a view live, and [[file:../initramfs/sandbox.lisp][sandbox.lisp]] tries every
+view did: [[file:../src/browser/worker.lisp][worker.lisp]] runs a job in a second process and presents the view it sends
+back, [[file:../src/browser/worker-live.lisp][worker-live.lisp]] keeps such a view live, and [[file:../src/image/sandbox.lisp][sandbox.lisp]] tries every
 Accept in a child first ([[file:processes.org::#scenario-peer-sends-view][processes.org, Scenario A — a peer that sends a VIEW]], [[file:processes.org::#worked-example-shot-worker][The worked example: a one-shot worker]], [[file:processes.org::#live-worker-handles-pipe][A live worker: handles, (:invalidate h), a pipe in the poll]], [[file:processes.org::#accept-tries-definition-child][Accept tries a definition in a child first]]).
 
 *"I need to look at something else" has three answers, by intent:*
@@ -1158,7 +1158,7 @@ journal, an agent conversation, a folder, a file, an image) or the title can't c
 (a web page's title is the page's), the tab draws a small *icon* and keeps its sixteen
 characters for the name: =terminal bash= is the terminal icon and =bash=. A name's
 package prefix is dropped too (=class lol.examples:ship= is the tab =ship=)
-(=trail-label= and =+tab-icons+= in [[file:../poc/shell.lisp::defun trail-label][shell.lisp]]; a window's title bar shows the
+(=trail-label= and =+tab-icons+= in [[file:../src/browser/shell.lisp::defun trail-label][shell.lisp]]; a window's title bar shows the
 same).
 
 *More tabs than fit.* =draw-tabs= measures every tiled tab (=tab-metrics=) and, when they
@@ -1183,7 +1183,7 @@ browser omnibar, Emacs =M-x=.
 like =colorize-lisp=. =./tools/refresh-screenshot.sh --scene spotter=./
 
 - *Candidates.* Every recorded definition, package and module, the named surfaces, and
-  a *builtins* band (=builtin-spotter-candidates=, [[file:../initramfs/present.lisp::defun builtin-spotter-candidates][present.lisp]]): every external symbol
+  a *builtins* band (=builtin-spotter-candidates=, [[file:../src/browser/present.lisp::defun builtin-spotter-candidates][present.lisp]]): every external symbol
   of =COMMON-LISP= and =SB-EXT= naming a special operator, macro, function, constant,
   variable or class — 1198 on SBCL 2.6.8 (934 + 264), the package in the detail
   (=function · sb-ext=) so =gc= still matches exactly. A builtin opens its GF view,
@@ -1192,7 +1192,7 @@ like =colorize-lisp=. =./tools/refresh-screenshot.sh --scene spotter=./
   package as well (=class · lol.examples=, [[#which-package-name][Which package a name is in]]). Building the
   list costs ~1.2 ms on the host.
 - *Ranking.* Fuzzy *subsequence*, exact > prefix > word boundary > plain.
-- *Banding doesn't disturb ranking.* =draw-spotter-card= ([[file:../poc/shell.lisp][poc/shell.lisp]]) bands results
+- *Banding doesn't disturb ranking.* =draw-spotter-card= ([[file:../src/browser/shell.lisp][src/browser/shell.lisp]]) bands results
   into recent / definitions / packages & files / surfaces; =spotter-band= keeps each
   group in rank order and orders groups by their best member, so the top row — the one
   =↵= opens — is still the best match.
@@ -1205,7 +1205,7 @@ like =colorize-lisp=. =./tools/refresh-screenshot.sh --scene spotter=./
   entries completing the last component; =Tab= completes like a shell; =↵= opens the
   file manager there (on a file: its folder, with it selected). =./= is relative to the
   focused file manager's folder ([[file:file-manager.org::#spotter-reads-paths][file-manager.org, The Spotter reads paths]]).
-- *Backend-blind.* The input is the =open-spotter= overlay ([[file:../poc/overlays.lisp][poc/overlays.lisp]]), so the
+- *Backend-blind.* The input is the =open-spotter= overlay ([[file:../src/browser/overlays.lisp][src/browser/overlays.lisp]]), so the
   palette renders on the host: =sbcl --script tools/render-frame.lisp modules --spotter
   coll=.
 
@@ -1253,7 +1253,7 @@ tab's number badge maps to =SuperL-1…9=.
 | =M-.= / =M-,=       | jump to definition / Senders (both via =token-at-point=)                  |
 | =Tab=               | complete the symbol before point; at whitespace, indent                   |
 
-- *Emacs motion and selection* ([[file:../poc/textview.lisp][poc/textview.lisp]]): =C-←/→=, =M-b/M-f=, =M-←/→= by
+- *Emacs motion and selection* ([[file:../src/graphics/textview.lisp][src/graphics/textview.lisp]]): =C-←/→=, =M-b/M-f=, =M-←/→= by
   word (a whole Lisp token); *Shift + any motion* extends the selection; =C-SPC= sets the
   mark; =C-Home/End= jump to buffer start/end; plus =C-a/C-e/C-k/…=.
 - *Held modifiers come from the evdev.* The cooked tty can't report a held Shift or
@@ -1321,7 +1321,7 @@ and writes it into the place that row shows: a variable, a slot, a hash entry, a
 cell, an array element. The pane redraws around it.
 
 - *The model holds locations.* A value has no identity as a location — you can only
-  write to the CELL that holds it. =inspect-places= ([[file:../initramfs/model.lisp][model.lisp]]) returns =(:label
+  write to the CELL that holds it. =inspect-places= ([[file:../src/image/model.lisp][model.lisp]]) returns =(:label
   :value :set FN)=, =:set= a closure that writes back or NIL. The value view
   (=show-inspect=) is derived from it.
 - *Content declares, the shell disposes.* An item carries =EDIT= (how to write) and
@@ -1361,7 +1361,7 @@ tmpfs, so persistence needs a disk; the kernel gained NVMe + ext4 at tag #25
 
 - *The journal.* Every Accept is appended to =~/.lol/journal/changes.lisp= and replayed
   at boot — Smalltalk's =.changes= and its crash recovery.
-- *File-out.* [[file:../initramfs/file-out.lisp][file-out.lisp]] folds each changed definition back into its own
+- *File-out.* [[file:../src/image/file-out.lisp][file-out.lisp]] folds each changed definition back into its own
   =.lisp= file in the checkout — Smalltalk's "file out a change set".
 - *The desk.* Tabs and Workspace text survive a reboot.
 
@@ -1393,9 +1393,9 @@ The same browser runs on the host from a plain =sbcl=, presenting through the
 pure-Lisp X11 client into a desktop window: real keyboard and mouse, no QEMU, no
 reboot. [DONE — [[file:../host/x11.lisp][=host/x11.lisp=]], [[file:x11.org][x11.org]].]
 
-The client lives in [[file:../poc/][poc/]], not =host-client/=: it isn't a host tool like the C
+The client lives in [[file:../host/][host/]], not =tools/=: it isn't a host tool like the C
 =lol-repl-client=, but one of =canvas.lisp='s two backends, the sibling of
-[[file:../poc/fb.lisp][=fb.lisp=]]. It doesn't ship: =x11.lisp= is deliberately absent from =build.sh='s
+[[file:../src/graphics/fb.lisp][=fb.lisp=]]. It doesn't ship: =x11.lisp= is deliberately absent from =build.sh='s
 =LISP_SOURCES=.
 
 A third, headless backend renders a frame to an image file:
@@ -1424,7 +1424,7 @@ the bitmap and advance for this glyph"; =draw-string= renders whatever font it's
 handed. So font choice is data, and adding a backend is additive.
 
 - *The TrueType backend (default).* A pure-Lisp reader and rasteriser
-  ([[file:../poc/ttf.lisp][poc/ttf.lisp]]: glyf / cmap 4+12 / hmtx, quadratic contours, font-rs signed-area
+  ([[file:../src/graphics/ttf.lisp][src/graphics/ttf.lisp]]: glyf / cmap 4+12 / hmtx, quadratic contours, font-rs signed-area
   coverage, gamma 1.45) with per-pixel blending and a (size, codepoint) glyph cache.
   The file is the build host's Cascadia Mono NF, else its DejaVu Sans Mono (=LOL_FONT=
   overrides), copied into the cpio, never committed. stb_truetype was the allowed escape hatch and proved
@@ -1437,7 +1437,7 @@ handed. So font choice is data, and adding a backend is additive.
   symbol macros). *Rule for all new code:* never hard-code a cell size; ask =char-w= /
   =line-h= (or =+row-h+=) at draw time.
 - *The bitmap fallback.* *Cozette (MIT)*, baked into our =.lolf= blob
-  ([[file:../poc/cozette.lolf][poc/cozette.lolf]], 6×15) by the build-host converter [[file:../tools/bdf2font.lisp][tools/bdf2font.lisp]] (BDF →
+  ([[file:../initramfs/cozette.lolf][initramfs/cozette.lolf]], 6×15) by the build-host converter [[file:../tools/bdf2font.lisp][tools/bdf2font.lisp]] (BDF →
   blob), like =alien.rgba= ([[file:framebuffer.org][[[file:framebuffer.org::#drawing-image-corner][framebuffer.org, Drawing an image (the Land-of-Lisp alien) in a corner]]]]). It indexes glyphs by *real
   codepoint*, which prevents the =·=→=Ö= class of bug. Its licence ships beside it
   (=cozette-LICENSE.txt=). Used when no TrueType file loads; it resizes by integer
@@ -1455,7 +1455,7 @@ handed. So font choice is data, and adding a backend is additive.
 
 - *Stop fbcon fighting us.* fbcon and printk share =/dev/fb0=. =KDSETMODE= (=0x4B3A=) to
   =KD_GRAPHICS= on the console stops them drawing; =KD_TEXT= restores it on exit
-  ([[file:../poc/fb.lisp][poc/fb.lisp]]). The supervisor menu and REPL keep the text console; the browser
+  ([[file:../src/graphics/fb.lisp][src/graphics/fb.lisp]]). The supervisor menu and REPL keep the text console; the browser
   takes the screen and gives it back.
 - *Present = =pwrite=.* =present-fb= / =present-fb-rect= write the damaged rows straight
   from the canvas's memory with one =pwrite= per row (or one for a full-width rect).
@@ -1465,7 +1465,7 @@ handed. So font choice is data, and adding a backend is additive.
   folded into a key (=C-g= is byte 7), never while merely held. =read-keyboard-evdev=
   tracks =*ctrl-down*= / =*shift-down*= / =*super-down*=, and the loop =logior=s them
   into the state word.
-- *The mouse is evdev* ([[file:../initramfs/fb-browser.lisp][fb-browser.lisp]]; full write-up [[file:input.org][input.org]]).
+- *The mouse is evdev* ([[file:../src/browser/fb-browser.lisp][fb-browser.lisp]]; full write-up [[file:input.org][input.org]]).
   =CONFIG_INPUT_EVDEV=y= exposes each device as =/dev/input/eventN=, emitting fixed
   24-byte =struct input_event= records (16-byte timeval, u16 type, u16 code, s32 value).
   The loop =poll(2)=s the console tty, every pointer and every keyboard's evdev at once,
@@ -1495,7 +1495,7 @@ handed. So font choice is data, and adding a backend is additive.
 :END:
 
 *Colour carries meaning, and nothing else does.* The palette lives in
-[[file:../poc/widgets.lisp][=poc/widgets.lisp=]] so a widget and its caller can't drift; the concept half comes
+[[file:../src/graphics/widgets.lisp][=src/graphics/widgets.lisp=]] so a widget and its caller can't drift; the concept half comes
 from the mock-up [[file:../media/lisp-concepts-visual.html][media/lisp-concepts-visual.html]].
 
 *The semantic palette — one colour per Lisp concept*, so a package of 350 definitions
@@ -1549,7 +1549,7 @@ selected ground, =#FF9F43= "opens elsewhere".
 
 *New code goes in packages* — the toolkit is =LOL.CANVAS=, =LOL.TEXTVIEW=, =LOL.FB=,
 =LOL.X11=, =LOL.WIDGETS= and others; the specimen gallery is =LOL.EXAMPLES=, the stage
-=LOL.STAGE=. The application layer (most of =initramfs/*.lisp= and =poc/shell.lisp=) is
+=LOL.STAGE=. The application layer (most of =initramfs/*.lisp= and =src/browser/shell.lisp=) is
 still =CL-USER=.
 
 A full retrofit isn't a prerequisite: a single =LOL= package would only rename
@@ -1560,14 +1560,14 @@ avoided.
 *If a retrofit is ever attempted*, four things are keyed to =CL-USER=, three of which
 fail *silently*:
 
-1. *Late-bound entry points.* [[file:../poc/shell.lisp][=poc/shell.lisp=]] reaches
-   [[file:../initramfs/fb-browser.lisp][=fb-browser.lisp=]] and later modules by symbol (=(funcall 'run-debugger-fb …)=,
+1. *Late-bound entry points.* [[file:../src/browser/shell.lisp][=src/browser/shell.lisp=]] reaches
+   [[file:../src/browser/fb-browser.lisp][=fb-browser.lisp=]] and later modules by symbol (=(funcall 'run-debugger-fb …)=,
    =(fboundp 'web-open)=), because shell.lisp loads first. Split them across packages
    and =fboundp= returns NIL: the feature quietly stops working.
 2. *Default roots.* The supervisor's =l= and =SuperL-l= open =(find-package :cl-user)=.
 3. *Symbol resolution at point.* =M-.= / Ctrl-click resolve a bare token with
    =(find-symbol tok :cl-user)= first, so they'd quietly stop resolving.
-4. *Re-reading captured source.* [[file:../initramfs/registry.lisp][=registry.lisp=]] reads an edit in the package its
+4. *Re-reading captured source.* [[file:../src/image/registry.lisp][=registry.lisp=]] reads an edit in the package its
    source was recorded in (=accept-package=), falling back to =*package*=. Get that
    wrong and re-read definitions intern into the wrong package — a new symbol defined
    while the real one keeps running.
@@ -1608,7 +1608,7 @@ row 0. /Add a definition to =examples.lisp= and the =matrix= path shifts; re-che
 
 ** Phase 0 — the keystone, no UI  [DONE]
 
-[[file:../initramfs/registry.lisp][registry.lisp]]. =(require :sb-introspect)= in [[file:../build.sh][build.sh]], which loads the userland
+[[file:../src/image/registry.lisp][registry.lisp]]. =(require :sb-introspect)= in [[file:../build.sh][build.sh]], which loads the userland
 with =load-recording=; the registry captures every definition's verbatim source.
 Verified in the booted guest over the net REPL: =(senders 'read-fb-geometry)= →
 =(DRAW-ALIEN)=, and =(show-source 'read-fb-geometry)= prints the running image's own
@@ -1618,7 +1618,7 @@ source — docstring, comments and all — with no source file on disk and no
 
 ** Phase 1 — the model  [DONE]
 
-[[file:../initramfs/model.lisp][model.lisp]], CLOS introspection over =sb-mop=: the class DAG (=class-info=,
+[[file:../src/image/model.lisp][model.lisp]], CLOS introspection over =sb-mop=: the class DAG (=class-info=,
 =subclasses=, =precedence-list=, =show-class=), the GF/method graph (=gf-info=,
 =methods-of=, =methods-on-class=, =applicable-methods=), =categorize= (by file / kind /
 export), an object inspector (=inspect-fields= / =show-inspect=: standard and struct
@@ -1630,7 +1630,7 @@ module. Headless; the =present= methods are thin renderers over these.
 
 ** Phase 2 — the window opens  [DONE]
 
-In [[file:../poc/][poc/]]: the pixel buffer, drawing primitives, bitmap font and blitter, event loop,
+In [[file:../src/graphics/][src/graphics/]]: the pixel buffer, drawing primitives, bitmap font and blitter, event loop,
 and the pure-Lisp X11 client ([[#host-dev-loop][The host dev loop (build this first)]]). A window on the desktop drawn entirely by our own
 Lisp, and the identical buffer on =/dev/fb0=. Damage tracking arrived with Morphic.
 
@@ -1639,8 +1639,8 @@ Lisp, and the identical buffer on =/dev/fb0=. Damage tracking arrived with Morph
 :CUSTOM_ID: phase-3-toolkit
 :END:
 
-[[file:../poc/textview.lisp][poc/textview.lisp]] + [[file:../poc/widgets.lisp][poc/widgets.lisp]]. The text view subsumes
-[[file:../initramfs/line-editor.lisp][line-editor.lisp]]'s buffer logic and reuses a run-based lexer. =lol.widgets=:
+[[file:../src/graphics/textview.lisp][src/graphics/textview.lisp]] + [[file:../src/graphics/widgets.lisp][src/graphics/widgets.lisp]]. The text view subsumes
+[[file:../src/editor/line-editor.lisp][line-editor.lisp]]'s buffer logic and reuses a run-based lexer. =lol.widgets=:
 =draw-panel= (a framed pane with its header band), =draw-bar= (a collapsed breadcrumb),
 =draw-list= (rows, sections, selection, viewport, scrollbar), =draw-scrollbar=,
 =draw-grid= (the matrix's cells), =draw-card= + =draw-query-line= (a floating finder),
@@ -1665,12 +1665,12 @@ Lisp, and the identical buffer on =/dev/fb0=. Damage tracking arrived with Morph
 
 ** Phase 3a — the Workspace  [DONE]
 
-[[file:../initramfs/present.lisp][present.lisp]] (=subj-workspace=) + [[file:../poc/shell.lisp][poc/shell.lisp]] (the verbs) + supervisor menu
+[[file:../src/browser/present.lisp][present.lisp]] (=subj-workspace=) + [[file:../src/browser/shell.lisp][src/browser/shell.lisp]] (the verbs) + supervisor menu
 =p=. A =:workspace= pane reuses the editable text view; its verbs ([[#workspace-scratch-buffer-editor][The Workspace — a scratch buffer with the editor's hands]]) evaluate
 instead of Accepting. Chords go through =*pending-prefix*=.
 
 *Which form the verbs take.* The form is *found* by an editor's scan that never reads
-([[file:../poc/shell.lisp::defun sexp-spans][=sexp-spans=]]: strings, =|symbols|=, =#\= characters, both comment kinds, quote
+([[file:../src/browser/shell.lisp::defun sexp-spans][=sexp-spans=]]: strings, =|symbols|=, =#\= characters, both comment kinds, quote
 prefixes); only the form found is read, and one that doesn't read evaluates to an error
 saying why. (Reading from the top to the caret let the first unreadable thing above —
 a symbol in a missing package, prose, a =#.= — hide every form below it.)
@@ -1700,13 +1700,13 @@ debugger and a restart's value flows back.
 
 ** Phase 4 — the =present= spine + the shell  [DONE]
 
-- *The spine* ([[file:../initramfs/present.lisp][present.lisp]]): the =present= and =commands-for= generics, the
+- *The spine* ([[file:../src/browser/present.lisp][present.lisp]]): the =present= and =commands-for= generics, the
   item/view/command structs, the affordance/disposition model, and methods for package,
   definition → source, xref, class DAG, generic function and the =(T)= inspector.
   Verified in the guest: =(view-kind (present (subj-defn 'draw-alien :function)))= →
   =:SOURCE=; =(commands-for …)= → Senders, Disassemble, Inspect with =surfaces (:MENU
   :KEY :HALO)=; xref drilling back to =draw-alien=.
-- *The accordion shell* ([[file:../poc/shell.lisp][poc/shell.lisp]], host runner [[file:../host/run-browser.lisp][host/run-browser.lisp]]):
+- *The accordion shell* ([[file:../src/browser/shell.lisp][src/browser/shell.lisp]], host runner [[file:../host/run-browser.lisp][host/run-browser.lisp]]):
   breadcrumb bars for ancestors, the deepest pane expanded (lists, or the
   syntax-coloured text view for source), drill on =↵=/click, back on a breadcrumb,
   =commands-for= in the status line. It *browses its own source* (registry, model,
@@ -1723,14 +1723,14 @@ debugger and a restart's value flows back.
 :CUSTOM_ID: phase-4a-lisp-native-views
 :END:
 
-*Generics* ([[file:../initramfs/model.lisp][model.lisp]] + [[file:../initramfs/present.lisp][present.lisp]]). A generic function is one entry in a
+*Generics* ([[file:../src/image/model.lisp][model.lisp]] + [[file:../src/browser/present.lisp][present.lisp]]). A generic function is one entry in a
 package list that drills into its own view: the *dispatch matrix* (=dispatch-matrix=,
 degrading to a list for one argument and full tuples for 3+), the =defgeneric= source,
 and each method; a method drills to the *effective-method onion*
 (=effective-method-onion=).
 
 - *A clickable grid.* A true 2-axis matrix is view kind =:matrix=, drawn by
-  =draw-matrix-body= ([[file:../poc/shell.lisp][poc/shell.lisp]]): headers are the specializer classes, each
+  =draw-matrix-body= ([[file:../src/browser/shell.lisp][src/browser/shell.lisp]]): headers are the specializer classes, each
   cell the primary-method count, a dim =·= a real gap. Clicking a cell
   (=matrix-cell-click=) drills the onion for that class pair. A degraded matrix stays
   text.
@@ -1777,7 +1777,7 @@ registry can. The lists walk =*REGISTRY*=, =READ=ing each captured form and matc
 
 ** Phase 5 — into the machine  [DONE]
 
-[[file:../initramfs/fb-browser.lisp][fb-browser.lisp]]. The *same* shell runs full-screen on =/dev/fb0= as PID 1; the
+[[file:../src/browser/fb-browser.lisp][fb-browser.lisp]]. The *same* shell runs full-screen on =/dev/fb0= as PID 1; the
 image boots into it. Output is =lol.fb:present-fb= under =KD_GRAPHICS=; input is
 =poll(2)= over the raw console keyboard (=with-raw-mode= + escape parsing), the evdev
 pointers and the keyboard's own evdev ([[#guest-specifics][Guest specifics (framebuffer)]]). The toolkit is baked into the image; the
@@ -1829,8 +1829,8 @@ ABORT returns to the Workspace with "aborted"; =(with-simple-restart (retry …)
 - *=M-.= on a frame* opens its definition in a read-only overlay (=run-frame-source-fb=,
   =frame-defn-name=) *without unwinding* — SLIME's =v=. A method frame opens its generic
   function; an flet, the function it lives in; a builtin, the reference view.
-- *Settable locals and restart frame* ([[file:../initramfs/model.lisp::defun frame-local-places][=frame-local-places=]],
-  [[file:../initramfs/model.lisp::defun restart-frame][=restart-frame=]], =dbg-set-local= / =dbg-restart-frame=). A third Tab stop: the
+- *Settable locals and restart frame* ([[file:../src/image/model.lisp::defun frame-local-places][=frame-local-places=]],
+  [[file:../src/image/model.lisp::defun restart-frame][=restart-frame=]], =dbg-set-local= / =dbg-restart-frame=). A third Tab stop: the
   frame's locals as places, settable ones named in teal. Enter or =C-c C-c= reads an
   expression evaluated *in* the frame (=(* x 3)= is this frame's =x=), writes it, and
   the header shows the value read back or why not (dead here, =(debug 0)=, a raw fixnum
@@ -1843,7 +1843,7 @@ present.lisp, supervisor menu =c=). Every definition Accepted this session, edit
 prior version") or new ("new this session"), drilling to its current source —
 Smalltalk's Changes.
 
-*File-out and the journal* ([[file:../initramfs/file-out.lisp][file-out.lisp]], [[file:../initramfs/journal.lisp][journal.lisp]]). Each changed definition
+*File-out and the journal* ([[file:../src/image/file-out.lisp][file-out.lisp]], [[file:../src/image/journal.lisp][journal.lisp]]). Each changed definition
 is written back into the checkout's own =.lisp= file (verbatim, when its text occurs
 exactly once; the rest to =~/.lol/journal/changes-unfolded.lisp=). Every Accept is
 appended to =~/.lol/journal/changes.lisp= and replayed at boot; the journal view
@@ -1887,7 +1887,7 @@ status.
     (=subj-org=) ([[file:org.org][org.org]]).
 - *The file manager* [DONE — [[file:file-manager.org][file-manager.org]]]. With no shell on the machine, the
   browser is the way to change the disk. Folders and files are subjects
-  ([[file:../initramfs/file-views.lisp][file-views.lisp]] over the headless [[file:../initramfs/files.lisp][files.lisp]]), so trails, tabs, the nav split,
+  ([[file:../src/files/file-views.lisp][file-views.lisp]] over the headless [[file:../src/files/files.lisp][files.lisp]]), so trails, tabs, the nav split,
   the menu and the halo work unchanged. Hidden files hidden by default, four sort
   orders with folders first, a live filter, a *bounded* recursive find; create / rename
   / copy / move / delete / symlink / hard link behind prompts that never overwrite and
@@ -1914,7 +1914,7 @@ status.
   restarts appear in the menu's chooser; the debugger's rail gains an =ASK= restart.
   Tested by =check-agent.lisp= against a mock API.
 - *The terminal* [DONE — [[file:terminal.org][terminal.org]]]. =subj-terminal=
-  ([[file:../poc/terminal-pane.lisp][poc/terminal-pane.lisp]]), view kind =:terminal=, drawn by =draw-terminal-body=. It
+  ([[file:../src/terminal/terminal-pane.lisp][src/terminal/terminal-pane.lisp]]), view kind =:terminal=, drawn by =draw-terminal-body=. It
   takes every key except the =SuperL= layer, so tabs, the Spotter and leaving work over
   vim. =SuperL-↵= opens a login shell in the default container. The loop polls the
   terminals' pty masters beside the input devices and repaints only the rows a program
@@ -1926,7 +1926,7 @@ The browser stops being *the* application and becomes the first window on a Lisp
 system. Design, decisions and how it works: [[file:morphic.org][morphic.org]] ([[file:morphic.org::#design][The design]], [[file:morphic.org::#shell-tree-morphs][The shell as a tree of morphs]], [[file:morphic.org::#hand-press-progress-drag][The hand: the press in progress, drag and drop]]).
 
 - *Step 0 — clipping.* The canvas's clip rectangle.
-- *Step 1 — one World.* Morphs as CLOS objects (=poc/morph.lisp=, =poc/morphic.lisp=);
+- *Step 1 — one World.* Morphs as CLOS objects (=src/graphics/morph.lisp=, =src/browser/morphic.lisp=);
   the guest's and the X11 host's loops route events through it; the halo's outermost
   layer is the shell morph.
 - *Step 2 — windows.* A trail torn off the tab strip (=SuperL-g=, or a tab dragged
@@ -1939,7 +1939,7 @@ system. Design, decisions and how it works: [[file:morphic.org][morphic.org]] ([
 - *Step 4 — overlays.* Every nested modal loop — Spotter, menus and halo, clipboard
   manager, cheatsheet, value prompt, debugger with its source viewer and ASK view — is
   an *overlay* morph in the one loop; one that answers a caller waits by turning that
-  same loop, so nothing behind it stops ([[file:../poc/overlays.lisp][poc/overlays.lisp]]).
+  same loop, so nothing behind it stops ([[file:../src/browser/overlays.lisp][src/browser/overlays.lisp]]).
 - *Step 5 — stepping.* A running stage, a live run pane, a terminal's rows and a live
   worker each damage only what changed; idle, the loop sleeps.
 - *Panes as morphs* ([[file:morphic.org::#shell-tree-morphs][The shell as a tree of morphs]]). The =PANE= is a CLOS morph; so are the tab strip,

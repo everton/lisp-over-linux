@@ -10,9 +10,9 @@ The container's root is the host's own distribution, already mounted read-only
 at =/mnt/host= ([[file:storage.org::#mount-layout-host-s][storage.org, The mount layout: the host's / stays apart]]). Writable overlays sit on top, and everything
 runs in a user namespace, so PID 1 needs no new capability.
 
-Code: [[file:../initramfs/lol-ct.c][=lol-ct.c=]] (the namespace helper, =/sbin/lol-ct=),
-[[file:../initramfs/containers.lisp][=containers.lisp=]] (the Lisp side and public API),
-[[file:../initramfs/runs.lisp][=runs.lisp=]] (a command's output streamed into a pane). Needs kernel tag #26 or
+Code: [[file:../src/c/lol-ct.c][=lol-ct.c=]] (the namespace helper, =/sbin/lol-ct=),
+[[file:../src/terminal/containers.lisp][=containers.lisp=]] (the Lisp side and public API),
+[[file:../src/terminal/runs.lisp][=runs.lisp=]] (a command's output streamed into a pane). Needs kernel tag #26 or
 later. Related: [[file:storage.org][storage.org]] (the disk and why PID 1 runs as the user),
 [[file:processes.org][processes.org]] (second processes), [[file:terminal.org][terminal.org]] (the terminal pane).
 
@@ -161,7 +161,7 @@ that:
 1. =lol-ct= sets =PR_SET_NO_NEW_PRIVS= before the exec, so the kernel ignores
    setuid bits.
 2. =/mnt/host=, and the =/home= bound from it, are =nosuid=
-   ([[file:../initramfs/preinit.c::static int mount_storage][=mount_storage=]]), a flag locked inside a user namespace.
+   ([[file:../src/c/preinit.c::static int mount_storage][=mount_storage=]]), a flag locked inside a user namespace.
 3. uid 0 isn't in the map, so =setuid(0)= fails, and a setuid file owned by an
    unmapped uid never grants anything.
 4. =sudo= refuses an =/etc/sudoers= not owned by uid 0, and here it's owned by
@@ -271,7 +271,7 @@ A *run pane* is a read-only text pane that fills while the command runs.
   =/dev/null= (=-N=).
 
 Commands run through a *login* bash (=bash -lc=,
-[[file:../initramfs/containers.lisp::(defparameter *container-run-shell*][=*container-run-shell*=]]), because =~/.profile= is
+[[file:../src/terminal/containers.lisp::(defparameter *container-run-shell*][=*container-run-shell*=]]), because =~/.profile= is
 where version managers put themselves on the =PATH=. The price: whatever your
 login dotfiles print heads every run pane. Set the variable to ='("bash" "-c")=
 to skip them.
@@ -288,7 +288,7 @@ to skip them.
   (run-shell-in-container "make test" :cwd "/home/me/app")  ; a run pane
 #+end_src
 
-- *[[file:../initramfs/containers.lisp::defun container-command-line][=container-command-line=]] is the contract.* The
+- *[[file:../src/terminal/containers.lisp::defun container-command-line][=container-command-line=]] is the contract.* The
   terminal pane runs its shell through it, and the web browser runs Chrome
   through it.
 - *Stopping.* Signal the process =run-in-container= returns; =lol-ct= forwards it

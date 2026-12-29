@@ -1,4 +1,4 @@
-;;;; terminal-test.lisp — host test for poc/terminal.lisp (the VT engine).
+;;;; terminal-test.lisp — host test for src/terminal/terminal.lisp (the VT engine).
 ;;;;
 ;;;;   sbcl --script tests/host/terminal-test.lisp
 ;;;;
@@ -12,7 +12,7 @@
 ;;;;    an interactive bash really send, not what the manual says they send. The
 ;;;;    recipe is in doc/terminal.org, "Testing against real programs".
 
-(load (merge-pathnames "../../poc/terminal.lisp" (or *load-truename* *default-pathname-defaults*)))
+(load (merge-pathnames "../../src/terminal/terminal.lisp" (or *load-truename* *default-pathname-defaults*)))
 
 (defpackage :lol.terminal-test (:use :cl :lol.terminal))
 (in-package :lol.terminal-test)

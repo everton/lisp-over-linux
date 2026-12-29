@@ -194,9 +194,9 @@ That's *MMIO*: the same =mov=, but the address decodes to a device. Two conseque
 
 - *Slower, different caching.* Hence the kernel's write-combining mapping
   (=ioremap_wc=).
-- *Each =write(2)= costs a syscall.* So [[file:../initramfs/framebuffer.lisp::defun draw-alien][=draw-alien=]] builds a whole row in a Lisp
+- *Each =write(2)= costs a syscall.* So [[file:../src/graphics/framebuffer.lisp::defun draw-alien][=draw-alien=]] builds a whole row in a Lisp
   array and issues *one* =write-sequence= per row: 150 syscalls for the alien, not
-  38,400. [[file:../poc/fb.lisp::defun present-fb][=present-fb=]] goes to the end — one syscall per frame ([[#done-blit-single-copy][DONE: the blit is a single copy]]).
+  38,400. [[file:../src/graphics/fb.lisp::defun present-fb][=present-fb=]] goes to the end — one syscall per frame ([[#done-blit-single-copy][DONE: the blit is a single copy]]).
 
 *Two doors onto the same memory*, with different units:
 
@@ -235,7 +235,7 @@ sides.
 
 ** (a) What we have today that would benefit
 
-- *Full-screen repaint is a CPU copy.* [[file:../poc/fb.lisp::defun present-fb][=present-fb=]] pushes the Lisp canvas into scanout
+- *Full-screen repaint is a CPU copy.* [[file:../src/graphics/fb.lisp::defun present-fb][=present-fb=]] pushes the Lisp canvas into scanout
   memory with one =pwrite(2)= per frame ([[#done-blit-single-copy][DONE: the blit is a single copy]]) — 4 MB at 1280×800, every time. With a
   GPU the canvas would live in a GPU buffer and presenting would be a *page flip*:
   telling the display controller to scan out a different address.
@@ -250,7 +250,7 @@ sides.
   rotation. The browser reads =virtual_size= and adapts.
 - *Fonts are pure CPU rasterisation.* TrueType glyphs are rasterised in Lisp
   ([[file:fonts.org::#coverage-signed-area-accumulator][fonts.org, Coverage: the signed-area accumulator]]), cached per size, and blended pixel by pixel by
-  [[file:../poc/canvas.lisp::defun draw-string][=draw-string=]]; a GPU would composite from a texture atlas. Measured, it doesn't
+  [[file:../src/graphics/canvas.lisp::defun draw-string][=draw-string=]]; a GPU would composite from a texture atlas. Measured, it doesn't
   matter: a full 1920×1080 screen of text draws in about 5 ms ([[file:fonts.org::#font-object-glyph-cache][fonts.org, The FONT object, the glyph cache, and blending]]). ([[#fbcon-font-size-default][The fbcon font size: the default 8x16]] is
   the /kernel console's/ font, a different thing.)
 
@@ -332,8 +332,8 @@ This font only affects the text console. The environment draws its own text
 
 Drawing a raster image is pure userland. The supervisor paints the Lisperati alien
 into the top-right corner of the text console at boot and on the =a= menu key
-([[file:../initramfs/framebuffer.lisp::defun draw-alien][=draw-alien=]], [[file:../initramfs/framebuffer.lisp::defun read-fb-geometry][=read-fb-geometry=]] in [[file:../initramfs/framebuffer.lisp][=initramfs/framebuffer.lisp=]];
-[[file:../initramfs/supervisor.lisp][=supervisor.lisp=]] calls them from =print-menu= and the =a)= key).
+([[file:../src/graphics/framebuffer.lisp::defun draw-alien][=draw-alien=]], [[file:../src/graphics/framebuffer.lisp::defun read-fb-geometry][=read-fb-geometry=]] in [[file:../src/graphics/framebuffer.lisp][=src/graphics/framebuffer.lisp=]];
+[[file:../src/system/supervisor.lisp][=supervisor.lisp=]] calls them from =print-menu= and the =a)= key).
 
 1. *Raw pixels, made once.* The sprite =lisplogo_alien_256.png= (256×150, RGBA with
    real alpha) was converted on the dev host and committed:
@@ -342,7 +342,7 @@ into the top-right corner of the text console at boot and on the =a= menu key
    #+end_src
    It ships as =/alien.rgba= via a =file= line in =initramfs.sbcl.list=. Pre-generating
    keeps ImageMagick out of the build. Both files live in =initramfs/=.
-2. *Geometry at runtime.* [[file:../initramfs/framebuffer.lisp::defun read-fb-geometry][=read-fb-geometry=]] parses =virtual_size= ("W,H"),
+2. *Geometry at runtime.* [[file:../src/graphics/framebuffer.lisp::defun read-fb-geometry][=read-fb-geometry=]] parses =virtual_size= ("W,H"),
    =stride= and =bits_per_pixel= from sysfs. It never assumes pitch = width × bpp.
 3. *Top-right placement.* =x0 = max(0, xres - 256 - margin)=, =y0 = margin= (16).
    Height is clamped to the screen.
@@ -375,7 +375,7 @@ whole-canvas blit and a console that stays out of the way.
 :CUSTOM_ID: present-fb-draw-alien
 :END:
 
-=lol.fb:present-fb= ([[file:../poc/fb.lisp][poc/fb.lisp]]) blits a whole *canvas* instead of one sprite, with
+=lol.fb:present-fb= ([[file:../src/graphics/fb.lisp][src/graphics/fb.lisp]]) blits a whole *canvas* instead of one sprite, with
 a single =pwrite(2)= from the canvas ([[#done-blit-single-copy][DONE: the blit is a single copy]]). It keeps =draw-alien='s addressing: the
 32 bpp bail-out, the never-assume-stride rule, the byte offset =(y0+y)*stride + x0*4=
 for a row whenever rows aren't contiguous. =lol.fb:fb-geometry= is =read-fb-geometry=
@@ -423,7 +423,7 @@ Repainting after the console ([[#drawing-image-corner][Drawing an image (the Lan
 stray =printk= would crawl across the picture.
 
 =ioctl(KDSETMODE, KD_GRAPHICS)= on =/dev/tty0=, wrapped as
-[[file:../poc/fb.lisp::defmacro with-graphics-console][=lol.fb:with-graphics-console=]], tells the kernel console to *stop rendering*. The
+[[file:../src/graphics/fb.lisp::defmacro with-graphics-console][=lol.fb:with-graphics-console=]], tells the kernel console to *stop rendering*. The
 kernel side is [[file:../linux/drivers/tty/vt/vt_ioctl.c::case KDSETMODE][=drivers/tty/vt/vt_ioctl.c=, =case KDSETMODE=]]. (What an ioctl is:
 [[file:line-editing.org][line-editing.org]].)
 
@@ -432,7 +432,7 @@ kernel side is [[file:../linux/drivers/tty/vt/vt_ioctl.c::case KDSETMODE][=drive
   mode is a dead console with no way back.
 
 It's [[#fbcon-turning-printk-format][fbcon — turning printk/format into pixels]]'s mirror image: [[#fbcon-turning-printk-format][fbcon — turning printk/format into pixels]] turns fbcon *on* so text appears; this turns it off so it
-doesn't vandalise our pixels. Used by =run-browser-fb= ([[file:../initramfs/fb-browser.lisp][fb-browser.lisp]]) around its
+doesn't vandalise our pixels. Used by =run-browser-fb= ([[file:../src/browser/fb-browser.lisp][fb-browser.lisp]]) around its
 event loop, and by =host/run-guest.lisp=.
 
 ** 9.4 DONE: the blit is a single copy
@@ -440,7 +440,7 @@ event loop, and by =host/run-guest.lisp=.
 :CUSTOM_ID: done-blit-single-copy
 :END:
 
-[[file:../poc/fb.lisp::defun blit-fb][=blit-fb=]] in poc/fb.lisp:
+[[file:../src/graphics/fb.lisp::defun blit-fb][=blit-fb=]] in src/graphics/fb.lisp:
 
 1. *Open once.* =/dev/fb0= is opened once and kept, with its geometry, in =*fb*=. A
    variable survives =save-lisp-and-die= but a file descriptor doesn't, so an
@@ -514,10 +514,10 @@ Nothing the browser *draws* depends on where the pointer is (there are no hover
 effects), so a bare move needs no redraw — only the arrow moves. That works because
 the canvas never contains the arrow:
 
-- *[[file:../initramfs/fb-browser.lisp::defun present-frame][=present-frame=]]* sends a freshly drawn canvas; then [[file:../initramfs/fb-browser.lisp::defun put-cursor][=put-cursor=]] composites the
+- *[[file:../src/browser/fb-browser.lisp::defun present-frame][=present-frame=]]* sends a freshly drawn canvas; then [[file:../src/browser/fb-browser.lisp::defun put-cursor][=put-cursor=]] composites the
   arrow into a *patch* the size of its box (copying the canvas pixels under it first,
   so transparent cells show the right thing) and sends only that.
-- *[[file:../initramfs/fb-browser.lisp::defun move-cursor][=move-cursor=]]* handles a bare move: the pixels under the *old* position are
+- *[[file:../src/browser/fb-browser.lisp::defun move-cursor][=move-cursor=]]* handles a bare move: the pixels under the *old* position are
   untouched in the canvas, so erasing is re-sending that small rectangle
   (=lol.fb:present-fb-rect=), then =put-cursor= at the new position.
 
@@ -532,10 +532,10 @@ forefinger's tip, the I-beam's middle). A web page chooses among them
 ([[file:web-browser.org::#pointer-s-shape-follows][web-browser.org, The pointer's shape follows the page]]); everything else shows the arrow.
 
 - *One box for all.* The patch is a box every shape fits in, placed by
-  [[file:../initramfs/fb-browser.lisp::defun cursor-box][=cursor-box=]] so each shape's hotspot lands on the point (17×27 pixels, its corner
+  [[file:../src/browser/fb-browser.lisp::defun cursor-box][=cursor-box=]] so each shape's hotspot lands on the point (17×27 pixels, its corner
   5 left of and 7 above the point). Drawing, moving and hiding work the same for every
-  shape; [[file:../initramfs/fb-browser.lisp::defun set-cursor-shape][=set-cursor-shape=]] redraws the box in place when only the shape changes.
-- *The arrow* ([[file:../initramfs/fb-browser.lisp::defparameter *cursor-bits*][=*cursor-bits*=]], 12×20) draws its tail along the arrow's own axis,
+  shape; [[file:../src/browser/fb-browser.lisp::defun set-cursor-shape][=set-cursor-shape=]] redraws the box in place when only the shape changes.
+- *The arrow* ([[file:../src/browser/fb-browser.lisp::defparameter *cursor-bits*][=*cursor-bits*=]], 12×20) draws its tail along the arrow's own axis,
   one pixel right every two rows, like the classic X and Windows arrows; a vertical
   tail reads as bent against a head pointing up-left.
 
@@ -543,16 +543,16 @@ forefinger's tip, the I-beam's middle). A web page chooses among them
 next move draws the new arrow. That needs two indirections:
 
 - *Bitmaps by variable.* =*cursor-shapes*= names each bitmap by its /variable/, and
-  [[file:../initramfs/fb-browser.lisp::defun cursor-shape][=cursor-shape=]] reads it at draw time. A table holding the vector keeps the old one:
+  [[file:../src/browser/fb-browser.lisp::defun cursor-shape][=cursor-shape=]] reads it at draw time. A table holding the vector keeps the old one:
   re-evaluating a =defparameter= gives the variable a /new/ object.
 - *A box measured each time.* =+cursor-w+= and friends are symbol macros over
-  [[file:../initramfs/fb-browser.lisp::defun cursor-box-geometry][=cursor-box-geometry=]], which measures the bitmaps on every use (a few µs per
+  [[file:../src/browser/fb-browser.lisp::defun cursor-box-geometry][=cursor-box-geometry=]], which measures the bitmaps on every use (a few µs per
   move). Erasing uses the box =put-cursor= last /sent/ (=*cursor-shown-rect*=), so an
   arrow that shrank between two draws leaves nothing behind.
 
 *With Morphic* ([[file:morphic.org][morphic.org]]) the loop hands decoded input to a /world/
-([[file:../poc/morph.lisp][poc/morph.lisp]]) and sends what it repaired —
-[[file:../initramfs/fb-browser.lisp::defun present-repair][=present-repair=]]: the whole frame (=present-frame=, then the arrow) when the repair
+([[file:../src/graphics/morph.lisp][src/graphics/morph.lisp]]) and sends what it repaired —
+[[file:../src/browser/fb-browser.lisp::defun present-repair][=present-repair=]]: the whole frame (=present-frame=, then the arrow) when the repair
 covered the screen, else each repaired rect with =present-fb-rect=, the arrow put back
 if a rect ran under it. The hand is a morph that's *not* drawn into the canvas, and a
 bare move damages nothing. Modals (Spotter, menus, debugger) are /overlays/ the world
@@ -560,7 +560,7 @@ draws like any other morph; one that waits for an answer turns this same loop.
 
 - *Fast paths.* The clock's tick, a terminal's dirty rows and a web page's new frame
   paint straight into the canvas their morph draws into — the screen for a tiled pane,
-  a window's backing store otherwise — through [[file:../poc/morphic.lisp::defun paint-into][=paint-into=]].
+  a window's backing store otherwise — through [[file:../src/browser/morphic.lisp::defun paint-into][=paint-into=]].
 - *Painted, then composited.* They don't send their rect themselves: they hand it to
   the world as /painted/ (=lol.morph:note-painted=), and the next repair draws, in that
   rect only, whatever lies /above/ the painting morph — a window, an overlay's scrim and
@@ -570,10 +570,10 @@ draws like any other morph; one that waits for an answer turns this same loop.
   loop spins: an unread mouse is readable forever.
 
 *Hiding when idle.* After =+cursor-idle-ms+= (3 s) with no motion, button or wheel,
-[[file:../initramfs/fb-browser.lisp::defun hide-cursor][=hide-cursor=]] re-sends the canvas rectangle under the arrow and stops drawing it.
-The next motion, click or notch brings it back ([[file:../initramfs/fb-browser.lisp::defun pointer-activity][=pointer-activity=]]); typing never
+[[file:../src/browser/fb-browser.lisp::defun hide-cursor][=hide-cursor=]] re-sends the canvas rectangle under the arrow and stops drawing it.
+The next motion, click or notch brings it back ([[file:../src/browser/fb-browser.lisp::defun pointer-activity][=pointer-activity=]]); typing never
 does, since an arrow parked over text is in the way while typing. The deadline joins
-the poll timeout ([[file:../initramfs/fb-browser.lisp::defun earliest-timeout][=earliest-timeout=]]) beside the stage's frame and the systray's
+the poll timeout ([[file:../src/browser/fb-browser.lisp::defun earliest-timeout][=earliest-timeout=]]) beside the stage's frame and the systray's
 clock ([[file:systray.org::#drawing-strip-repainted-itself][systray.org, Drawing it: one strip, repainted by itself]]), so an idle browser sleeps until something is due.
 
 *Tested.* =check-pointer.lisp= counts the world's repairs across real QMP pointer

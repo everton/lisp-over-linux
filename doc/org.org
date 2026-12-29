@@ -98,8 +98,8 @@ text view already scrolls sideways to follow the caret (=tv-hscroll=,
 Each of these existed before Org and kept the work small:
 
 - *The text view takes a colouring syntax.* =textview='s =syntax= slot
-  ([[file:../poc/textview.lisp::(syntax :lisp)][poc/textview.lisp]]) is =:lisp=, =:plain=, a function =(line-index line) → runs=
-  (run panes colour ANSI output this way, [[file:../initramfs/runs.lisp:::syntax (lambda (li line)][initramfs/runs.lisp]]), or a keyword
+  ([[file:../src/graphics/textview.lisp::(syntax :lisp)][src/graphics/textview.lisp]]) is =:lisp=, =:plain=, a function =(line-index line) → runs=
+  (run panes colour ANSI output this way, [[file:../src/terminal/runs.lisp:::syntax (lambda (li line)][src/terminal/runs.lisp]]), or a keyword
   registered in =*syntaxes*= ([[#colour-syntax-org][Colour — =:syntax :org=]]).
 - *The Lisp lexer is reusable inside a block.* =lex-line= takes and returns the
   paren depth and an open-string flag, so a =#+begin_src lisp= block is coloured by
@@ -110,18 +110,18 @@ Each of these existed before Org and kept the work small:
 - *Undo is free.* The buffer is persistent, so a structural command is a new vector
   like any keystroke, and =C-_= takes it back ([[file:clipboard.org::#undo-other-history-beside][clipboard.org, Undo — the other history beside the kill ring]]).
 - *A file is a subject.* =subj-file= presents as an editable =:file= view when it's
-  text under =+edit-cap+= (2 MiB) ([[file:../initramfs/file-views.lisp::defun file-view][initramfs/file-views.lisp]]); =.org= files get
+  text under =+edit-cap+= (2 MiB) ([[file:../src/files/file-views.lisp::defun file-view][src/files/file-views.lisp]]); =.org= files get
   =:syntax :org=.
 - *The browser is a drill-down.* =present= returns a =view= of items, each carrying
   the subject to present next; =present-preview= is what the nav split shows on
-  selection ([[file:../initramfs/present.lisp::defgeneric present-preview][initramfs/present.lisp]]). An outline is exactly that shape.
+  selection ([[file:../src/browser/present.lisp::defgeneric present-preview][src/browser/present.lisp]]). An outline is exactly that shape.
 - *The desk and the Spotter are open.* =desk-ref= / =desk-subject=
-  ([[file:../initramfs/desk.lisp::defun desk-subject][initramfs/desk.lisp]]) save tabs as references and rebuild them through a
+  ([[file:../src/browser/desk.lisp::defun desk-subject][src/browser/desk.lisp]]) save tabs as references and rebuild them through a
   whitelist; =*spotter-sources*= lets a module add candidates.
 - *Links are already checked.* [[file:../tools/check-links.sh][check-links.sh]] resolves every =[[file:…]]= and its
   =::search= anchor (as a substring of the target). The link resolver ([[#links][Links]])
   follows the same rule, so a link that passes the check also opens.
-- *One place for an editor's keys.* =edit-pane-command= ([[file:../poc/shell.lisp::defun edit-pane-command][poc/shell.lisp]]) handles
+- *One place for an editor's keys.* =edit-pane-command= ([[file:../src/browser/shell.lisp::defun edit-pane-command][src/browser/shell.lisp]]) handles
   prefixes (=C-c=, =C-x=, =C-x r=), the clipboard keys, Tab as completion, and the
   rest goes to =tv-key=. There's no per-mode keymap, so Org gets a hook there ([[#key-hook][A key hook]]).
 
@@ -130,7 +130,7 @@ Each of these existed before Org and kept the work small:
 :CUSTOM_ID: reader-lol-org
 :END:
 
-A pure package, [[file:../poc/org.lisp][poc/org.lisp]], in the shape of =poc/clipboard.lisp=: no
+A pure package, [[file:../src/editor/org.lisp][src/editor/org.lisp]], in the shape of =src/editor/clipboard.lisp=: no
 dependency on the shell, host-tested by =sbcl --script tests/host/org-test.lisp=.
 
 ** 3.1 Lines first
@@ -147,7 +147,7 @@ pass carrying one variable: "inside which block, if any".
 *A =* = line inside a block IS a headline*, and ends the block. That's Org's rule
 (Org 9.7.11 lists =* not-a-heading?= inside a =#+begin_src= as a headline), and why
 Org asks you to escape such lines with a comma (=,* x=).
-[[file:../poc/org.lisp::defun analyze-uncached][=analyze-uncached=]] does the same, and [[file:../tests/host/org-test.lisp][tests/host/org-test.lisp]] asserts it.
+[[file:../src/editor/org.lisp::defun analyze-uncached][=analyze-uncached=]] does the same, and [[file:../tests/host/org-test.lisp][tests/host/org-test.lisp]] asserts it.
 
 ** 3.2 The outline is an index, never a copy
 :PROPERTIES:
@@ -203,7 +203,7 @@ slowest over 32 =.org= files is 4 ms (=tests/host/org-test.lisp= prints it).
 :END:
 
 =file-view= gives =.org= files =:syntax :org=. The colouring =org-runs=
-([[file:../poc/org-mode.lisp][poc/org-mode.lisp]]) colours headlines by level (three palette colours, the stars
+([[file:../src/editor/org-mode.lisp][src/editor/org-mode.lisp]]) colours headlines by level (three palette colours, the stars
 dimmed), keywords, tags, links (the description in the link colour, the rest hidden —
 [[#descriptive-links][Descriptive links]]; in a table's cells too),
 =~code~= and ==verbatim==, keyword lines and comments in the gutter colour, blocks
@@ -253,7 +253,7 @@ that share graphical resources/), the file's name comes first —
 
 The docs are read from the checkout the image was built from: update.lisp's
 =*build-root*=, which build.sh bakes, and on the build host the folder
-[[file:../poc/org-mode.lisp::defun docs-spotter-candidates][=docs-spotter-candidates=]] was loaded from. On the laptop that checkout is on the
+[[file:../src/editor/org-mode.lisp::defun docs-spotter-candidates][=docs-spotter-candidates=]] was loaded from. On the laptop that checkout is on the
 shared =/home=; a boot without the disk has none, and the band is empty. Only the
 first five lines of each file are read, once each time the Spotter opens.
 
@@ -303,7 +303,7 @@ Code cites a doc section with a *plain link* — no brackets, the way Org itself
   never breaks the citation; =check-links.sh= resolves every one and refuses a
   section number (=x.org §4=) in code.
 - *Plain links end* at a blank or a closing bracket or quote; trailing punctuation
-  belongs to the sentence (=line-file-links= in [[file:../poc/org.lisp][=poc/org.lisp=]]).
+  belongs to the sentence (=line-file-links= in [[file:../src/editor/org.lisp][=src/editor/org.lisp=]]).
 
 ** 4.4 Descriptive links — the brackets and the target not drawn
 :PROPERTIES:
@@ -315,7 +315,7 @@ Org draws =[[target][description]]= as just /description/, and =[[target]]= as
 default) and mouse-1 (=org-mouse-1-follows-link=). We do the same:
 
 - *Hidden columns.* The text view can hide columns of a line, as folding hides lines
-  ([[file:../poc/textview.lisp][poc/textview.lisp]], "Hidden columns"). The buffer is untouched: edits, search,
+  ([[file:../src/graphics/textview.lisp][src/graphics/textview.lisp]], "Hidden columns"). The buffer is untouched: edits, search,
   save and =point= all work on the real text; only drawing and the pointer go through
   a column map (=display-col=; back with =gap-col= for a caret, =char-col= for the
   character under the pointer). What to hide comes from the syntax:
@@ -356,11 +356,11 @@ default) and mouse-1 (=org-mouse-1-follows-link=). We do the same:
 ** 5.1 What had to change
 
 Without folding a screen row shows buffer line =tv-scroll + row=. With hidden lines,
-row ↔ line goes through a *display map*. Inside [[file:../poc/textview.lisp][poc/textview.lisp]] that touches
+row ↔ line goes through a *display map*. Inside [[file:../src/graphics/textview.lisp][src/graphics/textview.lisp]] that touches
 drawing, motion, paging, the wheel, hit testing (=line-at-y=, =tv-pos-at=),
 =tv-row-keys=, =tv-row-rect= and the scroll thumb. Outside it, callers that computed
-a row from =tv-scroll= themselves (in =poc/morphic.lisp= and =poc/shell.lisp=) now
-ask the text view. A run pane never folds, so =initramfs/runs.lisp='s arithmetic
+a row from =tv-scroll= themselves (in =src/browser/morphic.lisp= and =src/browser/shell.lisp=) now
+ask the text view. A run pane never folds, so =src/terminal/runs.lisp='s arithmetic
 stays right.
 
 ** 5.2 The display map
@@ -436,7 +436,7 @@ A refused edit says why in the status line.
 :CUSTOM_ID: key-hook
 :END:
 
-=edit-pane-command= offers every key to =org-key= ([[file:../poc/org-mode.lisp][poc/org-mode.lisp]]) first when
+=edit-pane-command= offers every key to =org-key= ([[file:../src/editor/org-mode.lisp][src/editor/org-mode.lisp]]) first when
 the pane's syntax is =:org=; it returns true if it took the key. A general per-mode
 keymap would be cleaner, but this single hook is enough.
 
@@ -483,7 +483,7 @@ Org's own bindings:
 :END:
 
 On the bare framebuffer the keys come through the Linux console's keymap
-([[file:input.org::#tty-enough][input.org, Why the tty is not enough]]), which needed three fixes in [[file:../initramfs/fb-browser.lisp][fb-browser.lisp]]:
+([[file:input.org::#tty-enough][input.org, Why the tty is not enough]]), which needed three fixes in [[file:../src/browser/fb-browser.lisp][fb-browser.lisp]]:
 
 - *Alt-arrows.* Kernel 7.2's console already sends a cursor key with its modifiers,
   xterm's way (=ESC [ 1 ; 3 A= for Alt-Up), and falls back to the plain map when a
@@ -521,9 +521,9 @@ markup is already the link; nothing has to be written differently.
 
 - *=M-.=* on it opens the live definition (source, Accept, Senders) and *=M-,=* its
   senders, as on a word in Lisp source. So does Ctrl-click. In an Org pane they
-  read the inline code under the caret (=code-at= in [[file:../poc/org.lisp][=poc/org.lisp=]]), markers
+  read the inline code under the caret (=code-at= in [[file:../src/editor/org.lisp][=src/editor/org.lisp=]]), markers
   and all, before falling back to the word as Lisp. The shell asks through
-  =*mention-at-point*= ([[file:../poc/shell.lisp][=poc/shell.lisp=]]), which =org-mode.lisp= sets.
+  =*mention-at-point*= ([[file:../src/browser/shell.lisp][=src/browser/shell.lisp=]]), which =org-mode.lisp= sets.
 - *A heading's view* lists the definitions its section mentions, as rows under
   "code it mentions", once each in reading order, with their kind, file and line.
   So drilling a doc's outline reaches the code it explains. Lines inside blocks
@@ -599,11 +599,11 @@ buffer, and [[file:../tests/host/org-test.lisp][=tests/host/org-test.lisp=]] rep
 
 | file | what | lines |
 |------+------+-------|
-| [[file:../poc/org.lisp][poc/org.lisp]] | =lol.org=, pure: the reader ([[#reader-lol-org][The reader — =lol.org=]]), objects and links, folding as bits, the structure edits, source blocks and where their results go, =code-at= | 914 |
-| [[file:../poc/org-mode.lisp][poc/org-mode.lisp]] | the shell's side: the =:org= colourer and concealer, =subj-org=, links (a click follows), mentions, =C-c C-c=, folding in a pane, =org-key= | 882 |
-| [[file:../poc/textview.lisp][poc/textview.lisp]] | hidden lines ([[#folding-change-text-view][Folding — hidden lines in the text view]]): the bits, the rows, motion and drawing through them; =*syntaxes*=; hidden columns ([[#descriptive-links][Descriptive links]]): =*concealers*=, the column map, =tv-char-at= | ~270 of it |
-| [[file:../initramfs/fb-browser.lisp][initramfs/fb-browser.lisp]] | =ESC CR= / =ESC TAB=, =unbind-console-alt-arrows=, the cheatsheet's "Org files" group | ~50 of it |
-| [[file:../poc/shell.lisp][poc/shell.lisp]], [[file:../poc/morphic.lisp][poc/morphic.lisp]], [[file:../initramfs/file-views.lisp][file-views.lisp]], [[file:../initramfs/desk.lisp][desk.lisp]], [[file:../host/x11.lisp][x11.lisp]] | the hooks: =org-key= first in =edit-pane-command=, =*mention-at-point*= for =M-.= / =M-,=, =*link-at-pointer*= / =link-press= for a click on a link, =*pane-opened-hooks*=, row computations through =line-row=, =text-syntax=, the desk's =(:org …)=, X's =ISO_Left_Tab= | ~40 |
+| [[file:../src/editor/org.lisp][src/editor/org.lisp]] | =lol.org=, pure: the reader ([[#reader-lol-org][The reader — =lol.org=]]), objects and links, folding as bits, the structure edits, source blocks and where their results go, =code-at= | 914 |
+| [[file:../src/editor/org-mode.lisp][src/editor/org-mode.lisp]] | the shell's side: the =:org= colourer and concealer, =subj-org=, links (a click follows), mentions, =C-c C-c=, folding in a pane, =org-key= | 882 |
+| [[file:../src/graphics/textview.lisp][src/graphics/textview.lisp]] | hidden lines ([[#folding-change-text-view][Folding — hidden lines in the text view]]): the bits, the rows, motion and drawing through them; =*syntaxes*=; hidden columns ([[#descriptive-links][Descriptive links]]): =*concealers*=, the column map, =tv-char-at= | ~270 of it |
+| [[file:../src/browser/fb-browser.lisp][src/browser/fb-browser.lisp]] | =ESC CR= / =ESC TAB=, =unbind-console-alt-arrows=, the cheatsheet's "Org files" group | ~50 of it |
+| [[file:../src/browser/shell.lisp][src/browser/shell.lisp]], [[file:../src/browser/morphic.lisp][src/browser/morphic.lisp]], [[file:../src/files/file-views.lisp][file-views.lisp]], [[file:../src/browser/desk.lisp][desk.lisp]], [[file:../host/x11.lisp][x11.lisp]] | the hooks: =org-key= first in =edit-pane-command=, =*mention-at-point*= for =M-.= / =M-,=, =*link-at-pointer*= / =link-press= for a click on a link, =*pane-opened-hooks*=, row computations through =line-row=, =text-syntax=, the desk's =(:org …)=, X's =ISO_Left_Tab= | ~40 |
 
 * 9. Out of scope, and what it would cost
 :PROPERTIES:

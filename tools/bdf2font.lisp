@@ -3,7 +3,7 @@
 ;;;;     sbcl --script tools/bdf2font.lisp IN.bdf OUT.lolf
 ;;;;
 ;;;; Why this exists (file:../doc/code-browser.org::#must-write-ourselves, file:../doc/fonts.org::#bitmap-fallback): the
-;;;; environment draws with a TrueType font (poc/ttf.lisp), and when none can be read it
+;;;; environment draws with a TrueType font (src/graphics/ttf.lisp), and when none can be read it
 ;;;; falls back to a permissive bitmap font, shipped in the cpio as /cozette.lolf
 ;;;; (initramfs.sbcl.list). For that blob we want to control the codepoint->glyph index
 ;;;; OURSELVES. PSF's implicit glyph ordering is what
@@ -11,7 +11,7 @@
 ;;;; advance width, so the font renders tight — and writes glyphs indexed by their
 ;;;; real codepoint.
 ;;;;
-;;;; The .lolf format (read by LOAD-FONT in poc/canvas.lisp):
+;;;; The .lolf format (read by LOAD-FONT in src/graphics/canvas.lisp):
 ;;;;     byte 0-1 : magic 0x4C 0x46 ("LF")
 ;;;;     byte 2   : glyph WIDTH in pixels (1..8 for the current 1-byte-per-row blitter)
 ;;;;     byte 3   : glyph HEIGHT in pixels
@@ -22,9 +22,9 @@
 ;;;; To regenerate the shipped font:
 ;;;;   curl -fsSL -o /tmp/cozette.bdf \
 ;;;;     https://github.com/slavfox/Cozette/releases/latest/download/cozette.bdf
-;;;;   sbcl --script tools/bdf2font.lisp /tmp/cozette.bdf poc/cozette.lolf
+;;;;   sbcl --script tools/bdf2font.lisp /tmp/cozette.bdf initramfs/cozette.lolf
 ;;;;
-;;;; A build-host tool: this file never ships, only the poc/cozette.lolf it wrote.
+;;;; A build-host tool: this file never ships, only the initramfs/cozette.lolf it wrote.
 
 (defun split-words (line)
   "LINE split on runs of whitespace."

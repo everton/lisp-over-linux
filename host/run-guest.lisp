@@ -13,7 +13,7 @@
 ;;;; This is PID 1, so it must never return: we draw, then park forever. It is not
 ;;;; part of the real image: host/build-poc.sh saves a throwaway lisp-init whose
 ;;;; toplevel is POC-MAIN and boots it headless in QEMU. (The real image presents
-;;;; through the same lol.fb, from initramfs/fb-browser.lisp.)
+;;;; through the same lol.fb, from src/browser/fb-browser.lisp.)
 
 (defun poc-main ()
   (format t "~&~%[poc] lisp-over-linux graphics POC — PID ~a~%" (sb-unix:unix-getpid))

@@ -9,7 +9,7 @@
 ;;;; entire architectural claim, in one file.
 ;;;;
 ;;;; Only host/run-host.lisp and host/run-guest.lisp draw it; the real browser that grew
-;;;; out of it is poc/shell.lisp and poc/morphic.lisp, and this mock is not in the image.
+;;;; out of it is src/browser/shell.lisp and src/browser/morphic.lisp, and this mock is not in the image.
 
 (defpackage :lol.scene
   (:use :cl :lol.canvas)

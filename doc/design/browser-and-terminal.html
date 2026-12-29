@@ -2,8 +2,8 @@
 <!--
   browser-and-terminal.html — how the web pane and the containerized terminal work.
   An explainer, not a spec: every claim was checked against the code on 2026-10-13
-  (initramfs/web.lisp, web-cdp.lisp, containers.lisp, lol-ct.c, pty.lisp,
-  poc/terminal.lisp, poc/terminal-pane.lisp, initramfs/fb-browser.lisp) and against
+  (src/web/web.lisp, web-cdp.lisp, containers.lisp, lol-ct.c, pty.lisp,
+  src/terminal/terminal.lisp, src/terminal/terminal-pane.lisp, src/browser/fb-browser.lisp) and against
   doc/web-browser.org, doc/terminal.org and doc/containers.org, which tell the longer
   story. Open it in the web pane (SuperL-b) or any browser. No network needed.
 -->
@@ -508,7 +508,7 @@ which is what makes it safe from a garbage-collected image.</p>
 <h3>4.2 Output: bytes → grid of cells → pixels</h3>
 <p>What bash prints is not text but a <b>stream of bytes with control sequences mixed in</b>:
 <code>ESC[1;32m</code> means "bold green", <code>ESC[2J</code> "clear the screen",
-<code>ESC[?1049h</code> "switch to the alternate screen" (vim, less). poc/terminal.lisp is a
+<code>ESC[?1049h</code> "switch to the alternate screen" (vim, less). src/terminal/terminal.lisp is a
 <b>VT engine</b>: <span class="fn">term-feed</span> takes bytes and updates a grid of cells
 (character, colours, attributes). It knows no pixels and no file descriptors, so it is tested
 on the host against output recorded from real programs.</p>
@@ -644,7 +644,7 @@ changes, only its rectangle is sent to the screen.</figcaption>
   <span class="fn">open-default-terminal</span> — SuperL-Return<br>
   <span class="fn">default-terminal-command</span> — which shell<br>
   <span class="fn">container-command-line</span> — the lol-ct argv<br>
-  initramfs/lol-ct.c — namespaces, overlays, pivot_root<br>
+  src/c/lol-ct.c — namespaces, overlays, pivot_root<br>
   <span class="fn">pty-spawn</span> — /dev/ptmx + posix_spawn<br>
   <span class="fn">terminal-service</span> — drain ready masters<br>
   <span class="fn">lol.terminal:term-feed</span> — bytes → grid<br>

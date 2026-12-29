@@ -166,7 +166,7 @@
   (check "no player left" (string= "NIL" (probe "*player*")))
   (check "the screen is the environment again, every point"
          (= 48 (row "grid points equal, back" (screen-matches-canvas "back"))))
-  ;; a video opened from the file manager plays with p (poc/file-manager.lisp)
+  ;; a video opened from the file manager plays with p (src/files/file-manager.lisp)
   (probe "(progn (new-trail (subj-file (normalize-path \"/tmp/bars.mp4\"))) t)") (sleep 1)
   (qmp-key "p") (sleep 3)
   (check "p on a video opened in the file manager plays it (the screen lent)"

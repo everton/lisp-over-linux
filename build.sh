@@ -45,14 +45,17 @@ MICRO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KERNEL="$MICRO/linux"
 SBCL="$MICRO/sbcl"
 
-INITRAMFS_DIR="$MICRO/initramfs"
+SRC_DIR="$MICRO/src"                 # everything that ships: Lisp by subject, src/c/ for the C
+INITRAMFS_DIR="$MICRO/initramfs"     # what the cpio is made of: its list, /etc, the data files
+BUILD_DIR="$MICRO/build"             # everything this script generates but iso_root/ (gitignored)
+mkdir -p "$BUILD_DIR"
 
 # registry.lisp is loaded FIRST, with a plain (load), because it defines
 # load-recording — the loader that captures each module's verbatim source into the
 # image (the code browser's definition registry; see file:doc/code-browser.org::#model-layer-unit-code). The
 # modules below are then loaded with (load-recording ...) instead of (load ...),
 # which loads them identically AND records their source.
-REGISTRY_SRC="$INITRAMFS_DIR/registry.lisp"
+REGISTRY_SRC="$SRC_DIR/image/registry.lisp"
 
 # The Lisp userland, split by concern and loaded IN THIS ORDER into the image.
 # Ordering constraints: ansi before line-editor+repl (color helpers); line-editor
@@ -60,97 +63,95 @@ REGISTRY_SRC="$INITRAMFS_DIR/registry.lisp"
 # *completer* / token-start / longest-common-prefix for Tab completion in the editor).
 # The .lisp sources are baked into lisp-init by save-lisp-and-die; they are NOT
 # shipped in the cpio (only the compiled binary is).
-# The graphics toolkit (shared with the poc/ host prototype) is baked in too, so
-# the code browser can run on /dev/fb0 from the supervisor menu. x11.lisp is NOT
-# baked — it is host-only; the guest presents via lol.fb (framebuffer).
-POC_DIR="$MICRO/poc"
+# The graphics toolkit is shared with the host runners in host/. host/x11.lisp is NOT
+# baked in: the guest presents via lol.fb (the framebuffer).
 LISP_SOURCES=(
-  "$INITRAMFS_DIR/logcount-fix.lisp" # FIRST: repairs SBCL's no-POPCNT LOGCOUNT (2.6.8+; qemu64 has
-                                     #   no POPCNT; without this, compiling arithmetic crashes the guest)
-  "$INITRAMFS_DIR/lol-home.lisp"     # ~/.lol: the ONE place naming where things are kept (lol-path),
-                                     #   and the boot-time move from the old XDG layout — before every user
-  "$POC_DIR/deflate.lisp"            # lol.deflate: DEFLATE/zlib/gzip WRITERS (gzips the last boot's logs)
-  "$INITRAMFS_DIR/session-log.lisp"  # ~/.lol/log: session log, pulse, stall watcher, crash capture,
-                                     #   per-boot archiving — early, so every later module can log
-  "$INITRAMFS_DIR/sbcl-source.lisp" # SBCL's OWN source, read from the disk on demand (the ./sbcl tree on /home)
-  "$INITRAMFS_DIR/model.lisp"       # CLOS/introspection model: classes, GFs, categories, inspector
-  "$INITRAMFS_DIR/present.lisp"      # the drill-down present protocol + commands-for (uses model)
-  "$INITRAMFS_DIR/tour.lisp"         # the guided tour (subj-tour): stops = live definitions (doc/tour.org)
-  "$INITRAMFS_DIR/examples.lisp"     # didactic CLOS specimens (COLLIDE: a real 2-axis dispatch matrix)
-  "$INITRAMFS_DIR/stage.lisp"        # the COLLIDE stage (S3b): bodies, both-ways dispatch, eql enact
-  "$INITRAMFS_DIR/worker.lisp"       # a second PROCESS that contributes a view (doc/processes.org S2)
-  "$POC_DIR/ttf.lisp"                # lol.ttf: TrueType parser + anti-aliased rasteriser (doc/fonts.org)
-  "$POC_DIR/canvas.lisp"             # pixel buffer + font + draw-string + modifier predicates
-  "$POC_DIR/textview.lisp"           # editable text view (uses canvas)
-  "$POC_DIR/widgets.lisp"            # phase 3 toolkit: panel/list/scrollbar/grid/card (uses canvas)
-  "$POC_DIR/morph.lisp"              # lol.morph: morph/world/hand, events, damage repair (doc/morphic.org)
-  "$POC_DIR/fb.lisp"                 # /dev/fb0 presenter + KD_GRAPHICS (uses canvas)
-  "$INITRAMFS_DIR/ansi.lisp"         # 16-color SGR helpers (used by line-editor + repl)
-  "$INITRAMFS_DIR/line-editor.lisp"  # the "poor man's readline" toolkit (with-raw-mode, read-escape,
-                                     #   *completer* / token-start / longest-common-prefix) — before
-                                     #   shell.lisp, which reuses them for Tab completion in the editor
-  "$POC_DIR/clipboard.lisp"          # lol.clipboard: history + PRIMARY + rectangles (doc/clipboard.org)
-  "$POC_DIR/paredit.lisp"            # lol.paredit: structural editing of Lisp, pure (doc/paredit.org)
-  "$POC_DIR/org.lisp"                # lol.org: Org's outline, folding, structure edits, pure (doc/org.org)
-  "$INITRAMFS_DIR/sysinfo.lisp"      # systray data: battery (sysfs power_supply) + clock (doc/systray.org)
-  "$POC_DIR/inflate.lisp"            # lol.inflate: DEFLATE / zlib / gzip in pure Lisp (gzip previews)
-  "$POC_DIR/image.lisp"              # lol.image: PNG/GIF/BMP/... -> canvas pixels (image previews; uses inflate)
-  "$INITRAMFS_DIR/files.lisp"        # the file system as data: lstat/readdir/rename/... via sb-unix + libc
-                                     #   (doc/file-manager.org; after sysinfo for *utc-offset*)
-  "$INITRAMFS_DIR/settings.lisp"     # ~/.lol/settings: the user's preferences, e.g. the font size (uses files)
-  "$INITRAMFS_DIR/mixer.lisp"        # the sound card's mixer over ALSA control ioctls + the volume keys (doc/screencast.org; tag #29)
-  "$INITRAMFS_DIR/file-views.lisp"   # folders & files as SUBJECTS: present/preview/commands (uses present + files)
-  "$POC_DIR/terminal.lisp"           # lol.terminal: the VT engine — bytes in, a grid of cells out (doc/terminal.org)
-  "$INITRAMFS_DIR/pty.lisp"          # pseudo-terminals via posix_spawn: a program on a pty, as a session leader
-  "$POC_DIR/shell.lisp"              # the drill-down accordion shell (uses present + canvas + textview + line-editor)
-  "$POC_DIR/file-manager.lisp"       # the file manager's keys, prompts and operations (uses shell + file-views)
-  "$POC_DIR/org-mode.lisp"           # Org files: colour, the outline subject, links, keys (uses org + shell)
-  "$INITRAMFS_DIR/runs.lisp"         # run a program, stream its output into a live pane (uses shell + ansi)
-  "$INITRAMFS_DIR/containers.lisp"   # the host's Debian as a container: lol-ct's Lisp side (doc/containers.org)
-  "$INITRAMFS_DIR/json.lisp"         # lol.json: JSON in/out, objects as a class (doc/agent.org S5)
-  "$INITRAMFS_DIR/agent-wire.lisp"   # SSE framing + a plain-http transport (until/besides http.lisp)
-  "$INITRAMFS_DIR/agent.lisp"        # the agent: conversation, Messages client, tools, approval, (ask ...)
-  "$INITRAMFS_DIR/agent-ui.lisp"     # the agent in the environment: conversation panes, C-c C-a, tick
-  "$INITRAMFS_DIR/agent-tools.lisp"  # more tools: lisp-inspect/-applicable/-backtrace, browse, web-fetch (uses agent-ui)
-  "$INITRAMFS_DIR/agent-store.lisp"  # conversations saved to ~/.lol/agent/conversations, reopened from the Spotter
-  "$POC_DIR/terminal-pane.lisp"      # SUBJ-TERMINAL: the terminal as a pane (uses shell + terminal + pty)
-  "$POC_DIR/morphic.lisp"            # the desk: the tiled shell as a morph, trail windows (uses morph + shell)
-  "$POC_DIR/overlays.lisp"           # the modal cards as morphs: Spotter, menus/halo, clipboard, value prompt
-  "$INITRAMFS_DIR/process.lisp"      # worker-main, spawn-worker, power-off
-  "$INITRAMFS_DIR/framebuffer.lisp"  # draw-alien
-  "$INITRAMFS_DIR/meminfo.lisp"      # report-memory (the "m" menu action)
-  "$INITRAMFS_DIR/fb-browser.lisp"   # run-browser-fb: the code browser on /dev/fb0 (uses shell+fb+line-editor)
-  "$INITRAMFS_DIR/keyboard-layout.lisp" # pt-BR under Right Alt, Caps Lock toggles: the host's X layouts in the console keymap (doc/input.org)
-  "$INITRAMFS_DIR/web-cdp.lisp"      # the Chrome DevTools protocol over a pipe: JSON, base64, the process
-  "$INITRAMFS_DIR/web.lisp"          # the web pane: a headless Chrome tab as a subject (uses shell+fb-browser
-                                     #   +image; doc/web-browser.org). Chrome itself comes from the host's disk
-  "$INITRAMFS_DIR/worker-live.lisp"  # a LIVE second process: handles, (:invalidate h), a pipe in the poll
-                                     #   (uses worker + shell + fb-browser's services + web-cdp's set-nonblocking)
-  "$INITRAMFS_DIR/sandbox.lisp"      # Accept tries the definition in a child first (uses worker-live's wire)
-  "$INITRAMFS_DIR/repl.lisp"         # run-repl (uses line-editor)
-  "$INITRAMFS_DIR/net.lisp"          # interface ioctls + TCP REPL (uses repl + sb-bsd-sockets)
-  "$INITRAMFS_DIR/dhcp.lisp"         # DHCP client, the LEASE object, default route, netd renewals (uses net)
-  "$INITRAMFS_DIR/dns.lisp"          # stub resolver: resolve-host, TTL cache, /etc/resolv.conf (uses dhcp)
-  "$INITRAMFS_DIR/sntp.lisp"         # SNTP: clock drift, stepped through lol-rootd (uses dns)
-  "$INITRAMFS_DIR/backlight.lisp"    # the panel's brightness through lol-rootd + the F6/F7 keys (uses sntp's sigqueue; tag #34)
-  "$INITRAMFS_DIR/tls.lisp"          # HTTPS crypto: the HOST's libssl, loaded at RUNTIME only
-  "$INITRAMFS_DIR/http.lisp"         # HTTP/1.1 client: http-request, chunked, redirects (uses dns + tls)
-  "$INITRAMFS_DIR/wifi.lisp"         # Wi-Fi: rfkill, the HOST's wpa_supplicant, its control socket (uses dhcp)
-  "$INITRAMFS_DIR/net-views.lisp"    # the network as a subject: SuperL-n, the Spotter (uses shell + wifi)
-  "$INITRAMFS_DIR/player.lisp"       # play a video with the HOST's mplayer, the screen lent (file:doc/screencast.org::#playback-host-s-player)
-  "$INITRAMFS_DIR/pdf.lisp"          # a PDF's pages (the host's pdftoppm in the container) and its text (doc/file-manager.org)
-  "$INITRAMFS_DIR/damage-log.lisp"   # the screen as a log of rects: written while recording, replayed after (file:doc/screencast.org::#damage-log)
-  "$INITRAMFS_DIR/recorder.lisp"     # screencasts: the canvas + the mic into the host's ffmpeg (doc/screencast.org)
-  "$INITRAMFS_DIR/journal.lisp"      # every Accept appended to ~/.lol/journal/changes.lisp, replayed
-                                     #   at boot, + the journal view (doc/session-persistence.org)
-  "$INITRAMFS_DIR/file-out.lisp"     # write live edits back into the checkout's .lisp files (uses journal)
-  "$INITRAMFS_DIR/desk.lisp"         # the desk: tabs + Workspace text saved/restored (uses every subject)
-  "$INITRAMFS_DIR/update.lisp"       # SuperL-q "Install the new build and restart": stage, lol-rootd, kexec
-  "$INITRAMFS_DIR/git.lisp"          # a git repository as a subject: status, diffs, history, commit (doc/git.org)
-  "$INITRAMFS_DIR/libraries.lisp"    # third-party libraries at runtime: (quickload "x"), kept across boots, the view
-  "$INITRAMFS_DIR/lock.lisp"         # the stage screensaver, the screen lock (Debian password via lol-rootd), idle blanking
-  "$INITRAMFS_DIR/power.lisp"        # suspend to idle (tag #35), the lid and power buttons, the battery running low
-  "$INITRAMFS_DIR/supervisor.lisp"   # the menu loop + init-toplevel (entry)
+  "$SRC_DIR/system/logcount-fix.lisp"        # FIRST: repairs SBCL's no-POPCNT LOGCOUNT (2.6.8+; qemu64 has
+                                             #   no POPCNT; without this, compiling arithmetic crashes the guest)
+  "$SRC_DIR/system/lol-home.lisp"            # ~/.lol: the ONE place naming where things are kept (lol-path),
+                                             #   and the boot-time move from the old XDG layout — before every user
+  "$SRC_DIR/formats/deflate.lisp"            # lol.deflate: DEFLATE/zlib/gzip WRITERS (gzips the last boot's logs)
+  "$SRC_DIR/system/session-log.lisp"         # ~/.lol/log: session log, pulse, stall watcher, crash capture,
+                                             #   per-boot archiving — early, so every later module can log
+  "$SRC_DIR/image/sbcl-source.lisp"          # SBCL's OWN source, read from the disk on demand (the ./sbcl tree on /home)
+  "$SRC_DIR/image/model.lisp"                # CLOS/introspection model: classes, GFs, categories, inspector
+  "$SRC_DIR/browser/present.lisp"            # the drill-down present protocol + commands-for (uses model)
+  "$SRC_DIR/browser/tour.lisp"               # the guided tour (subj-tour): stops = live definitions (doc/tour.org)
+  "$SRC_DIR/browser/examples.lisp"           # didactic CLOS specimens (COLLIDE: a real 2-axis dispatch matrix)
+  "$SRC_DIR/browser/stage.lisp"              # the COLLIDE stage (S3b): bodies, both-ways dispatch, eql enact
+  "$SRC_DIR/browser/worker.lisp"             # a second PROCESS that contributes a view (doc/processes.org S2)
+  "$SRC_DIR/graphics/ttf.lisp"               # lol.ttf: TrueType parser + anti-aliased rasteriser (doc/fonts.org)
+  "$SRC_DIR/graphics/canvas.lisp"            # pixel buffer + font + draw-string + modifier predicates
+  "$SRC_DIR/graphics/textview.lisp"          # editable text view (uses canvas)
+  "$SRC_DIR/graphics/widgets.lisp"           # phase 3 toolkit: panel/list/scrollbar/grid/card (uses canvas)
+  "$SRC_DIR/graphics/morph.lisp"             # lol.morph: morph/world/hand, events, damage repair (doc/morphic.org)
+  "$SRC_DIR/graphics/fb.lisp"                # /dev/fb0 presenter + KD_GRAPHICS (uses canvas)
+  "$SRC_DIR/editor/ansi.lisp"                # 16-color SGR helpers (used by line-editor + repl)
+  "$SRC_DIR/editor/line-editor.lisp"         # the "poor man's readline" toolkit (with-raw-mode, read-escape,
+                                             #   *completer* / token-start / longest-common-prefix) — before
+                                             #   shell.lisp, which reuses them for Tab completion in the editor
+  "$SRC_DIR/editor/clipboard.lisp"           # lol.clipboard: history + PRIMARY + rectangles (doc/clipboard.org)
+  "$SRC_DIR/editor/paredit.lisp"             # lol.paredit: structural editing of Lisp, pure (doc/paredit.org)
+  "$SRC_DIR/editor/org.lisp"                 # lol.org: Org's outline, folding, structure edits, pure (doc/org.org)
+  "$SRC_DIR/system/sysinfo.lisp"             # systray data: battery (sysfs power_supply) + clock (doc/systray.org)
+  "$SRC_DIR/formats/inflate.lisp"            # lol.inflate: DEFLATE / zlib / gzip in pure Lisp (gzip previews)
+  "$SRC_DIR/formats/image.lisp"              # lol.image: PNG/GIF/BMP/... -> canvas pixels (image previews; uses inflate)
+  "$SRC_DIR/files/files.lisp"                # the file system as data: lstat/readdir/rename/... via sb-unix + libc
+                                             #   (doc/file-manager.org; after sysinfo for *utc-offset*)
+  "$SRC_DIR/system/settings.lisp"            # ~/.lol/settings: the user's preferences, e.g. the font size (uses files)
+  "$SRC_DIR/system/mixer.lisp"               # the sound card's mixer over ALSA control ioctls + the volume keys (doc/screencast.org; tag #29)
+  "$SRC_DIR/files/file-views.lisp"           # folders & files as SUBJECTS: present/preview/commands (uses present + files)
+  "$SRC_DIR/terminal/terminal.lisp"          # lol.terminal: the VT engine — bytes in, a grid of cells out (doc/terminal.org)
+  "$SRC_DIR/terminal/pty.lisp"               # pseudo-terminals via posix_spawn: a program on a pty, as a session leader
+  "$SRC_DIR/browser/shell.lisp"              # the drill-down accordion shell (uses present + canvas + textview + line-editor)
+  "$SRC_DIR/files/file-manager.lisp"         # the file manager's keys, prompts and operations (uses shell + file-views)
+  "$SRC_DIR/editor/org-mode.lisp"            # Org files: colour, the outline subject, links, keys (uses org + shell)
+  "$SRC_DIR/terminal/runs.lisp"              # run a program, stream its output into a live pane (uses shell + ansi)
+  "$SRC_DIR/terminal/containers.lisp"        # the host's Debian as a container: lol-ct's Lisp side (doc/containers.org)
+  "$SRC_DIR/formats/json.lisp"               # lol.json: JSON in/out, objects as a class (doc/agent.org S5)
+  "$SRC_DIR/agent/agent-wire.lisp"           # SSE framing + a plain-http transport (until/besides http.lisp)
+  "$SRC_DIR/agent/agent.lisp"                # the agent: conversation, Messages client, tools, approval, (ask ...)
+  "$SRC_DIR/agent/agent-ui.lisp"             # the agent in the environment: conversation panes, C-c C-a, tick
+  "$SRC_DIR/agent/agent-tools.lisp"          # more tools: lisp-inspect/-applicable/-backtrace, browse, web-fetch (uses agent-ui)
+  "$SRC_DIR/agent/agent-store.lisp"          # conversations saved to ~/.lol/agent/conversations, reopened from the Spotter
+  "$SRC_DIR/terminal/terminal-pane.lisp"     # SUBJ-TERMINAL: the terminal as a pane (uses shell + terminal + pty)
+  "$SRC_DIR/browser/morphic.lisp"            # the desk: the tiled shell as a morph, trail windows (uses morph + shell)
+  "$SRC_DIR/browser/overlays.lisp"           # the modal cards as morphs: Spotter, menus/halo, clipboard, value prompt
+  "$SRC_DIR/system/process.lisp"             # worker-main, spawn-worker, power-off
+  "$SRC_DIR/graphics/framebuffer.lisp"       # draw-alien
+  "$SRC_DIR/system/meminfo.lisp"             # report-memory (the "m" menu action)
+  "$SRC_DIR/browser/fb-browser.lisp"         # run-browser-fb: the code browser on /dev/fb0 (uses shell+fb+line-editor)
+  "$SRC_DIR/system/keyboard-layout.lisp"     # pt-BR under Right Alt, Caps Lock toggles: the host's X layouts in the console keymap (doc/input.org)
+  "$SRC_DIR/web/web-cdp.lisp"                # the Chrome DevTools protocol over a pipe: JSON, base64, the process
+  "$SRC_DIR/web/web.lisp"                    # the web pane: a headless Chrome tab as a subject (uses shell+fb-browser
+                                             #   +image; doc/web-browser.org). Chrome itself comes from the host's disk
+  "$SRC_DIR/browser/worker-live.lisp"        # a LIVE second process: handles, (:invalidate h), a pipe in the poll
+                                             #   (uses worker + shell + fb-browser's services + web-cdp's set-nonblocking)
+  "$SRC_DIR/image/sandbox.lisp"              # Accept tries the definition in a child first (uses worker-live's wire)
+  "$SRC_DIR/editor/repl.lisp"                # run-repl (uses line-editor)
+  "$SRC_DIR/net/net.lisp"                    # interface ioctls + TCP REPL (uses repl + sb-bsd-sockets)
+  "$SRC_DIR/net/dhcp.lisp"                   # DHCP client, the LEASE object, default route, netd renewals (uses net)
+  "$SRC_DIR/net/dns.lisp"                    # stub resolver: resolve-host, TTL cache, /etc/resolv.conf (uses dhcp)
+  "$SRC_DIR/net/sntp.lisp"                   # SNTP: clock drift, stepped through lol-rootd (uses dns)
+  "$SRC_DIR/system/backlight.lisp"           # the panel's brightness through lol-rootd + the F6/F7 keys (uses sntp's sigqueue; tag #34)
+  "$SRC_DIR/net/tls.lisp"                    # HTTPS crypto: the HOST's libssl, loaded at RUNTIME only
+  "$SRC_DIR/net/http.lisp"                   # HTTP/1.1 client: http-request, chunked, redirects (uses dns + tls)
+  "$SRC_DIR/net/wifi.lisp"                   # Wi-Fi: rfkill, the HOST's wpa_supplicant, its control socket (uses dhcp)
+  "$SRC_DIR/net/net-views.lisp"              # the network as a subject: SuperL-n, the Spotter (uses shell + wifi)
+  "$SRC_DIR/video/player.lisp"               # play a video with the HOST's mplayer, the screen lent (file:doc/screencast.org::#playback-host-s-player)
+  "$SRC_DIR/files/pdf.lisp"                  # a PDF's pages (the host's pdftoppm in the container) and its text (doc/file-manager.org)
+  "$SRC_DIR/video/damage-log.lisp"           # the screen as a log of rects: written while recording, replayed after (file:doc/screencast.org::#damage-log)
+  "$SRC_DIR/video/recorder.lisp"             # screencasts: the canvas + the mic into the host's ffmpeg (doc/screencast.org)
+  "$SRC_DIR/image/journal.lisp"              # every Accept appended to ~/.lol/journal/changes.lisp, replayed
+                                             #   at boot, + the journal view (doc/session-persistence.org)
+  "$SRC_DIR/image/file-out.lisp"             # write live edits back into the checkout's .lisp files (uses journal)
+  "$SRC_DIR/browser/desk.lisp"               # the desk: tabs + Workspace text saved/restored (uses every subject)
+  "$SRC_DIR/system/update.lisp"              # SuperL-q "Install the new build and restart": stage, lol-rootd, kexec
+  "$SRC_DIR/files/git.lisp"                  # a git repository as a subject: status, diffs, history, commit (doc/git.org)
+  "$SRC_DIR/image/libraries.lisp"            # third-party libraries at runtime: (quickload "x"), kept across boots, the view
+  "$SRC_DIR/browser/lock.lisp"               # the stage screensaver, the screen lock (Debian password via lol-rootd), idle blanking
+  "$SRC_DIR/system/power.lisp"               # suspend to idle (tag #35), the lid and power buttons, the battery running low
+  "$SRC_DIR/system/supervisor.lisp"          # the menu loop + init-toplevel (entry)
 )
 ISO_ROOT="$MICRO/iso_root"
 CPIO_OUT="$ISO_ROOT/initramfs.cpio"
@@ -222,7 +223,7 @@ if [ ! -e "$GEN_INIT_CPIO" ] && [ -e "$GEN_INIT_CPIO.c" ]; then
   cc -O2 -o "$GEN_INIT_CPIO" "$GEN_INIT_CPIO.c"
 fi
 for f in "$GEN_INIT_CPIO" "$SBCL_RUNTIME" "$SBCL_CORE" \
-         "$INITRAMFS_DIR/preinit.c" "$INITRAMFS_DIR/lol-ct.c" "$REGISTRY_SRC" "${LISP_SOURCES[@]}" \
+         "$SRC_DIR/c/preinit.c" "$SRC_DIR/c/lol-ct.c" "$REGISTRY_SRC" "${LISP_SOURCES[@]}" \
          "$INITRAMFS_DIR/initramfs.sbcl.list"; do
   [ -e "$f" ] || { echo "ERROR: missing required input: $f" >&2; exit 1; }
 done
@@ -230,7 +231,7 @@ command -v musl-gcc >/dev/null || { echo "ERROR: musl-gcc not found (apt install
 
 # ---- 1. the C preinit (musl static, a few KB) ------------------------------
 say "Building preinit (musl static C)"
-musl-gcc -static -O2 -s -o "$INITRAMFS_DIR/preinit" "$INITRAMFS_DIR/preinit.c"
+musl-gcc -static -O2 -s -o "$BUILD_DIR/preinit" "$SRC_DIR/c/preinit.c"
 
 # ---- 1b. lol-ct, the container helper (musl static, like preinit) ----------
 # Runs a command inside the host's own Debian, in user+mount+pid+uts namespaces
@@ -238,7 +239,7 @@ musl-gcc -static -O2 -s -o "$INITRAMFS_DIR/preinit" "$INITRAMFS_DIR/preinit.c"
 # program because unshare(CLONE_NEWUSER) refuses a multithreaded caller — which
 # our Lisp PID 1 is.
 say "Building lol-ct (musl static C)"
-musl-gcc -static -O2 -s -o "$INITRAMFS_DIR/lol-ct" "$INITRAMFS_DIR/lol-ct.c"
+musl-gcc -static -O2 -s -o "$BUILD_DIR/lol-ct" "$SRC_DIR/c/lol-ct.c"
 
 # ---- 2. the SBCL image with the supervisor baked in ------------------------
 say "Building lisp-init (SBCL save-lisp-and-die)"
@@ -257,7 +258,7 @@ printf '(load "%s")\n' "$REGISTRY_SRC" >> "$BUILD_LISP"   # defines load-recordi
 # Third-party libraries (doc/libraries.org): Quicklisp from the checkout's
 # sources/quicklisp/ (./deps.sh quicklisp), the systems libraries.lisp names, loaded
 # BEFORE our modules so a module may use them. No Quicklisp: a warning, not a failure.
-printf '(load-recording "%s")\n' "$INITRAMFS_DIR/quicklisp.lisp" >> "$BUILD_LISP"
+printf '(load-recording "%s")\n' "$SRC_DIR/image/quicklisp.lisp" >> "$BUILD_LISP"
 printf '%s\n' '(if (quicklisp-installed-p) (load-baked-libraries) (format t "~&WARNING: no Quicklisp in ~a - libraries.lisp not baked (./deps.sh quicklisp)~%%" (quicklisp-home)))' >> "$BUILD_LISP"
 # ONE compilation unit around every module: a call to a function defined in a later
 # file (or further down the same one) is not reported file by file — about 350
@@ -285,7 +286,7 @@ printf '(setf *build-stamp* "%s")\n' "$BUILD_STAMP" >> "$BUILD_LISP"
 # (iso_root/, update.lisp: SuperL-q "Install the new build and restart").
 printf '(setf *build-root* "%s/")\n' "$MICRO" >> "$BUILD_LISP"
 cat >> "$BUILD_LISP" <<LISP
-(sb-ext:save-lisp-and-die "$INITRAMFS_DIR/lisp-init"
+(sb-ext:save-lisp-and-die "$BUILD_DIR/lisp-init"
   :executable t :toplevel #'init-toplevel)
 LISP
 # --no-userinit --no-sysinit so a personal ~/.sbclrc (quicklisp) can't interfere.
@@ -301,13 +302,13 @@ SBCL_HOME="$SBCL/obj/sbcl-home" "$SBCL_RUNTIME" --core "$SBCL_CORE" \
 # cpio already ships). lol.image loads it lazily from /usr/lib/lol/; without it,
 # every pure-Lisp format still decodes and JPEG says why it cannot.
 say "Building libstbi.so (stb_image shim)"
-"$POC_DIR/build-stbi.sh" "$POC_DIR/out"
+"$SRC_DIR/c/build-stbi.sh" "$BUILD_DIR"
 
 # ---- 2a'. the outline font: a monospace TrueType file from THIS host ---------
-# The environment draws text with a pure-Lisp TrueType rasteriser (poc/ttf.lisp,
+# The environment draws text with a pure-Lisp TrueType rasteriser (src/graphics/ttf.lisp,
 # doc/fonts.org), so it needs a .ttf — and the build host has plenty. Like firmware,
 # the font is someone else's work and is never committed: it is copied from the host
-# into the (gitignored) initramfs/mono.ttf and from there into the cpio at
+# into the (gitignored) build/mono.ttf and from there into the cpio at
 # /usr/share/lol/mono.ttf. LOL_FONT=/path/to/font.ttf chooses one; the default is
 # Cascadia Mono NF (Debian's fonts-cascadia-code; SIL OFL — README.org): Cascadia
 # Mono with the Nerd Font icons built in, the face the host's kitty uses. Else DejaVu
@@ -316,7 +317,7 @@ say "Building libstbi.so (stb_image shim)"
 # draws its default instance, Regular. No TrueType file at all is not fatal: an
 # EMPTY mono.ttf ships, the image fails to parse it and falls back to the committed
 # Cozette bitmap.
-FONT_OUT="$INITRAMFS_DIR/mono.ttf"
+FONT_OUT="$BUILD_DIR/mono.ttf"
 if [ -z "${LOL_FONT:-}" ]; then
   for cand in /usr/share/fonts/truetype/cascadia-code/CascadiaMonoNF.ttf \
               /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf \
@@ -341,7 +342,7 @@ fi
 # LOL_SYMBOL_FONT=/path/to/font.ttf chooses it (=none ships nothing); the default is
 # Symbols Nerd Font Mono (MIT — kitty bundles it, outside fontconfig's dirs), else
 # whatever fontconfig says covers U+E5FF (eza's folder icon), a "Symbols" face first.
-SYMBOL_OUT="$INITRAMFS_DIR/symbols.ttf"
+SYMBOL_OUT="$BUILD_DIR/symbols.ttf"
 if [ -z "${LOL_SYMBOL_FONT:-}" ]; then
   old_ifs=$IFS; IFS=$'\n'              # font file names may hold spaces
   for cand in /usr/lib/kitty/fonts/SymbolsNerdFontMono-Regular.ttf \
@@ -386,7 +387,7 @@ if [ "$LOL_DISK" = "UUID=" ] && [ -r /etc/fstab ]; then
 fi
 [ "$LOL_DISK" = "UUID=" ] && LOL_DISK=none
 printf '# generated by build.sh — see doc/storage.org\nuser=%s\ndisk=%s\n' \
-  "$LOL_USER" "$LOL_DISK" > "$INITRAMFS_DIR/lol.conf"
+  "$LOL_USER" "$LOL_DISK" > "$BUILD_DIR/lol.conf"
 say "lol.conf: user=$LOL_USER disk=$LOL_DISK"
 
 # ---- 2c. Wi-Fi firmware, copied from the HOST — never committed -------------
@@ -416,7 +417,7 @@ say "lol.conf: user=$LOL_USER disk=$LOL_DISK"
 LOL_WIFI_FIRMWARE="${LOL_WIFI_FIRMWARE:-1}"
 LOL_WIFI_CARD="${LOL_WIFI_CARD:-auto}"
 HOST_FIRMWARE="${LOL_HOST_FIRMWARE:-/lib/firmware}"
-FW_LIST="$INITRAMFS_DIR/firmware.list"          # generated, gitignored
+FW_LIST="$BUILD_DIR/firmware.list"          # generated, gitignored
 : > "$FW_LIST"
 if [ "$LOL_WIFI_CARD" = auto ]; then
   LOL_WIFI_CARD=none
@@ -462,7 +463,7 @@ fi
 
 # ---- 3. pack the initramfs cpio (no root needed) ---------------------------
 # Run from $MICRO so the *relative* source paths in initramfs.sbcl.list
-# (initramfs/preinit, …) resolve against the project root — keeps the list
+# (build/preinit, …) resolve against the project root — keeps the list
 # free of any machine-specific absolute path. The firmware fragment (2c) is
 # appended: its paths are the build host's own /lib/firmware, by nature.
 say "Packing initramfs.cpio (gen_init_cpio)"
@@ -492,9 +493,9 @@ printf '(:stamp "%s" :bzimage %s :initramfs %s)\n' "$BUILD_STAMP" \
 
 # ---- summary ---------------------------------------------------------------
 say "Build done"
-printf '  %-28s %s bytes\n' "preinit"        "$(stat -c%s "$INITRAMFS_DIR/preinit")"
-printf '  %-28s %s bytes\n' "lol-ct"         "$(stat -c%s "$INITRAMFS_DIR/lol-ct")"
-printf '  %-28s %s bytes\n' "lisp-init"      "$(stat -c%s "$INITRAMFS_DIR/lisp-init")"
+printf '  %-28s %s bytes\n' "preinit"        "$(stat -c%s "$BUILD_DIR/preinit")"
+printf '  %-28s %s bytes\n' "lol-ct"         "$(stat -c%s "$BUILD_DIR/lol-ct")"
+printf '  %-28s %s bytes\n' "lisp-init"      "$(stat -c%s "$BUILD_DIR/lisp-init")"
 printf '  %-28s %s bytes\n' "initramfs.cpio" "$(stat -c%s "$CPIO_OUT")"
 printf '  %-28s %s bytes\n' "bootx64.efi"    "$(stat -c%s "$BOOTX64")"
 [ "$DO_KERNEL" -eq 0 ] && echo "  (kernel NOT rebuilt — pass --kernel if you changed kernel config)"
@@ -549,7 +550,7 @@ if [ "$DO_INTERACTIVE" -eq 1 ]; then
       echo "note: QEMU_ZOOM=fit needs the gtk backend; sdl scales via its own window resize." >&2
     fi
   fi
-  VARS="$MICRO/ovmf_vars_test.fd"
+  VARS="$BUILD_DIR/ovmf_vars_test.fd"
 
   [ -e "$OVMF_CODE" ] || { echo "ERROR: OVMF not found: $OVMF_CODE (apt install ovmf)" >&2; exit 1; }
   # gtk/sdl need a graphical session; warn early instead of a cryptic QEMU abort.
@@ -579,9 +580,9 @@ fi
 # ---- 5b. (optional) boot it HEADLESS in QEMU and grab a screenshot ----------
 if [ "$DO_RUN" -eq 1 ]; then
   WAIT="${QEMU_WAIT:-50}"
-  VARS="$MICRO/ovmf_vars_test.fd"
-  SERIAL="$MICRO/serial.log"
-  SHOT_PPM="$MICRO/screen.ppm"; SHOT_PNG="$MICRO/screen.png"
+  VARS="$BUILD_DIR/ovmf_vars_test.fd"
+  SERIAL="$BUILD_DIR/serial.log"
+  SHOT_PPM="$BUILD_DIR/screen.ppm"; SHOT_PNG="$BUILD_DIR/screen.png"
   QMP="/tmp/micro-qmp.sock"
 
   [ -e "$OVMF_CODE" ] || { echo "ERROR: OVMF not found: $OVMF_CODE (apt install ovmf)" >&2; exit 1; }

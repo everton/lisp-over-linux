@@ -38,7 +38,7 @@ a plain SBCL on the host, a rendered frame, the docs' own checkers, and a booted
 <h2>Pick the cheapest check that can fail</h2>
 <table>
   <tr><th>You changed…</th><th>Run</th><th>Time</th><th>What it proves</th></tr>
-  <tr><td>a pure module (clipboard, files, image, sysinfo, undo)</td><td><code>sbcl --script poc/NAME-test.lisp</code></td><td>seconds</td><td>the data layer, on the host, in a scratch directory</td></tr>
+  <tr><td>a pure module (clipboard, files, image, sysinfo, undo)</td><td><code>sbcl --script tests/host/NAME-test.lisp</code></td><td>seconds</td><td>the data layer, on the host, in a scratch directory</td></tr>
   <tr><td>anything you can see</td><td><code>sbcl --script tools/render-frame.lisp SUBJECT -k "keys"</code></td><td>~1-3 s</td><td>the exact pixels the guest would show (same canvas, same code)</td></tr>
   <tr><td>a doc</td><td><code>./tools/check-links.sh --quiet</code></td><td>seconds</td><td>every <code>[[file:…]]</code> link and <code>::anchor</code> resolves</td></tr>
   <tr><td>code this guide points at</td><td><code>sbcl --script doc/guide/regen.lisp</code></td><td>~2 s</td><td>every <code>file:line</code> here still names a real definition; the module map is current</td></tr>
@@ -58,7 +58,7 @@ a plain SBCL on the host, a rendered frame, the docs' own checkers, and a booted
 </ul>
 
 <h3>render-frame</h3>
-<p><a class="ref" data-ref="tools/render-frame.lisp#parse-subject" href="../../tools/render-frame.lisp"><code>parse-subject</code><span class="loc">tools/render-frame.lisp:255</span></a> lists the subjects it can open (<code>-h</code> prints
+<p><a class="ref" data-ref="tools/render-frame.lisp#parse-subject" href="../../tools/render-frame.lisp"><code>parse-subject</code><span class="loc">tools/render-frame.lisp:254</span></a> lists the subjects it can open (<code>-h</code> prints
 them). It loads most of the stack in build order, but not <code>fb.lisp</code>, <code>fb-browser.lisp</code>, the network modules
 or the supervisor. In a rendered frame those modules' definitions show as "not in this image". That is expected.
 Convert the PPM with <code>sbcl --script tools/ppm2png.lisp in.ppm out.png</code>.</p>

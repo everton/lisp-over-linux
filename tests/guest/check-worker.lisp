@@ -2,7 +2,7 @@
 ;;;;
 ;;;;     sbcl --script tests/guest/check-worker.lisp        ; exits 0 if all assertions pass
 ;;;;
-;;;; initramfs/worker.lisp claims something that is easy to fake and easy to break
+;;;; src/browser/worker.lisp claims something that is easy to fake and easy to break
 ;;;; silently: that the view on screen was computed somewhere else. On the host
 ;;;; there is no /sbin/lisp to exec, so CALL-WORKER falls back to running the job
 ;;;; in-process — which is the right behaviour, and which means *every host test of
@@ -127,7 +127,7 @@
   (sandbox-checks)
   t)
 
-;;; ---- the LIVE worker (initramfs/worker-live.lisp) ----------------------------
+;;; ---- the LIVE worker (src/browser/worker-live.lisp) ----------------------------
 ;;; Everything below is asked over the net REPL and NO KEY IS EVER SENT — this
 ;;; script does not even open the QMP channel. A pane opened from the REPL thread
 ;;; joins the loop's poll at its next wake (the systray's clock wakes it once a
@@ -240,7 +240,7 @@
     (check "a worker no pane shows is told to quit" (eql live 0))
     (check "... and reaped (no zombie)" (eql zombies 0))))
 
-;;; ---- the Accept sandbox (initramfs/sandbox.lisp) ------------------------------
+;;; ---- the Accept sandbox (src/image/sandbox.lisp) ------------------------------
 ;;; The dangerous probes here are dangerous for real: if the sandbox failed, the
 ;;; (sb-ext:exit) one would end PID 1 and panic the kernel, and every probe after it
 ;;; would come back "?". That is the point — the assertion is that it does not.

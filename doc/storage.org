@@ -87,14 +87,14 @@ which always starts 1024 bytes into the partition:
 | =0x68=               |   16 | filesystem UUID                |
 | =0x78=               |   16 | volume label                   |
 
-- *Read the superblock.* [[file:../initramfs/preinit.c::static struct ext_id read_ext_id][=read_ext_id=]] =pread=s 256 bytes at offset 1024 of each
+- *Read the superblock.* [[file:../src/c/preinit.c::static struct ext_id read_ext_id][=read_ext_id=]] =pread=s 256 bytes at offset 1024 of each
   =/dev/<name>= listed in =/sys/class/block= (every disk and partition the kernel
   found), checks the magic and formats the UUID.
-- *Retry for probing.* [[file:../initramfs/preinit.c::static int find_disk][=find_disk=]] retries for ~8 s, because NVMe and USB
+- *Retry for probing.* [[file:../src/c/preinit.c::static int find_disk][=find_disk=]] retries for ~8 s, because NVMe and USB
   controllers probe *asynchronously*: =/init= can start before the partition's
   device node exists.
 - *Only if a controller exists.* It waits only if a controller that could carry
-  the disk is there ([[file:../initramfs/preinit.c::static int storage_controller_present][=storage_controller_present=]]: a PCI device of class
+  the disk is there ([[file:../src/c/preinit.c::static int storage_controller_present][=storage_controller_present=]]: a PCI device of class
   =0x010802= — NVMe — or virtio-blk, vendor =0x1af4=), so a diskless QEMU boot
   doesn't stall 8 s. PCI enumeration, unlike disk probing, finishes before =/init=
   runs. QEMU's q35 always carries an AHCI controller (class =0x0106=); we have no
@@ -126,7 +126,7 @@ disk=UUID=<uuid of the fs holding $HOME>     (findmnt -no UUID -T $HOME)
 :CUSTOM_ID: mount-layout-host-s
 :END:
 
-[[file:../initramfs/preinit.c::static int mount_storage][=mount_storage=]] does three =mount(2)= calls:
+[[file:../src/c/preinit.c::static int mount_storage][=mount_storage=]] does three =mount(2)= calls:
 
 1. =mount(dev, "/mnt/host", "ext4", MS_NOSUID|MS_NODEV)= — the whole host root,
    read-write. =nosuid= means a setuid binary on that disk can't make anyone root
@@ -176,17 +176,17 @@ userland (=grep= for =ioctl=, =reboot=, =bind=, =/dev/=) gives five:
 
 | Capability             | Used by                                              |
 |------------------------+------------------------------------------------------|
-| =CAP_SYS_BOOT=         | =reboot(2)= — the power-off ([[file:../initramfs/process.lisp::defun power-off][process.lisp]])           |
-| =CAP_NET_ADMIN=        | =SIOCSIFADDR= / =SIOCSIFFLAGS= — eth0 up ([[file:../initramfs/net.lisp][net.lisp]])  |
-| =CAP_NET_RAW=          | =SO_BINDTODEVICE= on the DHCP socket ([[file:../initramfs/dhcp.lisp][dhcp.lisp]])     |
+| =CAP_SYS_BOOT=         | =reboot(2)= — the power-off ([[file:../src/system/process.lisp::defun power-off][process.lisp]])           |
+| =CAP_NET_ADMIN=        | =SIOCSIFADDR= / =SIOCSIFFLAGS= — eth0 up ([[file:../src/net/net.lisp][net.lisp]])  |
+| =CAP_NET_RAW=          | =SO_BINDTODEVICE= on the DHCP socket ([[file:../src/net/dhcp.lisp][dhcp.lisp]])     |
 | =CAP_NET_BIND_SERVICE= | binding UDP port 68 (< 1024) for DHCP                |
-| =CAP_SYS_TTY_CONFIG=   | =KDSETMODE= (=KD_GRAPHICS=) on =/dev/tty0= ([[file:../poc/fb.lisp][fb.lisp]]) |
+| =CAP_SYS_TTY_CONFIG=   | =KDSETMODE= (=KD_GRAPHICS=) on =/dev/tty0= ([[file:../src/graphics/fb.lisp][fb.lisp]]) |
 
 Deliberately not kept: =CAP_DAC_OVERRIDE= (ignore file permissions),
 =CAP_DAC_READ_SEARCH=, =CAP_CHOWN=, =CAP_FOWNER=, =CAP_SYS_ADMIN= (mount and much
 else). Without those, file access is checked exactly as for the user.
 
-** The sequence ([[file:../initramfs/preinit.c::static int become_user][=become_user=]])
+** The sequence ([[file:../src/c/preinit.c::static int become_user][=become_user=]])
 
 Capabilities normally vanish across =execve()= for a non-root program, and we
 must =exec= the Lisp. The *ambient* set (Linux 4.3) exists for this: a capability
@@ -205,7 +205,7 @@ permitted + effective.
    =HOME=, =USER=, =LOL_ROOTD_PID= set and the cwd at =$HOME=.
 
 The user's uid, gid, home and groups come from the *host's* =/etc/passwd= and
-=/etc/group= through =/mnt/host= ([[file:../initramfs/preinit.c::static struct user lookup_user][=lookup_user=]]). Our initramfs has no passwd
+=/etc/group= through =/mnt/host= ([[file:../src/c/preinit.c::static struct user lookup_user][=lookup_user=]]). Our initramfs has no passwd
 file because nobody logs in to it; the uid that owns the files is whatever the
 host says.
 
@@ -240,7 +240,7 @@ container makes happens inside one. Across that boundary (verified by
 =devtmpfs= creates nodes root-owned (=fb0= and =input/event*= are 0600). The Lisp
 opens =/dev/fb0= and =/dev/tty0= read-write and =/dev/input/event*= read-only, so
 preinit chowns =fb*=, =tty*= and =input/event*= to the user before dropping
-([[file:../initramfs/preinit.c::static void give_devices][=give_devices=]]). The kernel already opened =/dev/console= as our fds 0–2, so the
+([[file:../src/c/preinit.c::static void give_devices][=give_devices=]]). The kernel already opened =/dev/console= as our fds 0–2, so the
 console keyboard needs nothing.
 
 Preinit hands over a few more things:
@@ -280,7 +280,7 @@ Two jobs need root /after/ the drop, and the user may do neither:
   measurable and needs no netlink socket.
 - *A clean shutdown.* On =SIGUSR1= it =sync=s and remounts the filesystem
   read-only (=MS_REMOUNT|MS_RDONLY= without =MS_BIND= changes the /superblock/, so
-  =/home= and =/mnt/host= both go ro). The Lisp's [[file:../initramfs/process.lisp::defun release-disk][=release-disk=]] sends the signal
+  =/home= and =/mnt/host= both go ro). The Lisp's [[file:../src/system/process.lisp::defun release-disk][=release-disk=]] sends the signal
   (pid from =$LOL_ROOTD_PID=), waits up to 3 s for =/proc/mounts= to show =/home=
   read-only, then calls =reboot(2)=. Without this, ext4 is left marked "mounted"
   and the host replays the journal at its next boot — harmless, but not clean.
@@ -303,12 +303,12 @@ password check (45), which is why it has its own section below:
 | Signal  | Request                                    | Handler / details                                                         |
 |---------+--------------------------------------------+---------------------------------------------------------------------------|
 | SIGUSR1 | sync and remount read-only (power-off)     | above                                                                     |
-| 40      | set the clock                              | [[file:../initramfs/preinit.c::static void do_settime][=do_settime=]]; [[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]]                               |
-| 41      | copy the host's NetworkManager profiles    | [[file:../initramfs/preinit.c::static void do_nmimport][=do_nmimport=]]; [[file:networking.org::#supplicant-host-s-wpa][networking.org, The supplicant: the host's =wpa_supplicant=, driven from Lisp]]                             |
-| 42      | install a new build into =/boot/lisp/=     | [[file:../initramfs/preinit.c::static void do_install][=do_install=]]; below                                                     |
-| 43      | set the panel's brightness (tag #34)       | [[file:../initramfs/preinit.c::static void do_backlight][=do_backlight=]]; [[file:kernel-config.org::#brightness-keys-new-tag][kernel-config.org, Brightness keys]] |
-| 44      | suspend to idle (tag #35)                  | [[file:../initramfs/preinit.c::static void do_suspend][=do_suspend=]]; [[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]] |
-| 45      | is this the user's password? (the lock)    | [[file:../initramfs/preinit.c::static void do_auth][=do_auth=]]; [[#password-check][The password check (signal 45)]] |
+| 40      | set the clock                              | [[file:../src/c/preinit.c::static void do_settime][=do_settime=]]; [[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]]                               |
+| 41      | copy the host's NetworkManager profiles    | [[file:../src/c/preinit.c::static void do_nmimport][=do_nmimport=]]; [[file:networking.org::#supplicant-host-s-wpa][networking.org, The supplicant: the host's =wpa_supplicant=, driven from Lisp]]                             |
+| 42      | install a new build into =/boot/lisp/=     | [[file:../src/c/preinit.c::static void do_install][=do_install=]]; below                                                     |
+| 43      | set the panel's brightness (tag #34)       | [[file:../src/c/preinit.c::static void do_backlight][=do_backlight=]]; [[file:kernel-config.org::#brightness-keys-new-tag][kernel-config.org, Brightness keys]] |
+| 44      | suspend to idle (tag #35)                  | [[file:../src/c/preinit.c::static void do_suspend][=do_suspend=]]; [[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]] |
+| 45      | is this the user's password? (the lock)    | [[file:../src/c/preinit.c::static void do_auth][=do_auth=]]; [[#password-check][The password check (signal 45)]] |
 
 - *Clock (40).* Queued with =sigqueue(2)=, whose one-word payload is the new time
   in Unix milliseconds; anything before 2026 is refused. PID 1 has no
@@ -320,7 +320,7 @@ password check (45), which is why it has its own section below:
   process that can map it can make the GPU read and write any memory. So the user
   gets a number, not the BAR. Refused unless the PCH is one whose PWM registers we
   know; floored at 1 % — exactly 0 is accepted, for the idle blanking
-  ([[file:../initramfs/lock.lisp][=lock.lisp=]]), which lights it again at the first key. The answer is one
+  ([[file:../src/browser/lock.lisp][=lock.lisp=]]), which lights it again at the first key. The answer is one
   line in =/tmp/lol-backlight.status=, written as the user.
 - *Suspend (44).* The payload is a wake alarm in seconds (0: none). It writes
   =freeze= to =/sys/power/state= — root's — and that write returns after the wake;
@@ -353,7 +353,7 @@ program in the terminal can stage a build but only the environment can install i
 :CUSTOM_ID: password-check
 :END:
 
-The screen lock ([[file:../initramfs/lock.lisp][=lock.lisp=]]) unlocks with the user's own Debian password.
+The screen lock ([[file:../src/browser/lock.lisp][=lock.lisp=]]) unlocks with the user's own Debian password.
 Its hash is in the host's =/etc/shadow=, =root:shadow 0640=: the user's Lisp cannot
 read it, and nothing here could check it anyway — Debian hashes with yescrypt
 (=ENCRYPT_METHOD YESCRYPT= in the host's =/etc/login.defs=), which no libc in the
@@ -387,7 +387,7 @@ every Debian screen locker runs through PAM — password on stdin, exit 0 for ri
   needs the laptop.
 
 *What the lock covers.* The screen and every key and click: the lock is the desk's
-=*modal-owner*= ([[file:../poc/morphic.lisp][=poc/morphic.lisp=]]), which takes every event and stays on top of
+=*modal-owner*= ([[file:../src/browser/morphic.lisp][=src/browser/morphic.lisp=]]), which takes every event and stays on top of
 any overlay opened while it is up. Not covered: the volume, brightness and layout
 keys (acted on before any overlay, as they should be), the network REPL if it was
 switched on, and the disk itself, which Debian reads whenever it is booted.
@@ -448,7 +448,7 @@ copies each file's owner from the source.
 
 What the session keeps lives in the user's home, owned by the user: everything
 under one =~/.lol/= (settings, Wi-Fi, the agent, the journal, the desk, the
-containers, the logs), named in one place, [[file:../initramfs/lol-home.lisp][lol-home.lisp]]
+containers, the logs), named in one place, [[file:../src/system/lol-home.lisp][lol-home.lisp]]
 ([[file:session-persistence.org::#where-things-live-when][session-persistence.org, Where things live, and when there is no disk]]). All of it is written before =release-disk= makes
 =/home= read-only, and none of it on a diskless boot.
 
@@ -462,7 +462,7 @@ For those, =LOL_GUEST_HOSTROOT=1= makes the harness share the build host's *real
 =-fw_cfg name=opt/lol/disk,string=9p:hostroot=.
 
 - *9p, not a disk.* Preinit mounts that share at =/mnt/host= instead of looking
-  for a disk ([[file:../initramfs/preinit.c::static int mount_storage_9p][=mount_storage_9p=]]).
+  for a disk ([[file:../src/c/preinit.c::static int mount_storage_9p][=mount_storage_9p=]]).
 - *=/home= as an overlay.* The host's =/home= is the read-only lower layer; a tmpfs
   upper layer takes every write and vanishes at power-off. Nothing a test does
   reaches the host's =/home=.

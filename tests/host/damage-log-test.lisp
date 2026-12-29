@@ -1,4 +1,4 @@
-;;;; damage-log-test.lisp — host test for initramfs/damage-log.lisp.
+;;;; damage-log-test.lisp — host test for src/video/damage-log.lisp.
 ;;;;
 ;;;;     sbcl --script tests/host/damage-log-test.lisp
 ;;;;
@@ -14,7 +14,7 @@
 ;;;; All original code, under this project's MIT licence.
 
 (let ((here (make-pathname :directory (pathname-directory *load-truename*))))
-  (dolist (f '("../../poc/ttf.lisp" "../../poc/canvas.lisp" "../../poc/deflate.lisp" "../../poc/inflate.lisp" "../../initramfs/damage-log.lisp"))
+  (dolist (f '("../../src/graphics/ttf.lisp" "../../src/graphics/canvas.lisp" "../../src/formats/deflate.lisp" "../../src/formats/inflate.lisp" "../../src/video/damage-log.lisp"))
     (load (merge-pathnames f here))))
 
 (defvar *fails* 0)

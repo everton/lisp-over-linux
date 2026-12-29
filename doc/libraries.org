@@ -24,11 +24,11 @@ can be baked in at build time /and/ loaded later, from the same files.
 it (same version, same build features). The build host runs =./sbcl=, and the image
 /is/ =./sbcl= saved with our code in it, so a library compiled on either side loads
 on the other. ASDF's default cache (=~/.cache/common-lisp/=) would split them by
-nothing but habit, so [[file:../initramfs/quicklisp.lisp::defun configure-asdf][=configure-asdf=]] names the checkout's instead.
+nothing but habit, so [[file:../src/image/quicklisp.lisp::defun configure-asdf][=configure-asdf=]] names the checkout's instead.
 
 *Why the checkout's path is the same in the image.* =/home= is the host's own
 directory, bind-mounted, so =/home/<user>/lisp-over-linux/...= names the same files
-on both sides. [[file:../initramfs/quicklisp.lisp][=quicklisp.lisp=]] takes the path from =*load-truename*= while
+on both sides. [[file:../src/image/quicklisp.lisp][=quicklisp.lisp=]] takes the path from =*load-truename*= while
 the build loads it, and the saved heap keeps it.
 
 * Installing: =./deps.sh quicklisp=
@@ -45,7 +45,7 @@ the build loads it, and the saved heap keeps it.
    dist files name =http://= URLs; the checksums of the archives come the same way,
    so they protect against a damaged download, not a hostile network.
    =beta.quicklisp.org= also answers HTTPS, so every fetch is rewritten to
-   =https://= ([[file:../initramfs/quicklisp.lisp::defun https-url][=https-url=]]) and made by something that checks certificates:
+   =https://= ([[file:../src/image/quicklisp.lisp::defun https-url][=https-url=]]) and made by something that checks certificates:
    =curl= on the build host, the image's own client in the running image
    ([[file:networking.org][networking.org]]'s =http-request=, the host's OpenSSL). Two fetchers are
    replaced: the installer's (=qlqs-http:fetch=) and the client's (=ql-http='s
@@ -55,7 +55,7 @@ the build loads it, and the saved heap keeps it.
    =local-init/*.lisp= first. Ours, =local-init/lol-https.lisp=, does it.
 3. *The pinned dist.* =:dist-version= in =libraries.lisp=; the installer's own
    version option builds a path without the dist's name (=/dist/2026-01-01/=),
-   which the server refuses with 403, so [[file:../initramfs/quicklisp.lisp::defun dist-url][=dist-url=]] spells it.
+   which the server refuses with 403, so [[file:../src/image/quicklisp.lisp::defun dist-url][=dist-url=]] spells it.
 4. *The manifest's systems, once.* So that =./build.sh= needs no network.
 
 * Building: the baked libraries
@@ -64,11 +64,11 @@ the build loads it, and the saved heap keeps it.
 :END:
 
 =build.sh= loads =quicklisp.lisp= (recorded, like every module) right after the
-registry, then [[file:../initramfs/quicklisp.lisp::defun load-baked-libraries][=load-baked-libraries=]]: =ql:quickload= of the manifest's systems,
+registry, then [[file:../src/image/quicklisp.lisp::defun load-baked-libraries][=load-baked-libraries=]]: =ql:quickload= of the manifest's systems,
 from the disk. Then our modules — so a module may use a library. Without
 =sources/quicklisp/= the build only warns. ASDF and the Quicklisp client are in the
 heap too; ASDF clears its configuration when the image is saved, and
-[[file:../initramfs/quicklisp.lisp::defun ensure-quicklisp][=ensure-quicklisp=]] sets it again on first use.
+[[file:../src/image/quicklisp.lisp::defun ensure-quicklisp][=ensure-quicklisp=]] sets it again on first use.
 
 Before adding a library to the manifest, check it against the =sb-posix= rule: an
 entry point declared =inline= is expanded into every caller, which then cannot be
@@ -83,9 +83,9 @@ the running image — =(defun zz-clamp (x) (alexandria:clamp x 0 10))= — works
 :CUSTOM_ID: running-image
 :END:
 
-- =(quickload "cl-ppcre")= ([[file:../initramfs/libraries.lisp::defun quickload][=quickload=]]): fetched if needed, compiled into the
+- =(quickload "cl-ppcre")= ([[file:../src/image/libraries.lisp::defun quickload][=quickload=]]): fetched if needed, compiled into the
   shared cache, loaded, and recorded in =~/.lol/libraries.lisp=.
-- *At boot* ([[file:../initramfs/libraries.lisp::defun boot-load-libraries][=boot-load-libraries=]], before the journal's replay, whose
+- *At boot* ([[file:../src/image/libraries.lisp::defun boot-load-libraries][=boot-load-libraries=]], before the journal's replay, whose
   definitions may use them): each recorded library the build did not bake is loaded
   again — from the disk only. One that is no longer installed is logged and skipped:
   a boot never waits on the network.
@@ -99,9 +99,9 @@ the running image — =(defun zz-clamp (x) (alexandria:clamp x 0 10))= — works
   build bakes it.
 - *Browsing a library.* =M-.= on =alexandria:flatten= shows its source, read-only,
   from =sources/quicklisp/dists/quicklisp/software/...=: SBCL records each
-  definition's file and position, and the reader [[file:../initramfs/sbcl-source.lisp][=sbcl-source.lisp=]] uses for
+  definition's file and position, and the reader [[file:../src/image/sbcl-source.lisp][=sbcl-source.lisp=]] uses for
   SBCL's own source takes a physical path as it is. The header says whose it is
-  ([[file:../initramfs/registry.lisp::defun reference-origin][=reference-origin=]]).
+  ([[file:../src/image/registry.lisp::defun reference-origin][=reference-origin=]]).
 
 * Tests
 :PROPERTIES:

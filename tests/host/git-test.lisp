@@ -1,4 +1,4 @@
-;;;; git-test.lisp — host test for initramfs/git.lisp against the real shell drawn
+;;;; git-test.lisp — host test for src/files/git.lisp against the real shell drawn
 ;;;; headless and the build host's git, on a scratch repository.
 ;;;;
 ;;;;   sbcl --script tests/host/git-test.lisp
@@ -17,9 +17,9 @@
 
 (let ((*load-verbose* nil))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "poc/fb.lisp" *root-dir*))
-    (load (merge-pathnames "initramfs/fb-browser.lisp" *root-dir*))
-    (load (merge-pathnames "initramfs/git.lisp" *root-dir*))))
+    (load (merge-pathnames "src/graphics/fb.lisp" *root-dir*))
+    (load (merge-pathnames "src/browser/fb-browser.lisp" *root-dir*))
+    (load (merge-pathnames "src/files/git.lisp" *root-dir*))))
 
 (format t "~&== reading git's porcelain ==~%")
 (let* ((z (string (code-char 0)))
@@ -61,7 +61,7 @@
 
 (set-browser-font
  (open-browser-font (list "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                    (merge-pathnames "poc/cozette.lolf" *root-dir*)))
+                    (merge-pathnames "initramfs/cozette.lolf" *root-dir*)))
 (check "the work tree's top" (equal (git-work-tree (concatenate 'string *repo* "")) *repo*))
 (defun groups (v) (mapcar (lambda (i) (cons (item-group i) (item-label i))) (view-items v)))
 (let ((v (present (subj-git-repo *repo*))))

@@ -77,14 +77,14 @@ copy. No =libzstd=, so the core is uncompressed.
 
 | path in initramfs                                                               | source on host                                                                                      | why                                                  |
 |---------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------+------------------------------------------------------|
-| /init                                                                           | initramfs/preinit (musl static C)                                                                   | mounts fs, execs the Lisp                            |
-| /sbin/lisp                                                                      | initramfs/lisp-init (save-lisp-and-die)                                                             | the SBCL image (PID 1)                               |
-| /sbin/lol-ct                                                                    | initramfs/lol-ct (musl static C)                                                                    | the container helper                                 |
+| /init                                                                           | build/preinit (musl static C)                                                                   | mounts fs, execs the Lisp                            |
+| /sbin/lisp                                                                      | build/lisp-init (save-lisp-and-die)                                                             | the SBCL image (PID 1)                               |
+| /sbin/lol-ct                                                                    | build/lol-ct (musl static C)                                                                    | the container helper                                 |
 | /lib64/ld-linux-x86-64.so.2                                                     | /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2                                                      | dynamic loader (hard path)                           |
 | /usr/lib/x86_64-linux-gnu/libc.so.6                                             | same                                                                                                | glibc                                                |
 | /usr/lib/x86_64-linux-gnu/libm.so.6                                             | same                                                                                                | glibc math                                           |
 | /etc/hosts, /etc/nsswitch.conf                                                  | initramfs/etc/ (committed, static)                                                                  | names for glibc programs                             |
-| /lib/firmware/iwlwifi-Qu*-hr-b0-77.ucode, regulatory.db{,.p7s}                  | the build host's =/lib/firmware= (generated =initramfs/firmware.list=, gitignored; never committed) | Wi-Fi firmware, card-keyed ([[file:networking.org::#wi-fi][networking.org, Wi-Fi]])       |
+| /lib/firmware/iwlwifi-Qu*-hr-b0-77.ucode, regulatory.db{,.p7s}                  | the build host's =/lib/firmware= (generated =build/firmware.list=, gitignored; never committed) | Wi-Fi firmware, card-keyed ([[file:networking.org::#wi-fi][networking.org, Wi-Fi]])       |
 | /dev/console,/dev/null,/dev/tty (nodes)                                         | gen_init_cpio nod entries                                                                           | stdio before devtmpfs                                |
 | dirs: /proc /sys /dev /tmp /sbin /lib64 /usr /usr/lib /usr/lib/x86_64-linux-gnu | gen_init_cpio dir entries                                                                           | mount points + lib paths                             |
 
@@ -139,84 +139,84 @@ the truth. In order:
 
 | Module                                       | Role                                                                                                                                                                                                                                                       |
 |----------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [[file:../initramfs/registry.lisp][=registry.lisp=]]          | =load-recording= + the definition registry (=source-of=, =senders=). Loaded first, plainly (not in =LISP_SOURCES=); its last form records its *own* source (=record-source=), since =load-recording= can't load the file that defines it               |
-| [[file:../initramfs/logcount-fix.lisp][=logcount-fix.lisp=]]      | *first* in =LISP_SOURCES=: patches SBCL's =LOGCOUNT= routine (broken in 2.6.8 to 2.6.10; 2.6.11 has the same fix, so there it only self-tests) for CPUs without POPCNT (QEMU's default qemu64), then self-tests with POPCNT off — without it, compiling arithmetic at runtime faults the guest ([[file:inspector-history.org::#runtime-arithmetic-did-compile][inspector-history.org, Runtime arithmetic did not compile in the guest (fixed)]]) |
-| [[file:../initramfs/lol-home.lisp][=lol-home.lisp=]]          | =~/.lol=: the /one/ place that names where things are kept (=lol-path=, =NIL= with no real home), and =migrate-lol-home=, which renames files from older XDG places into =~/.lol= ([[file:session-persistence.org::#where-things-live-when][session-persistence.org, Where things live, and when there is no disk]])                    |
-| [[file:../poc/deflate.lisp][=poc/deflate.lisp=]]       | =lol.deflate=: the DEFLATE / zlib / gzip *writer* (=inflate.lisp= is the reader) — gzips the previous boot's logs; =tools/png.lisp= loads it too                                                                                                    |
-| [[file:../initramfs/session-log.lisp][=session-log.lisp=]]       | =~/.lol/log=: the session log, the pulse and STALL watcher, unhandled errors ending only their thread, LDB off, fd 2 into =stderr.log=, per-boot archiving — early, so every later module can log ([[file:diagnostics.org][diagnostics.org]])                      |
-| [[file:../initramfs/sbcl-source.lisp][=sbcl-source.lisp=]]       | SBCL's *own* source, read on demand from the =./sbcl= tree on the mounted =/home= (logical =SYS:= path → file → the form at the recorded offset, cut out by a textual scanner) ([[file:code-browser.org][code-browser.org]], "Two kinds of subject")              |
-| [[file:../initramfs/model.lisp][=model.lisp=]]             | CLOS/introspection model: class DAG, GF/method graph, categories, inspector — closures-as-records, =all-instances=, =retention-path=, =eval-in-context=, a standing frame's locals as places + =restart-frame= ([[file:inspector-history.org][inspector-history.org]])  |
-| [[file:../initramfs/present.lisp][=present.lisp=]]           | the drill-down =present= / =commands-for= protocol + affordance model (headless); the function/instances/retention/disassembly views                                                                                                                       |
-| [[file:../initramfs/tour.lisp][=tour.lisp=]]              | the guided tour, =subj-tour=: the image's own definitions in reading order, each drilling to the live source ([[file:tour.org][tour.org]])                                                                                                                       |
-| [[file:../initramfs/examples.lisp][=examples.lisp=]]          | didactic CLOS specimens — =COLLIDE=, a real 2-axis dispatch matrix                                                                                                                                                                                         |
-| [[file:../initramfs/stage.lisp][=stage.lisp=]]             | the =COLLIDE= stage, package =lol.stage=: bodies, both-ways dispatch, =eql=-specialised enact                                                                                                                                                              |
-| [[file:../initramfs/worker.lisp][=worker.lisp=]]            | a second PROCESS that contributes a *view* — =subj-worker=, the =job= argv role ([[file:processes.org::#scenario-peer-sends-view][processes.org, Scenario A — a peer that sends a VIEW]])                                                                                                                                        |
-| [[file:../poc/ttf.lisp][=poc/ttf.lisp=]]           | =lol.ttf=: the TrueType reader + anti-aliased rasteriser, pure Lisp ([[file:fonts.org][fonts.org]])                                                                                                                                                              |
-| [[file:../poc/canvas.lisp][=poc/canvas.lisp=]]        | the pixel buffer + the resizable =font= (outline or bitmap, glyph cache) + =draw-string= ([[file:fonts.org][fonts.org]])                                                                                                                                         |
-| [[file:../poc/textview.lisp][=poc/textview.lisp=]]      | the editable text view (uses canvas)                                                                                                                                                                                                                       |
-| [[file:../poc/widgets.lisp][=poc/widgets.lisp=]]       | =lol.widgets=: panel/bar/list/scrollbar/grid/card + the semantic palette                                                                                                                                                                                  |
-| [[file:../poc/morph.lisp][=poc/morph.lisp=]]         | =lol.morph=: Morphic's core — =morph=, =world=, =hand=, events, damage (=invalidate=, =note-painted=, =world-repair=), routing, stepping, the hand's press and drag and drop; backend-blind ([[file:morphic.org][morphic.org]])                                     |
-| [[file:../poc/fb.lisp][=poc/fb.lisp=]]            | the =/dev/fb0= presenter + =KD_GRAPHICS= ([[file:framebuffer.org::#full-screen-present-fb][framebuffer.org, Full-screen: =present-fb= and KD_GRAPHICS]])                                                                                                                                                                         |
-| [[file:../initramfs/ansi.lisp][=ansi.lisp=]]              | 16-colour SGR helpers (line-editor + repl) and the SGR reader run panes use                                                                                                                                                                                |
-| [[file:../initramfs/line-editor.lisp][=line-editor.lisp=]]       | the "poor man's readline" toolkit ([[file:line-editing.org][line-editing.org]])                                                                                                                                                                                      |
-| [[file:../poc/clipboard.lisp][=poc/clipboard.lisp=]]     | =lol.clipboard=: the history, PRIMARY, the kill ring and the rectangle commands, pure ([[file:clipboard.org][clipboard.org]])                                                                                                                                     |
-| [[file:../poc/paredit.lisp][=poc/paredit.lisp=]]       | =lol.paredit=: structural editing of Lisp — balanced ( ) ", slurp / barf / wrap / splice / raise, sexp motion — on one string, pure ([[file:paredit.org][paredit.org]]) |
-| [[file:../poc/org.lisp][=poc/org.lisp=]]           | =lol.org=: Org's structure as data — line kinds, headlines, blocks, links, folding as hidden-line bits, the structure edits, source blocks and where their results go; pure ([[file:org.org][org.org]])                                                                                                      |
-| [[file:../initramfs/sysinfo.lisp][=sysinfo.lisp=]]           | the systray's data: =battery-status= (sysfs =power_supply=), =clock-string= (=*utc-offset*=), =tray-items= ([[file:systray.org][systray.org]])                                                                                                                   |
-| [[file:../poc/inflate.lisp][=poc/inflate.lisp=]]       | =lol.inflate=: DEFLATE / zlib / gzip in pure Lisp ([[file:previews.org][previews.org]]) — the file manager's =.gz= previews                                                                                                                                      |
-| [[file:../poc/image.lisp][=poc/image.lisp=]]         | =lol.image=: image files → canvas pixels ([[file:previews.org][previews.org]])                                                                                                                                                                                  |
-| [[file:../initramfs/files.lisp][=files.lisp=]]             | the file system as data: lstat/readdir/rename/symlink/… via =sb-unix= + libc, bounded =find-files=, the atomic save, the Spotter's path grammar ([[file:file-manager.org][file-manager.org]])                                                                    |
-| [[file:../initramfs/settings.lisp][=settings.lisp=]]          | =~/.lol/settings=: preferences as a READable plist (=setting=, =save-setting=); never signals, writes nothing without a real home ([[file:fonts.org::#size-change-reaches-every][fonts.org, How a size change reaches every pixel of layout]])                                                                                             |
-| [[file:../initramfs/mixer.lisp][=mixer.lisp=]]             | the sound card's mixer: ALSA controls through four ioctls on =/dev/snd/controlC0=; =restore-audio= at boot; =audio-key= for the volume / mute / mic-mute keys; the tray's VOL ([[file:screencast.org::#userland-card-device-nodes][screencast.org, Userland for the card: device nodes and the mixer]])                                         |
-| [[file:../initramfs/file-views.lisp][=file-views.lisp=]]        | folders and files as SUBJECTS: =present= / =present-preview= / =commands-for=, the sniffers and archive readers ([[file:file-manager.org][file-manager.org]])                                                                                                     |
-| [[file:../poc/terminal.lisp][=poc/terminal.lisp=]]      | =lol.terminal=: the VT engine — UTF-8 bytes in, a cell grid out; keys, mouse and paste encoded back ([[file:terminal.org][terminal.org]])                                                                                                                        |
-| [[file:../initramfs/pty.lisp][=pty.lisp=]]               | pseudo-terminals: =/dev/ptmx=, =posix_spawn= with =POSIX_SPAWN_SETSID= so the child's controlling terminal is the slave ([[file:terminal.org::#sessions-controlling-terminal][terminal.org, Sessions, and the controlling terminal]])                                                                                                 |
-| [[file:../poc/shell.lisp][=poc/shell.lisp=]]         | the drill-down accordion shell: the =pane= (a morph) and its body (=pane-body=: list, text view, grid, stage …), how each part draws and takes a press, a dragged subject as value and as text (=drop-value=, =drop-reference=)                          |
-| [[file:../poc/file-manager.lisp][=poc/file-manager.lisp=]]  | the file manager's keys, minibuffer prompts and operations; =C-x C-s=                                                                                                                                                                                      |
-| [[file:../poc/org-mode.lisp][=poc/org-mode.lisp=]]      | Org files in the shell: the =:org= colourer, =subj-org=, links (=C-c C-o=), mentions (=M-.= on =name=), =C-c C-c= on a Lisp block, the Org keys through =org-key= ([[file:org.org][org.org]])                                                                                                                             |
-| [[file:../initramfs/runs.lisp][=runs.lisp=]]              | run panes: a program on a pty, a reader thread, a snapshot copied into a read-only pane on the poll loop's tick                                                                                                                                             |
-| [[file:../initramfs/containers.lisp][=containers.lisp=]]        | lol-ct's Lisp side: =container-command-line=, =run-in-container=, state dirs, the containers subjects ([[file:containers.org][containers.org]])                                                                                                                  |
-| [[file:../initramfs/json.lisp][=json.lisp=]]              | =lol.json=: JSON in and out — objects a class, =:false= / =:null= never =nil=, key order kept ([[file:agent.org::#json-decision-earns-keep][agent.org, JSON, and one decision that earns its keep]])                                                                                                                                   |
-| [[file:../initramfs/agent-wire.lisp][=agent-wire.lisp=]]        | Server-Sent Events framing for streamed replies ([[file:agent.org::#layers][agent.org, The layers]])                                                                                                                                                                              |
-| [[file:../initramfs/agent.lisp][=agent.lisp=]]             | the agent: conversation object, streamed Messages client, tools, gated writes as a condition with restarts, a preflight, =(ask "…")= ([[file:agent.org::#failure-reporting][agent.org, Failure reporting]] for failures)                                                                         |
-| [[file:../initramfs/agent-ui.lisp][=agent-ui.lisp=]]          | the agent in the environment: a conversation as a Workspace pane, =C-c C-a=, the red =;; !!= error block, the approval chooser, tray + tab indicators, the debugger's ASK restart                                                                          |
-| [[file:../initramfs/agent-tools.lisp][=agent-tools.lisp=]]       | more tools: =lisp-inspect=, =lisp-applicable=, =lisp-backtrace=, =browse=, the gated =web-fetch= ([[file:agent.org::#tools][agent.org, The tools]])                                                                                                                            |
-| [[file:../initramfs/agent-store.lisp][=agent-store.lisp=]]       | conversations saved to =~/.lol/agent/conversations/= after every turn (0600, atomic, never the key) and reopened from the Spotter ([[file:agent.org::#persistence][agent.org, Persistence]])                                                                                          |
-| [[file:../poc/terminal-pane.lisp][=poc/terminal-pane.lisp=]] | =subj-terminal=: the terminal as a pane — drawing, keys, mouse, =open-terminal=, =SuperL-↵=                                                                                                                                                               |
-| [[file:../poc/morphic.lisp][=poc/morphic.lisp=]]       | the *desk*: the tiled shell as a tree of morphs, layout and damage by signature (=desk-sync=), trail windows (=SuperL-g=), the halo over the morph tree, drag and drop, =run-overlay=, stepping panes ([[file:morphic.org::#shell-tree-morphs][morphic.org, The shell as a tree of morphs]]; [[file:morphic.org::#hand-press-progress-drag][The hand]])                  |
-| [[file:../poc/overlays.lisp][=poc/overlays.lisp=]]      | the modal cards as overlay morphs: the Spotter, the menus and the halo (=run-chooser=), the clipboard manager, the value prompt — backend-blind                                                                                                            |
-| [[file:../initramfs/process.lisp][=process.lisp=]]           | =worker-main=, =spawn-worker=, =power-off=, =restart-machine= (kexec, else the firmware), lol-rootd's =rootd-signal=                                                                                                                                       |
-| [[file:../initramfs/framebuffer.lisp][=framebuffer.lisp=]]       | =draw-alien= (blit the Land-of-Lisp sprite to =/dev/fb0=)                                                                                                                                                                                                  |
-| [[file:../initramfs/meminfo.lisp][=meminfo.lisp=]]           | =report-memory= (the =m= menu action)                                                                                                                                                                                                                      |
-| [[file:../initramfs/fb-browser.lisp][=fb-browser.lisp=]]        | =run-browser-fb=: the environment full screen on =/dev/fb0=; every keyboard and pointer at once, hotplug via inotify ([[file:input.org::#every-device-once-ones][input.org, Every device at once, and the ones plugged in later]]); input → =lol.morph= events, the world's repairs presented; one turn is =fb-cycle=; the debugger and cheatsheet overlays |
-| [[file:../initramfs/keyboard-layout.lisp][=keyboard-layout.lisp=]]  | the host's X layouts (e.g. =us,br=) in the console keymap: the second layout in the AltGr tables, Caps Lock toggles, the Caps light and a tray item; only when the host's =/etc/default/keyboard= lists one ([[file:input.org::#tty-enough][input.org, Why the tty is not enough]])                     |
-| [[file:../initramfs/web-cdp.lisp][=web-cdp.lisp=]]           | the Chrome DevTools protocol over a pipe: JSON, base64, the Chrome process, the non-blocking pump                                                                                                                                                           |
-| [[file:../initramfs/web.lisp][=web.lisp=]]               | the web pane: a headless Chrome tab as a subject; registers with the loop's =*fb-services*= ([[file:web-browser.org][web-browser.org]])                                                                                                                          |
-| [[file:../initramfs/worker-live.lisp][=worker-live.lisp=]]       | a second process whose view stays *live*: =subj-live=, the =serve= role, handles + =(:invalidate h)=, the child's pipe as the =:workers= service ([[file:processes.org::#live-worker-handles-pipe][processes.org, A live worker: handles, (:invalidate h), a pipe in the poll]]). Needs shell, fb-browser's services, web-cdp's =set-nonblocking= |
-| [[file:../initramfs/sandbox.lisp][=sandbox.lisp=]]           | Accept tries a definition in a child first (the =try= role) and refuses one that kills or hangs it — =*accept-sandbox*= ([[file:processes.org::#accept-tries-definition-child][processes.org, Accept tries a definition in a child first]])                                                                                             |
-| [[file:../initramfs/repl.lisp][=repl.lisp=]]              | =run-repl= / =editing-repl= / =plain-repl= (uses line-editor)                                                                                                                                                                                              |
-| [[file:../initramfs/net.lisp][=net.lisp=]]               | =bring-up-interface= (ioctls), the default route (=SIOCADDRT=), routes/v6 addresses from =/proc=, interfaces from =/sys/class/net=, the TCP REPL (=toggle-net-repl=) ([[file:networking.org][networking.org]])                                                   |
-| [[file:../initramfs/dhcp.lisp][=dhcp.lisp=]]              | a DHCP client for any interface, the =LEASE= object, =apply-lease=, the =netd= renewal thread, =network-up= (run at boot) ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                         |
-| [[file:../initramfs/dns.lisp][=dns.lisp=]]               | the stub resolver (=resolve-host=), its TTL cache, =/etc/resolv.conf= from each lease ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                               |
-| [[file:../initramfs/sntp.lisp][=sntp.lisp=]]              | SNTP: measures clock drift, steps the clock through =lol-rootd= ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                                                    |
-| [[file:../initramfs/backlight.lisp][=backlight.lisp=]]         | the panel's brightness: asks =lol-rootd= (signal 43) to write the GPU's PWM; =brightness-key= for F6 / F7, =restore-brightness= at boot, =:brightness= saved ([[file:kernel-config.org::#brightness-keys-new-tag][kernel-config.org, Brightness keys]], tag #34) |
-| [[file:../initramfs/tls.lisp][=tls.lisp=]]               | HTTPS's crypto: the HOST's =libssl.so.3= from =/mnt/host=, loaded at *runtime* only ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                                 |
-| [[file:../initramfs/http.lisp][=http.lisp=]]              | the HTTP/1.1 client, =http-request= (chunked, redirects, streaming) ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                                                 |
-| [[file:../initramfs/wifi.lisp][=wifi.lisp=]]              | Wi-Fi: rfkill, the host's =wpa_supplicant= and its control socket, saved / imported networks, the tray item ([[file:networking.org::#wi-fi][networking.org, Wi-Fi]])                                                                                                         |
-| [[file:../initramfs/net-views.lisp][=net-views.lisp=]]         | the network as a subject: =SuperL-n=, the Spotter's "network"/"wifi"                                                                                                                                                                                       |
-| [[file:../initramfs/player.lisp][=player.lisp=]]           | play a video with the HOST's MPlayer full screen: =*screen-lent*= stops our writes to =/dev/fb0=, keys become its =-slave= commands ([[file:screencast.org::#mplayer-full-screen-screen][screencast.org, MPlayer full screen, the screen lent]])                                                                            |
-| [[file:../initramfs/damage-log.lisp][=damage-log.lisp=]]       | the recorder's damage-log FORMAT: rects (zlib) and pointer records stamped in µs; =dmg-replay= turns a log back into frames; pure ([[file:screencast.org::#damage-log][screencast.org, The damage log (the second mode)]])                                                                                 |
-| [[file:../initramfs/recorder.lisp][=recorder.lisp=]]         | screencasts: a 30 fps sampler, a writer thread feeding the host's ffmpeg in a container, the mic over ALSA, pause/resume as segments; =SuperL-r= / =SuperL-S-r= ([[file:screencast.org::#recording-frames][screencast.org, Recording: the frames]])                                                     |
-| [[file:../initramfs/journal.lisp][=journal.lisp=]]           | the change journal: every Accept appended (fsync'd) to =~/.lol/journal/changes.lisp=, replayed at boot one guarded entry at a time; the journal view ([[file:session-persistence.org][session-persistence.org]])                                                    |
-| [[file:../initramfs/file-out.lisp][=file-out.lisp=]]          | file-out: write each changed definition back into its =.lisp= file in the checkout, verbatim                                                                                                                                                              |
-| [[file:../initramfs/desk.lisp][=desk.lisp=]]              | the desk: tabs, Workspace text, recents saved to =~/.lol/desk/= and restored at boot; the autosave service; the console's =s=, =e= and =u=                                                                                                                |
-| [[file:../initramfs/update.lisp][=update.lisp=]]            | the next build: =pending-build=, =install-pending-build= — "Updating from inside" below                                                                                                                                                                   |
-| [[file:../initramfs/pdf.lisp][=pdf.lisp=]]               | a PDF's pages, rendered by the host's =pdftoppm= in the container, and its text by =pdftotext= ([[file:file-manager.org::#pdf][file-manager.org, A PDF: its pages]])                                                                                  |
-| [[file:../initramfs/git.lisp][=git.lisp=]]               | a git repository as a subject: status, diffs, history, stage / commit, push / pull in a run pane ([[file:git.org][git.org]])                                                                                                                         |
-| [[file:../initramfs/libraries.lisp][=libraries.lisp=]]         | third-party libraries in the running image: =quickload= (kept in =~/.lol/libraries.lisp=, loaded again at boot), the libraries view; the machinery is =quicklisp.lisp=, loaded before every module ([[file:libraries.org][libraries.org]]) |
-| [[file:../initramfs/lock.lisp][=lock.lisp=]]              | the screensaver (a full-screen COLLIDE stage of its own), the screen lock (=SuperL-S-l=; the user's Debian password, checked by =lol-rootd= — [[file:storage.org::#password-check][storage.org, The password check]]), the =:idle= service: screensaver, lock, the panel off                       |
-| [[file:../initramfs/power.lisp][=power.lisp=]]             | suspend to idle through =lol-rootd= (signal 44), the lid / power / sleep buttons, after-wake (repaint, leases, clock), the battery's warn / suspend / power-off ([[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]], tag #35)                                                     |
-| [[file:../initramfs/supervisor.lisp][=supervisor.lisp=]]        | the menu loop, =show-input-devices= / =show-net-interfaces=, =init-toplevel= — last, as the entry point                                                                                                                                                  |
+| [[file:../src/image/registry.lisp][=registry.lisp=]]          | =load-recording= + the definition registry (=source-of=, =senders=). Loaded first, plainly (not in =LISP_SOURCES=); its last form records its *own* source (=record-source=), since =load-recording= can't load the file that defines it               |
+| [[file:../src/system/logcount-fix.lisp][=logcount-fix.lisp=]]      | *first* in =LISP_SOURCES=: patches SBCL's =LOGCOUNT= routine (broken in 2.6.8 to 2.6.10; 2.6.11 has the same fix, so there it only self-tests) for CPUs without POPCNT (QEMU's default qemu64), then self-tests with POPCNT off — without it, compiling arithmetic at runtime faults the guest ([[file:inspector-history.org::#runtime-arithmetic-did-compile][inspector-history.org, Runtime arithmetic did not compile in the guest (fixed)]]) |
+| [[file:../src/system/lol-home.lisp][=lol-home.lisp=]]          | =~/.lol=: the /one/ place that names where things are kept (=lol-path=, =NIL= with no real home), and =migrate-lol-home=, which renames files from older XDG places into =~/.lol= ([[file:session-persistence.org::#where-things-live-when][session-persistence.org, Where things live, and when there is no disk]])                    |
+| [[file:../src/formats/deflate.lisp][=src/formats/deflate.lisp=]]       | =lol.deflate=: the DEFLATE / zlib / gzip *writer* (=inflate.lisp= is the reader) — gzips the previous boot's logs; =tools/png.lisp= loads it too                                                                                                    |
+| [[file:../src/system/session-log.lisp][=session-log.lisp=]]       | =~/.lol/log=: the session log, the pulse and STALL watcher, unhandled errors ending only their thread, LDB off, fd 2 into =stderr.log=, per-boot archiving — early, so every later module can log ([[file:diagnostics.org][diagnostics.org]])                      |
+| [[file:../src/image/sbcl-source.lisp][=sbcl-source.lisp=]]       | SBCL's *own* source, read on demand from the =./sbcl= tree on the mounted =/home= (logical =SYS:= path → file → the form at the recorded offset, cut out by a textual scanner) ([[file:code-browser.org][code-browser.org]], "Two kinds of subject")              |
+| [[file:../src/image/model.lisp][=model.lisp=]]             | CLOS/introspection model: class DAG, GF/method graph, categories, inspector — closures-as-records, =all-instances=, =retention-path=, =eval-in-context=, a standing frame's locals as places + =restart-frame= ([[file:inspector-history.org][inspector-history.org]])  |
+| [[file:../src/browser/present.lisp][=present.lisp=]]           | the drill-down =present= / =commands-for= protocol + affordance model (headless); the function/instances/retention/disassembly views                                                                                                                       |
+| [[file:../src/browser/tour.lisp][=tour.lisp=]]              | the guided tour, =subj-tour=: the image's own definitions in reading order, each drilling to the live source ([[file:tour.org][tour.org]])                                                                                                                       |
+| [[file:../src/browser/examples.lisp][=examples.lisp=]]          | didactic CLOS specimens — =COLLIDE=, a real 2-axis dispatch matrix                                                                                                                                                                                         |
+| [[file:../src/browser/stage.lisp][=stage.lisp=]]             | the =COLLIDE= stage, package =lol.stage=: bodies, both-ways dispatch, =eql=-specialised enact                                                                                                                                                              |
+| [[file:../src/browser/worker.lisp][=worker.lisp=]]            | a second PROCESS that contributes a *view* — =subj-worker=, the =job= argv role ([[file:processes.org::#scenario-peer-sends-view][processes.org, Scenario A — a peer that sends a VIEW]])                                                                                                                                        |
+| [[file:../src/graphics/ttf.lisp][=src/graphics/ttf.lisp=]]           | =lol.ttf=: the TrueType reader + anti-aliased rasteriser, pure Lisp ([[file:fonts.org][fonts.org]])                                                                                                                                                              |
+| [[file:../src/graphics/canvas.lisp][=src/graphics/canvas.lisp=]]        | the pixel buffer + the resizable =font= (outline or bitmap, glyph cache) + =draw-string= ([[file:fonts.org][fonts.org]])                                                                                                                                         |
+| [[file:../src/graphics/textview.lisp][=src/graphics/textview.lisp=]]      | the editable text view (uses canvas)                                                                                                                                                                                                                       |
+| [[file:../src/graphics/widgets.lisp][=src/graphics/widgets.lisp=]]       | =lol.widgets=: panel/bar/list/scrollbar/grid/card + the semantic palette                                                                                                                                                                                  |
+| [[file:../src/graphics/morph.lisp][=src/graphics/morph.lisp=]]         | =lol.morph=: Morphic's core — =morph=, =world=, =hand=, events, damage (=invalidate=, =note-painted=, =world-repair=), routing, stepping, the hand's press and drag and drop; backend-blind ([[file:morphic.org][morphic.org]])                                     |
+| [[file:../src/graphics/fb.lisp][=src/graphics/fb.lisp=]]            | the =/dev/fb0= presenter + =KD_GRAPHICS= ([[file:framebuffer.org::#full-screen-present-fb][framebuffer.org, Full-screen: =present-fb= and KD_GRAPHICS]])                                                                                                                                                                         |
+| [[file:../src/editor/ansi.lisp][=ansi.lisp=]]              | 16-colour SGR helpers (line-editor + repl) and the SGR reader run panes use                                                                                                                                                                                |
+| [[file:../src/editor/line-editor.lisp][=line-editor.lisp=]]       | the "poor man's readline" toolkit ([[file:line-editing.org][line-editing.org]])                                                                                                                                                                                      |
+| [[file:../src/editor/clipboard.lisp][=src/editor/clipboard.lisp=]]     | =lol.clipboard=: the history, PRIMARY, the kill ring and the rectangle commands, pure ([[file:clipboard.org][clipboard.org]])                                                                                                                                     |
+| [[file:../src/editor/paredit.lisp][=src/editor/paredit.lisp=]]       | =lol.paredit=: structural editing of Lisp — balanced ( ) ", slurp / barf / wrap / splice / raise, sexp motion — on one string, pure ([[file:paredit.org][paredit.org]]) |
+| [[file:../src/editor/org.lisp][=src/editor/org.lisp=]]           | =lol.org=: Org's structure as data — line kinds, headlines, blocks, links, folding as hidden-line bits, the structure edits, source blocks and where their results go; pure ([[file:org.org][org.org]])                                                                                                      |
+| [[file:../src/system/sysinfo.lisp][=sysinfo.lisp=]]           | the systray's data: =battery-status= (sysfs =power_supply=), =clock-string= (=*utc-offset*=), =tray-items= ([[file:systray.org][systray.org]])                                                                                                                   |
+| [[file:../src/formats/inflate.lisp][=src/formats/inflate.lisp=]]       | =lol.inflate=: DEFLATE / zlib / gzip in pure Lisp ([[file:previews.org][previews.org]]) — the file manager's =.gz= previews                                                                                                                                      |
+| [[file:../src/formats/image.lisp][=src/formats/image.lisp=]]         | =lol.image=: image files → canvas pixels ([[file:previews.org][previews.org]])                                                                                                                                                                                  |
+| [[file:../src/files/files.lisp][=files.lisp=]]             | the file system as data: lstat/readdir/rename/symlink/… via =sb-unix= + libc, bounded =find-files=, the atomic save, the Spotter's path grammar ([[file:file-manager.org][file-manager.org]])                                                                    |
+| [[file:../src/system/settings.lisp][=settings.lisp=]]          | =~/.lol/settings=: preferences as a READable plist (=setting=, =save-setting=); never signals, writes nothing without a real home ([[file:fonts.org::#size-change-reaches-every][fonts.org, How a size change reaches every pixel of layout]])                                                                                             |
+| [[file:../src/system/mixer.lisp][=mixer.lisp=]]             | the sound card's mixer: ALSA controls through four ioctls on =/dev/snd/controlC0=; =restore-audio= at boot; =audio-key= for the volume / mute / mic-mute keys; the tray's VOL ([[file:screencast.org::#userland-card-device-nodes][screencast.org, Userland for the card: device nodes and the mixer]])                                         |
+| [[file:../src/files/file-views.lisp][=file-views.lisp=]]        | folders and files as SUBJECTS: =present= / =present-preview= / =commands-for=, the sniffers and archive readers ([[file:file-manager.org][file-manager.org]])                                                                                                     |
+| [[file:../src/terminal/terminal.lisp][=src/terminal/terminal.lisp=]]      | =lol.terminal=: the VT engine — UTF-8 bytes in, a cell grid out; keys, mouse and paste encoded back ([[file:terminal.org][terminal.org]])                                                                                                                        |
+| [[file:../src/terminal/pty.lisp][=pty.lisp=]]               | pseudo-terminals: =/dev/ptmx=, =posix_spawn= with =POSIX_SPAWN_SETSID= so the child's controlling terminal is the slave ([[file:terminal.org::#sessions-controlling-terminal][terminal.org, Sessions, and the controlling terminal]])                                                                                                 |
+| [[file:../src/browser/shell.lisp][=src/browser/shell.lisp=]]         | the drill-down accordion shell: the =pane= (a morph) and its body (=pane-body=: list, text view, grid, stage …), how each part draws and takes a press, a dragged subject as value and as text (=drop-value=, =drop-reference=)                          |
+| [[file:../src/files/file-manager.lisp][=src/files/file-manager.lisp=]]  | the file manager's keys, minibuffer prompts and operations; =C-x C-s=                                                                                                                                                                                      |
+| [[file:../src/editor/org-mode.lisp][=src/editor/org-mode.lisp=]]      | Org files in the shell: the =:org= colourer, =subj-org=, links (=C-c C-o=), mentions (=M-.= on =name=), =C-c C-c= on a Lisp block, the Org keys through =org-key= ([[file:org.org][org.org]])                                                                                                                             |
+| [[file:../src/terminal/runs.lisp][=runs.lisp=]]              | run panes: a program on a pty, a reader thread, a snapshot copied into a read-only pane on the poll loop's tick                                                                                                                                             |
+| [[file:../src/terminal/containers.lisp][=containers.lisp=]]        | lol-ct's Lisp side: =container-command-line=, =run-in-container=, state dirs, the containers subjects ([[file:containers.org][containers.org]])                                                                                                                  |
+| [[file:../src/formats/json.lisp][=json.lisp=]]              | =lol.json=: JSON in and out — objects a class, =:false= / =:null= never =nil=, key order kept ([[file:agent.org::#json-decision-earns-keep][agent.org, JSON, and one decision that earns its keep]])                                                                                                                                   |
+| [[file:../src/agent/agent-wire.lisp][=agent-wire.lisp=]]        | Server-Sent Events framing for streamed replies ([[file:agent.org::#layers][agent.org, The layers]])                                                                                                                                                                              |
+| [[file:../src/agent/agent.lisp][=agent.lisp=]]             | the agent: conversation object, streamed Messages client, tools, gated writes as a condition with restarts, a preflight, =(ask "…")= ([[file:agent.org::#failure-reporting][agent.org, Failure reporting]] for failures)                                                                         |
+| [[file:../src/agent/agent-ui.lisp][=agent-ui.lisp=]]          | the agent in the environment: a conversation as a Workspace pane, =C-c C-a=, the red =;; !!= error block, the approval chooser, tray + tab indicators, the debugger's ASK restart                                                                          |
+| [[file:../src/agent/agent-tools.lisp][=agent-tools.lisp=]]       | more tools: =lisp-inspect=, =lisp-applicable=, =lisp-backtrace=, =browse=, the gated =web-fetch= ([[file:agent.org::#tools][agent.org, The tools]])                                                                                                                            |
+| [[file:../src/agent/agent-store.lisp][=agent-store.lisp=]]       | conversations saved to =~/.lol/agent/conversations/= after every turn (0600, atomic, never the key) and reopened from the Spotter ([[file:agent.org::#persistence][agent.org, Persistence]])                                                                                          |
+| [[file:../src/terminal/terminal-pane.lisp][=src/terminal/terminal-pane.lisp=]] | =subj-terminal=: the terminal as a pane — drawing, keys, mouse, =open-terminal=, =SuperL-↵=                                                                                                                                                               |
+| [[file:../src/browser/morphic.lisp][=src/browser/morphic.lisp=]]       | the *desk*: the tiled shell as a tree of morphs, layout and damage by signature (=desk-sync=), trail windows (=SuperL-g=), the halo over the morph tree, drag and drop, =run-overlay=, stepping panes ([[file:morphic.org::#shell-tree-morphs][morphic.org, The shell as a tree of morphs]]; [[file:morphic.org::#hand-press-progress-drag][The hand]])                  |
+| [[file:../src/browser/overlays.lisp][=src/browser/overlays.lisp=]]      | the modal cards as overlay morphs: the Spotter, the menus and the halo (=run-chooser=), the clipboard manager, the value prompt — backend-blind                                                                                                            |
+| [[file:../src/system/process.lisp][=process.lisp=]]           | =worker-main=, =spawn-worker=, =power-off=, =restart-machine= (kexec, else the firmware), lol-rootd's =rootd-signal=                                                                                                                                       |
+| [[file:../src/graphics/framebuffer.lisp][=framebuffer.lisp=]]       | =draw-alien= (blit the Land-of-Lisp sprite to =/dev/fb0=)                                                                                                                                                                                                  |
+| [[file:../src/system/meminfo.lisp][=meminfo.lisp=]]           | =report-memory= (the =m= menu action)                                                                                                                                                                                                                      |
+| [[file:../src/browser/fb-browser.lisp][=fb-browser.lisp=]]        | =run-browser-fb=: the environment full screen on =/dev/fb0=; every keyboard and pointer at once, hotplug via inotify ([[file:input.org::#every-device-once-ones][input.org, Every device at once, and the ones plugged in later]]); input → =lol.morph= events, the world's repairs presented; one turn is =fb-cycle=; the debugger and cheatsheet overlays |
+| [[file:../src/system/keyboard-layout.lisp][=keyboard-layout.lisp=]]  | the host's X layouts (e.g. =us,br=) in the console keymap: the second layout in the AltGr tables, Caps Lock toggles, the Caps light and a tray item; only when the host's =/etc/default/keyboard= lists one ([[file:input.org::#tty-enough][input.org, Why the tty is not enough]])                     |
+| [[file:../src/web/web-cdp.lisp][=web-cdp.lisp=]]           | the Chrome DevTools protocol over a pipe: JSON, base64, the Chrome process, the non-blocking pump                                                                                                                                                           |
+| [[file:../src/web/web.lisp][=web.lisp=]]               | the web pane: a headless Chrome tab as a subject; registers with the loop's =*fb-services*= ([[file:web-browser.org][web-browser.org]])                                                                                                                          |
+| [[file:../src/browser/worker-live.lisp][=worker-live.lisp=]]       | a second process whose view stays *live*: =subj-live=, the =serve= role, handles + =(:invalidate h)=, the child's pipe as the =:workers= service ([[file:processes.org::#live-worker-handles-pipe][processes.org, A live worker: handles, (:invalidate h), a pipe in the poll]]). Needs shell, fb-browser's services, web-cdp's =set-nonblocking= |
+| [[file:../src/image/sandbox.lisp][=sandbox.lisp=]]           | Accept tries a definition in a child first (the =try= role) and refuses one that kills or hangs it — =*accept-sandbox*= ([[file:processes.org::#accept-tries-definition-child][processes.org, Accept tries a definition in a child first]])                                                                                             |
+| [[file:../src/editor/repl.lisp][=repl.lisp=]]              | =run-repl= / =editing-repl= / =plain-repl= (uses line-editor)                                                                                                                                                                                              |
+| [[file:../src/net/net.lisp][=net.lisp=]]               | =bring-up-interface= (ioctls), the default route (=SIOCADDRT=), routes/v6 addresses from =/proc=, interfaces from =/sys/class/net=, the TCP REPL (=toggle-net-repl=) ([[file:networking.org][networking.org]])                                                   |
+| [[file:../src/net/dhcp.lisp][=dhcp.lisp=]]              | a DHCP client for any interface, the =LEASE= object, =apply-lease=, the =netd= renewal thread, =network-up= (run at boot) ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                         |
+| [[file:../src/net/dns.lisp][=dns.lisp=]]               | the stub resolver (=resolve-host=), its TTL cache, =/etc/resolv.conf= from each lease ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                               |
+| [[file:../src/net/sntp.lisp][=sntp.lisp=]]              | SNTP: measures clock drift, steps the clock through =lol-rootd= ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                                                    |
+| [[file:../src/system/backlight.lisp][=backlight.lisp=]]         | the panel's brightness: asks =lol-rootd= (signal 43) to write the GPU's PWM; =brightness-key= for F6 / F7, =restore-brightness= at boot, =:brightness= saved ([[file:kernel-config.org::#brightness-keys-new-tag][kernel-config.org, Brightness keys]], tag #34) |
+| [[file:../src/net/tls.lisp][=tls.lisp=]]               | HTTPS's crypto: the HOST's =libssl.so.3= from =/mnt/host=, loaded at *runtime* only ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                                 |
+| [[file:../src/net/http.lisp][=http.lisp=]]              | the HTTP/1.1 client, =http-request= (chunked, redirects, streaming) ([[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]])                                                                                                                                                 |
+| [[file:../src/net/wifi.lisp][=wifi.lisp=]]              | Wi-Fi: rfkill, the host's =wpa_supplicant= and its control socket, saved / imported networks, the tray item ([[file:networking.org::#wi-fi][networking.org, Wi-Fi]])                                                                                                         |
+| [[file:../src/net/net-views.lisp][=net-views.lisp=]]         | the network as a subject: =SuperL-n=, the Spotter's "network"/"wifi"                                                                                                                                                                                       |
+| [[file:../src/video/player.lisp][=player.lisp=]]           | play a video with the HOST's MPlayer full screen: =*screen-lent*= stops our writes to =/dev/fb0=, keys become its =-slave= commands ([[file:screencast.org::#mplayer-full-screen-screen][screencast.org, MPlayer full screen, the screen lent]])                                                                            |
+| [[file:../src/video/damage-log.lisp][=damage-log.lisp=]]       | the recorder's damage-log FORMAT: rects (zlib) and pointer records stamped in µs; =dmg-replay= turns a log back into frames; pure ([[file:screencast.org::#damage-log][screencast.org, The damage log (the second mode)]])                                                                                 |
+| [[file:../src/video/recorder.lisp][=recorder.lisp=]]         | screencasts: a 30 fps sampler, a writer thread feeding the host's ffmpeg in a container, the mic over ALSA, pause/resume as segments; =SuperL-r= / =SuperL-S-r= ([[file:screencast.org::#recording-frames][screencast.org, Recording: the frames]])                                                     |
+| [[file:../src/image/journal.lisp][=journal.lisp=]]           | the change journal: every Accept appended (fsync'd) to =~/.lol/journal/changes.lisp=, replayed at boot one guarded entry at a time; the journal view ([[file:session-persistence.org][session-persistence.org]])                                                    |
+| [[file:../src/image/file-out.lisp][=file-out.lisp=]]          | file-out: write each changed definition back into its =.lisp= file in the checkout, verbatim                                                                                                                                                              |
+| [[file:../src/browser/desk.lisp][=desk.lisp=]]              | the desk: tabs, Workspace text, recents saved to =~/.lol/desk/= and restored at boot; the autosave service; the console's =s=, =e= and =u=                                                                                                                |
+| [[file:../src/system/update.lisp][=update.lisp=]]            | the next build: =pending-build=, =install-pending-build= — "Updating from inside" below                                                                                                                                                                   |
+| [[file:../src/files/pdf.lisp][=pdf.lisp=]]               | a PDF's pages, rendered by the host's =pdftoppm= in the container, and its text by =pdftotext= ([[file:file-manager.org::#pdf][file-manager.org, A PDF: its pages]])                                                                                  |
+| [[file:../src/files/git.lisp][=git.lisp=]]               | a git repository as a subject: status, diffs, history, stage / commit, push / pull in a run pane ([[file:git.org][git.org]])                                                                                                                         |
+| [[file:../src/image/libraries.lisp][=libraries.lisp=]]         | third-party libraries in the running image: =quickload= (kept in =~/.lol/libraries.lisp=, loaded again at boot), the libraries view; the machinery is =quicklisp.lisp=, loaded before every module ([[file:libraries.org][libraries.org]]) |
+| [[file:../src/browser/lock.lisp][=lock.lisp=]]              | the screensaver (a full-screen COLLIDE stage of its own), the screen lock (=SuperL-S-l=; the user's Debian password, checked by =lol-rootd= — [[file:storage.org::#password-check][storage.org, The password check]]), the =:idle= service: screensaver, lock, the panel off                       |
+| [[file:../src/system/power.lisp][=power.lisp=]]             | suspend to idle through =lol-rootd= (signal 44), the lid / power / sleep buttons, after-wake (repaint, leases, clock), the battery's warn / suspend / power-off ([[file:kernel-config.org::#suspend-new-tag-35][kernel-config.org, Suspend]], tag #35)                                                     |
+| [[file:../src/system/supervisor.lisp][=supervisor.lisp=]]        | the menu loop, =show-input-devices= / =show-net-interfaces=, =init-toplevel= — last, as the entry point                                                                                                                                                  |
 
 ** Ordering constraints
 
@@ -240,8 +240,8 @@ Which moves are safe (the full derived graph is [[file:guide/modules.html][the g
 
 Everything else is grouped for readability.
 
-*One implementation, two backends.* =build.sh= loads the =poc/= toolkit *straight
-out of =poc/=* — the same sources =sbcl --script host/run-host.lisp= runs on the dev
+*One implementation, two backends.* =build.sh= loads the toolkit *straight
+out of =src/graphics/=* — the same sources =sbcl --script host/run-host.lisp= runs on the dev
 host ([[file:../host/README.org][host/README.org]]).
 
 ** The network REPL
@@ -261,9 +261,9 @@ host ([[file:../host/README.org][host/README.org]]).
 |---------------+-------------------------------------------------------------|
 | (none)        | the SUPERVISOR (PID 1): =supervisor-main=                   |
 | =worker <id>= | a short-lived worker (=worker-main=)                        |
-| =job NAME=    | compute one view and print it ([[file:../initramfs/worker.lisp][worker.lisp]])                 |
-| =serve NAME=  | stay up and serve a LIVE view ([[file:../initramfs/worker-live.lisp][worker-live.lisp]])            |
-| =try=         | Accept one definition in a throwaway heap ([[file:../initramfs/sandbox.lisp][sandbox.lisp]])    |
+| =job NAME=    | compute one view and print it ([[file:../src/browser/worker.lisp][worker.lisp]])                 |
+| =serve NAME=  | stay up and serve a LIVE view ([[file:../src/browser/worker-live.lisp][worker-live.lisp]])            |
+| =try=         | Accept one definition in a throwaway heap ([[file:../src/image/sandbox.lisp][sandbox.lisp]])    |
 | =repl=        | a REPL on its own terminal, the shell of last resort        |
 
 Every role calls =disable-ldb= first, so a fatal runtime error ends the process
@@ -286,7 +286,7 @@ environment is what the machine is for, so it doesn't wait behind a menu.
 
 ** The console menu
 
-Read from the console; [[file:../initramfs/supervisor.lisp::defun print-menu][supervisor.lisp → print-menu]] prints it and the =cond=
+Read from the console; [[file:../src/system/supervisor.lisp::defun print-menu][supervisor.lisp → print-menu]] prints it and the =cond=
 below it dispatches:
 
 | Key | Action                                                                                                                                                       |
@@ -298,7 +298,7 @@ below it dispatches:
 | =l= | the flat CL-USER package view (any other package: the Spotter)                                                                                               |
 | =w= | spawn a worker process (fork + exec another =/sbin/lisp=)                                                                                                    |
 | =a= | draw the Land-of-Lisp alien ([[file:framebuffer.org::#drawing-image-corner][framebuffer.org, Drawing an image (the Land-of-Lisp alien) in a corner]])                                                                                                        |
-| =m= | memory usage, =report-memory= ([[file:../initramfs/meminfo.lisp][meminfo.lisp]])                                                                                                     |
+| =m= | memory usage, =report-memory= ([[file:../src/system/meminfo.lisp][meminfo.lisp]])                                                                                                     |
 | =t= | toggle the network REPL on TCP :4005 ([[file:networking.org::#exposing-repl-over-network][networking.org, Exposing the REPL over the network]])                                                                                           |
 | =s= | shut down, asking whether to save the desk first                                                                                                             |
 | =e= | restart (the same question)                                                                                                                                  |
@@ -365,18 +365,18 @@ the SBCL in =./sbcl=. Its shape:
   cat > "$BUILD_LISP" <<'LISP'
   (require :sb-bsd-sockets)                     ; baked into the heap (needs SBCL_HOME)
   (require :sb-introspect)                      ; who-calls &c, also frozen in
-  (load ".../initramfs/registry.lisp")          ; defines load-recording (plain load)
+  (load ".../src/image/registry.lisp")         ; defines load-recording (plain load)
   ;; …then one (load-recording "…") per module, in LISP_SOURCES order — see the
   ;; table above; the list is generated, so it never drifts from build.sh.
   (with-compilation-unit ()                     ; one unit: see below the block
-    (load-recording ".../initramfs/logcount-fix.lisp") ; patches SBCL, self-tests
-    (load-recording ".../initramfs/model.lisp")
+    (load-recording ".../src/system/logcount-fix.lisp") ; patches SBCL, self-tests
+    (load-recording ".../src/image/model.lisp")
     ;;  …
-    (load-recording ".../initramfs/supervisor.lisp"))
+    (load-recording ".../src/system/supervisor.lisp"))
   (set-utc-offset "+0100")                      ; the build host's zone (doc/systray.org)
   (setf *build-stamp* "a392d7d+dirty 2026-10-16T10:47:00Z") ; journal.lisp's build stamp
   (setf *build-root* ".../")                    ; the checkout, where update.lisp looks
-  (sb-ext:save-lisp-and-die ".../initramfs/lisp-init"
+  (sb-ext:save-lisp-and-die ".../build/lisp-init"
     :executable t :toplevel #'init-toplevel)
   LISP
   cd ./sbcl
@@ -430,13 +430,13 @@ memory and resuming*, with =:toplevel= as the one function called on the way in.
   ([[file:code-browser.org][code-browser.org]]) with no fasl, no compiler on disk, no source tree.
 - *Size and speed.* You ship a heap, not a program — hence a binary of tens of MB.
   Equally, startup is effectively instant: nothing is loaded.
-- *The image carries its own source.* [[file:../initramfs/registry.lisp][=registry.lisp=]]'s =load-recording= stuffs
+- *The image carries its own source.* [[file:../src/image/registry.lisp][=registry.lisp=]]'s =load-recording= stuffs
   each definition's source text into the heap on the way past, so the frozen
   world can show its code back with no files present.
 
 * The C preinit
 
-[[file:../initramfs/preinit.c][=initramfs/preinit.c=]] (869 lines) still has a ~40-line core: mount =/proc=,
+[[file:../src/c/preinit.c][=src/c/preinit.c=]] (869 lines) still has a ~40-line core: mount =/proc=,
 =/sys=, =/dev=, =/tmp=, then =execve= the Lisp, which stays PID 1. Around it, it
 does every *privileged* setup step once, before the Lisp exists:
 
@@ -476,7 +476,7 @@ Smaller jobs, each with its reason:
 - *=kernel.panic= = 10.* A dead PID 1 reboots after ten seconds instead of leaving
   the last frame on screen ([[file:diagnostics.org][diagnostics.org]]).
 - *The host's =/etc/hosts=* is appended to ours once the disk is mounted
-  ([[file:../initramfs/preinit.c::static void merge_host_hosts][=merge_host_hosts=]], [[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]]).
+  ([[file:../src/c/preinit.c::static void merge_host_hosts][=merge_host_hosts=]], [[file:networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]]).
 - *=--dynamic-space-size 4GB=.* SBCL's default heap ceiling is 1 GiB. The runtime
   strips the option from =*posix-argv*=, so the role dispatch still sees no
   argument.
@@ -508,25 +508,25 @@ Built with musl: =musl-gcc -static -O2 -s -o preinit preinit.c= (66,960 bytes at
 
 * lol-ct — the second C program (containers)
 
-[[file:../initramfs/lol-ct.c][=initramfs/lol-ct.c=]] (627 lines, 71,312 bytes static) runs one command inside
+[[file:../src/c/lol-ct.c][=src/c/lol-ct.c=]] (627 lines, 71,312 bytes static) runs one command inside
 the host's own distribution: user + mount + pid + uts namespaces, the host root at
 =/mnt/host= with per-directory overlays on top, our =/home=, =/tmp=, =/dev= bound
 in, =pivot_root=, and the command run as the user with no capabilities. Design
 and findings: [[file:containers.org][containers.org]]. How it fits the build:
 
 - *Compiled like preinit*, right after it:
-  =musl-gcc -static -O2 -s -o initramfs/lol-ct initramfs/lol-ct.c=.
+  =musl-gcc -static -O2 -s -o build/lol-ct src/c/lol-ct.c=.
 - *=/sbin/lol-ct= in the cpio*, mode 0755, root-owned, no setuid bit: an ordinary
   user may create a user namespace, and everything else happens inside one.
 - *A separate process, not the Lisp.* The Lisp starts it with =sb-ext:run-program=
-  ([[file:../initramfs/containers.lisp::defun container-command-line][=containers.lisp=, =container-command-line=]]): =unshare(CLONE_NEWUSER)= refuses
+  ([[file:../src/terminal/containers.lisp::defun container-command-line][=containers.lisp=, =container-command-line=]]): =unshare(CLONE_NEWUSER)= refuses
   a multithreaded caller, and PID 1 has threads.
 - *Its output* reaches the screen through =runs.lisp= and the SGR reader in
   =ansi.lisp=.
 
 * The web pane — a third process tree, and no new file in the image
 
-[[file:../initramfs/web-cdp.lisp][=web-cdp.lisp=]] and [[file:../initramfs/web.lisp][=web.lisp=]] load after =fb-browser.lisp=, because =web.lisp=
+[[file:../src/web/web-cdp.lisp][=web-cdp.lisp=]] and [[file:../src/web/web.lisp][=web.lisp=]] load after =fb-browser.lisp=, because =web.lisp=
 registers with the loop's =*FB-SERVICES*= when loaded (Chrome's pipe joins the
 poll; each turn runs =WEB-LOOP-SERVICE=). Nothing is added to the cpio: Chrome is
 the *host's* =/usr/bin/google-chrome=, started on first use through
@@ -535,7 +535,7 @@ the *host's* =/usr/bin/google-chrome=, started on first use through
 - *Reaping.* lol-ct's init reaps inside the container; =WEB-REAP-ORPHANS= is a
   safety net that reaps only children SBCL didn't start (=waitid= with =WNOWAIT=
   first, so =run-program='s exit codes are never stolen).
-- *Power-off.* =POWER-OFF= ([[file:../initramfs/process.lisp::defun power-off][process.lisp]]) calls =WEB-SHUTDOWN= before
+- *Power-off.* =POWER-OFF= ([[file:../src/system/process.lisp::defun power-off][process.lisp]]) calls =WEB-SHUTDOWN= before
   =RELEASE-DISK=, so Chrome writes its profile while =/home= is still writable.
 - *Threads.* The net REPL may ask a page a question (=WEB-JS=) while the loop reads
   the pipe; sends are serialised by a mutex and replies delivered by the loop
@@ -573,25 +573,25 @@ root, which is why we use it instead of =find | cpio=:
   nod  /dev/null    0666 0 0 c 1 3
   nod  /dev/tty     0666 0 0 c 5 0
   # --- the C preinit, the container helper, preinit's config ---
-  file /init      initramfs/preinit   0755 0 0
-  file /sbin/lol-ct initramfs/lol-ct  0755 0 0
-  file /etc/lol.conf initramfs/lol.conf 0644 0 0
+  file /init      build/preinit   0755 0 0
+  file /sbin/lol-ct build/lol-ct  0755 0 0
+  file /etc/lol.conf build/lol.conf 0644 0 0
   # --- name resolution for glibc programs (doc/networking.org, "the default route, the lease, and names") ---
   file /etc/hosts         initramfs/etc/hosts         0644 0 0
   file /etc/nsswitch.conf initramfs/etc/nsswitch.conf 0644 0 0
   # --- the SBCL standalone image ---
-  file /sbin/lisp initramfs/lisp-init 0755 0 0
+  file /sbin/lisp build/lisp-init 0755 0 0
   # --- the Land-of-Lisp alien sprite: raw RGBA, 256x150 ---
   file /alien.rgba initramfs/alien.rgba 0644 0 0
   # --- previews: stb_image as a shared object (doc/previews.org) ---
   dir  /usr/lib/lol                0755 0 0
-  file /usr/lib/lol/libstbi.so     poc/out/libstbi.so 0755 0 0
+  file /usr/lib/lol/libstbi.so     build/libstbi.so 0755 0 0
   # --- fonts (doc/fonts.org): the build host's .ttf, and the Cozette fallback ---
   dir  /usr/share                  0755 0 0
   dir  /usr/share/lol              0755 0 0
-  file /usr/share/lol/mono.ttf     initramfs/mono.ttf 0644 0 0
-  file /usr/share/lol/symbols.ttf  initramfs/symbols.ttf 0644 0 0
-  file /cozette.lolf poc/cozette.lolf 0644 0 0
+  file /usr/share/lol/mono.ttf     build/mono.ttf 0644 0 0
+  file /usr/share/lol/symbols.ttf  build/symbols.ttf 0644 0 0
+  file /cozette.lolf initramfs/cozette.lolf 0644 0 0
   # --- glibc runtime the SBCL binary needs (exact paths the loader expects) ---
   file /lib64/ld-linux-x86-64.so.2         /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 0755 0 0
   file /usr/lib/x86_64-linux-gnu/libc.so.6 /usr/lib/x86_64-linux-gnu/libc.so.6            0755 0 0
@@ -602,14 +602,14 @@ root, which is why we use it instead of =find | cpio=:
   =build.sh= runs =gen_init_cpio= from there. Never write an absolute =$HOME= path
   here; it would make the repo unbuildable for anyone else.
 - *The Wi-Fi firmware fragment.* =build.sh= appends a generated
-  =initramfs/firmware.list= (the build host's =/lib/firmware= paths, by nature;
+  =build/firmware.list= (the build host's =/lib/firmware= paths, by nature;
   =LOL_WIFI_FIRMWARE=0= leaves it out).
-- *The font comes from the build host.* =initramfs/mono.ttf= isn't in git:
+- *The font comes from the build host.* =build/mono.ttf= isn't in git:
   =build.sh= copies =$LOL_FONT=, else Cascadia Mono NF, else DejaVu Sans Mono, else what =fc-match
   monospace= names, and writes an *empty* file when there's none —
   =gen_init_cpio= needs the file to exist, and the image treats an unparseable font
   as "use the bitmap". Its licence: [[file:fonts.org::#which-font-ships-changing][fonts.org, Which font ships, and changing it]].
-  =initramfs/symbols.ttf= comes the same way (=$LOL_SYMBOL_FONT=, else Symbols Nerd
+  =build/symbols.ttf= comes the same way (=$LOL_SYMBOL_FONT=, else Symbols Nerd
   Font Mono): the fallback for the icons the font lacks —
   [[file:fonts.org::#fallback-faces][fonts.org, Fallback faces]].
 
@@ -646,7 +646,7 @@ behaves like an array of memory ([[file:framebuffer.org::#memory-area-file-dev][
 
 ** Why both static nodes *and* devtmpfs
 
-[[file:../initramfs/preinit.c][=preinit.c=]] mounts =devtmpfs= on =/dev=, which has its own =console=, =null= and
+[[file:../src/c/preinit.c][=preinit.c=]] mounts =devtmpfs= on =/dev=, which has its own =console=, =null= and
 =tty=. The static three exist anyway *because of ordering*:
 
 - *They exist before any code runs.* The kernel opens =/dev/console= as PID 1's
@@ -732,15 +732,15 @@ back to the same tabs and Workspace text.
   build never has one vouching for it. =*build-root*= (the checkout's path) tells
   the image where to look. =--install-host= copies =build-info= into =/boot/lisp=
   too; inside a container (=LOL_CONTAINER= set) =build.sh= only points at the menu.
-- *[[file:../initramfs/update.lisp::defun pending-build][=pending-build=]]* is a finished checkout build (its two files the sizes
+- *[[file:../src/system/update.lisp::defun pending-build][=pending-build=]]* is a finished checkout build (its two files the sizes
   =build-info= says) whose stamp differs from =/boot/lisp/build-info='s. Only then
   does the leave menu offer the entry.
-- *[[file:../initramfs/update.lisp::defun install-pending-build][=install-pending-build=]]* runs while the environment is still on screen,
+- *[[file:../src/system/update.lisp::defun install-pending-build][=install-pending-build=]]* runs while the environment is still on screen,
   so a refusal shows in the status line with nothing left behind. It copies the
   three files into =~/.lol/stage/=, checks the copy is still that build, sends
   =lol-rootd= signal 42, and waits (60 s at most) for the one-line answer in
   =/tmp/lol-install.status=.
-- *lol-rootd* ([[file:../initramfs/preinit.c::static void do_install][=do_install=]]) takes no argument: the source is always
+- *lol-rootd* ([[file:../src/c/preinit.c::static void do_install][=do_install=]]) takes no argument: the source is always
   =<home>/.lol/stage/=, the destination always =/boot/lisp/=.
   - It opens the stage *as the user* (=setfsuid=, =O_NOFOLLOW=), so a planted
     symlink to a root-only file is refused, not copied.
@@ -749,7 +749,7 @@ back to the same tabs and Workspace text.
   - It makes the =/mnt/host= view writable (a bind remount), writes each file to
     =.NAME.new= with an fsync, then renames: old → =NAME.prev=, new into place. The
     view is read-only again before it answers =ok=.
-- *[[file:../initramfs/process.lisp::defun restart-machine][=restart-machine=]]* loads =/boot/lisp='s pair with =kexec_file_load(2)= and
+- *[[file:../src/system/process.lisp::defun restart-machine][=restart-machine=]]* loads =/boot/lisp='s pair with =kexec_file_load(2)= and
   reboots into it (=LINUX_REBOOT_CMD_KEXEC=, [[file:kernel-config.org::#restarting-kexec-new-tag][kernel-config.org, Restarting — kexec, NEW in tag #31]]). A kernel
   without kexec answers =ENOSYS=, and it restarts through the firmware instead,
   whose GRUB boots our entry first. =(save-setting :restart-via :firmware)= skips
@@ -847,7 +847,7 @@ glibc. Both were weighed against the code and declined, for these reasons.
 =argv[0]= = ="/init"=, a path that exists, so the embedded core would still be
 found (read from the source, not booted). Nor is glibc: the kernel runs a
 dynamically linked =/init= as long as its loader is in the cpio, and it is. What
-keeps the C shim is the rest of [[file:../initramfs/preinit.c::int main][=main=]]:
+keeps the C shim is the rest of [[file:../src/c/preinit.c::int main][=main=]]:
 
 - *Dropping to the user.* The raw =setresuid= syscall changes only the calling
   /thread/; glibc's wrapper is what broadcasts it to every thread. Preinit drops
@@ -872,7 +872,7 @@ save the 3.4 MB of =ld-linux= + =libc= + =libm= (about 5% of the cpio) and cost:
 - *=dlopen=.* A static musl binary cannot load shared objects, and a static glibc
   one can only load libraries from its own glibc build. Both break the rule that
   host libraries are loaded at runtime from =/mnt/host=: HTTPS through the host's
-  libssl ([[file:../initramfs/tls.lisp][=tls.lisp=]]) and JPEG/PSD/HDR through =libstbi.so=
+  libssl ([[file:../src/net/tls.lisp][=tls.lisp=]]) and JPEG/PSD/HDR through =libstbi.so=
   ([[file:previews.org][previews.org]]) both use =load-shared-object=. A /dynamic/ musl SBCL is no
   way out — it cannot load the host's glibc-built libssl either.
 - *A custom SBCL build.* Every bump of =./sbcl= would mean redoing the musl build,

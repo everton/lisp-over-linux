@@ -6,7 +6,7 @@
  *
  * This is plain HOST tooling. It is NOT shipped in the initramfs, never runs as
  * the guest's PID 1, and has nothing to do with SBCL — that is why it lives in
- * tools/ and not in initramfs/. Its only job is to be the "terminal" for
+ * tools/ and not in src/. Its only job is to be the "terminal" for
  * the guest's REPL:
  *
  *   - it puts YOUR terminal into raw mode, so every keystroke (arrows, Ctrl-C,

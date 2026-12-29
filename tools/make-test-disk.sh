@@ -13,7 +13,7 @@
 #   - /home/<user> with a few things worth browsing: text, Lisp source, images,
 #     a symlink (and a broken one), dotfiles, nested folders.
 #   - the ./sbcl tree's .lisp sources at their real path, so a builtin's source
-#     (initramfs/sbcl-source.lisp) reads from the disk as on the laptop.
+#     (src/image/sbcl-source.lisp) reads from the disk as on the laptop.
 #
 # No root needed: `mke2fs -d DIR` populates the new filesystem from a directory,
 # copying each file's owner from the source — which is us, uid 1000 — so the
@@ -44,9 +44,9 @@ H="$STAGE/home/$USER_NAME"
 mkdir -p "$H/Documents/notes" "$H/Pictures" "$H/src" "$H/.config/lol"
 printf 'Hello from the test disk.\nThis file lives on ext4, owned by %s.\n' "$USER_NAME" > "$H/README.txt"
 printf '# a note\n- one\n- two\n' > "$H/Documents/notes/todo.org"
-cp "$MICRO/initramfs/examples.lisp" "$H/src/examples.lisp"
+cp "$MICRO/src/browser/examples.lisp" "$H/src/examples.lisp"
 # at the PRE-2026-10-17 place on purpose: every boot with this disk moves it into
-# ~/.lol (initramfs/lol-home.lisp), and check-files.lisp asserts the move
+# ~/.lol (src/system/lol-home.lisp), and check-files.lisp asserts the move
 printf 'secret=1\n' > "$H/.config/lol/settings"
 printf 'hidden\n' > "$H/.hidden-file"
 ln -s Documents/notes "$H/notes"                 # a symlink to a directory
@@ -60,7 +60,7 @@ if command -v convert >/dev/null; then
 fi
 cp -L "$MICRO/media/browser.png" "$H/Pictures/browser.png" 2>/dev/null || true
 # SBCL's own sources, at the SAME absolute path as on the laptop: the image bakes
-# the ./sbcl tree's real path (initramfs/sbcl-source.lisp) and reads a builtin's
+# the ./sbcl tree's real path (src/image/sbcl-source.lisp) and reads a builtin's
 # source from it on demand. Only the .lisp files of src/ and contrib/ (~25 MB),
 # and only when that tree lives under $HOME — anywhere else the real /home would
 # not have it either, and the guest says "not on this disk".

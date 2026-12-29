@@ -2,7 +2,7 @@
 ;;;;
 ;;;;   sbcl --script tests/host/files-test.lisp
 ;;;;
-;;;; initramfs/files.lisp is the only code in the image that CHANGES the user's disk,
+;;;; src/files/files.lisp is the only code in the image that CHANGES the user's disk,
 ;;;; so it is tested where a mistake is cheap: in a scratch directory made fresh for
 ;;;; the run (under $FILES_TEST_DIR if set, else /tmp), never anywhere near $HOME.
 ;;;; Every operation the file manager offers is exercised — create, rename (and its
@@ -11,7 +11,7 @@
 ;;;; (relative and broken), hard links, copy and move of trees, the atomic save that
 ;;;; keeps the file's mode and writes through a link — plus the read side: hidden
 ;;;; filtering, the four sort orders, the bounded recursive find, and the Spotter's
-;;;; path grammar. The sniffers and archive readers of initramfs/file-views.lisp are
+;;;; path grammar. The sniffers and archive readers of src/files/file-views.lisp are
 ;;;; checked against files made here with the system's own tar, gzip and zip.
 ;;;;
 ;;;; Prints one line per check and exits non-zero on any failure.
@@ -19,9 +19,9 @@
 (require :sb-introspect)
 (let ((root (merge-pathnames "../../" (make-pathname :directory (pathname-directory *load-truename*)))))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "initramfs/registry.lisp" root))
-    (dolist (m '("initramfs/model.lisp" "initramfs/present.lisp" "initramfs/sysinfo.lisp"
-                 "poc/inflate.lisp" "initramfs/files.lisp" "initramfs/file-views.lisp"))
+    (load (merge-pathnames "src/image/registry.lisp" root))
+    (dolist (m '("src/image/model.lisp" "src/browser/present.lisp" "src/system/sysinfo.lisp"
+                 "src/formats/inflate.lisp" "src/files/files.lisp" "src/files/file-views.lisp"))
       (funcall 'load-recording (merge-pathnames m root)))))
 
 (defvar *failures* 0)

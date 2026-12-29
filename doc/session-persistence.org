@@ -7,7 +7,7 @@ replayed at boot; a *desk* file for tabs and Workspaces; *file-out*, which folds
 live edits back into the repo's =.lisp= sources; and the leave menu that ties them
 together.
 
-Code: [[file:../initramfs/journal.lisp][journal.lisp]], [[file:../initramfs/desk.lisp][desk.lisp]], [[file:../initramfs/file-out.lisp][file-out.lisp]], [[file:../initramfs/lol-home.lisp][lol-home.lisp]] (where
+Code: [[file:../src/image/journal.lisp][journal.lisp]], [[file:../src/browser/desk.lisp][desk.lisp]], [[file:../src/image/file-out.lisp][file-out.lisp]], [[file:../src/system/lol-home.lisp][lol-home.lisp]] (where
 files live). Related: [[file:storage.org][storage.org]] (the disk, and who owns what on it),
 [[file:code-browser.org][code-browser.org]] Phase 6 (the change set), [[file:processes.org::#memory-fork-exec-copy][Memory: fork, exec, and what copy-on-write does not buy]], [[file:processes.org::#sb-posix-audit-nothing][sb-posix — the audit, and why nothing was migrated]] (fork, and the
 =sb-posix= rule).
@@ -23,18 +23,18 @@ part of a session ([[#session-creates][What a session creates]]) is lost at powe
 
 | What                                                          | Where it lives                                                         | Kind              | Kept by                                   |
 |---------------------------------------------------------------+------------------------------------------------------------------------+-------------------+-------------------------------------------|
-| Accepted definitions (=C-c C-c=)                              | the running code + =*registry*= ([[file:../initramfs/registry.lisp::defun accept-source][=accept-source=]])                    | *source*          | the journal ([[#change-journal][The change journal]])                          |
+| Accepted definitions (=C-c C-c=)                              | the running code + =*registry*= ([[file:../src/image/registry.lisp::defun accept-source][=accept-source=]])                    | *source*          | the journal ([[#change-journal][The change journal]])                          |
 | Their history ("Versions")                                    | =defn-versions=, newest first; =defn-born= for new ones                | *source*          | the journal, by replaying in order        |
-| The change set (menu =c=)                                     | /derived/: [[file:../initramfs/registry.lisp::defun changed-definitions][=changed-definitions=]] scans the registry                    | *source*          | nothing extra to save                     |
+| The change set (menu =c=)                                     | /derived/: [[file:../src/image/registry.lisp::defun changed-definitions][=changed-definitions=]] scans the registry                    | *source*          | nothing extra to save                     |
 | Forms run with Do it / Print it, the REPL, the net REPL       | nowhere — evaluated and forgotten                                      | source, unrecorded | not kept ([[#change-journal][The change journal]])                             |
 | Edited files (=C-x C-s=)                                      | the disk, via =write-file-atomically=                                  | file              | already persistent                        |
 | A file buffer you did *not* save                              | the pane's text view                                                   | text              | the leave menu asks first ([[#leaving-power-off-path][Leaving: the power-off path]])            |
 | Workspace buffers                                             | each Workspace pane's text view (=pane-tv=)                            | text              | the desk ([[#desk-tabs-workspaces-clipboard][The desk: tabs, Workspaces, clipboard, recents]])                             |
-| Tabs, trails, windows                                         | =*trails*=, =*active*= ([[file:../poc/shell.lisp::defvar *trails*][shell.lisp]])                                    | describable heap  | the desk                                  |
-| Clipboard history, PRIMARY, killed rectangle                  | =*clipboard*= ([[file:../poc/clipboard.lisp::defvar *clipboard*][clipboard.lisp]])                                         | strings           | the desk, only if you ask ([[#desk-tabs-workspaces-clipboard][The desk: tabs, Workspaces, clipboard, recents]])            |
-| Spotter recents                                               | =*spotter-recents*= ([[file:../initramfs/present.lisp::defvar *spotter-recents*][present.lisp]]), capped at 8                        | subjects          | the desk                                  |
+| Tabs, trails, windows                                         | =*trails*=, =*active*= ([[file:../src/browser/shell.lisp::defvar *trails*][shell.lisp]])                                    | describable heap  | the desk                                  |
+| Clipboard history, PRIMARY, killed rectangle                  | =*clipboard*= ([[file:../src/editor/clipboard.lisp::defvar *clipboard*][clipboard.lisp]])                                         | strings           | the desk, only if you ask ([[#desk-tabs-workspaces-clipboard][The desk: tabs, Workspaces, clipboard, recents]])            |
+| Spotter recents                                               | =*spotter-recents*= ([[file:../src/browser/present.lisp::defvar *spotter-recents*][present.lisp]]), capped at 8                        | subjects          | the desk                                  |
 | File-manager settings                                         | =*file-sort*=, =*file-sort-reverse*=, =*show-hidden*=                  | symbols           | the desk                                  |
-| The stage (COLLIDE bodies)                                    | =*the-collide-stage*= ([[file:../initramfs/stage.lisp::defvar *the-collide-stage*][stage.lisp]])                                     | *opaque heap*     | not kept                                  |
+| The stage (COLLIDE bodies)                                    | =*the-collide-stage*= ([[file:../src/browser/stage.lisp::defvar *the-collide-stage*][stage.lisp]])                                     | *opaque heap*     | not kept                                  |
 | Instances, closures, a =setf= on a closure's capture          | the heap                                                               | *opaque heap*     | not kept                                  |
 
 The other globals in those files are per-frame caches, device state or constants.
@@ -80,7 +80,7 @@ half as an optional plan:
 :END:
 
 Everything the environment keeps about you is under one folder, =~/.lol/=, named in
-one place: [[file:../initramfs/lol-home.lisp][lol-home.lisp]]'s [[file:../initramfs/lol-home.lisp::defun lol-path][=lol-path=]] answers =~/.lol/<sub>=, or =NIL= with no
+one place: [[file:../src/system/lol-home.lisp][lol-home.lisp]]'s [[file:../src/system/lol-home.lisp::defun lol-path][=lol-path=]] answers =~/.lol/<sub>=, or =NIL= with no
 real home, and every module asks it. The persistence files:
 
 | Path                                                   | What                                          | Written                        |
@@ -97,22 +97,22 @@ The rest of the tree:
 
 | Path                 | What                                                          | Module                       | Old place (moved at boot)                                                     |
 |----------------------+---------------------------------------------------------------+------------------------------+-------------------------------------------------------------------------------|
-| =~/.lol/settings=    | preferences: font size, tap-to-click, =:desk-clipboard=       | [[file:../initramfs/settings.lisp][settings.lisp]]                | =~/.config/lol/settings=                                                      |
-| =~/.lol/hosts=       | =/etc/hosts=-style name overrides                             | [[file:../initramfs/dns.lisp][dns.lisp]]                     | =~/.config/lol/hosts=                                                         |
-| =~/.lol/wifi/=       | saved networks; folder 0700, files 0600                       | [[file:../initramfs/wifi.lisp][wifi.lisp]]                    | =~/.config/lol/wifi/=                                                         |
-| =~/.lol/agent/=      | =anthropic-api-key= (0600), =settings.lisp=, =conversations/= | [[file:../initramfs/agent.lisp][agent.lisp]], [[file:../initramfs/agent-store.lisp][agent-store.lisp]] | =~/.config/lol/anthropic-api-key=, =~/.config/lol/agent.lisp=                 |
-| =~/.lol/journal/=    | the table above                                               | [[file:../initramfs/journal.lisp][journal.lisp]], [[file:../initramfs/file-out.lisp][file-out.lisp]]  | =~/.local/share/lol/=                                                         |
-| =~/.lol/desk/=       | the table above                                               | [[file:../initramfs/desk.lisp][desk.lisp]]                    | =~/.local/state/lol/=                                                         |
-| =~/.lol/web/chrome/= | the web pane's own Chrome profile                             | [[file:../initramfs/web.lisp][web.lisp]]                     | =~/.config/lol/chrome/=                                                       |
-| =~/.lol/ct/<name>/=  | a container's overlay uppers                                  | [[file:../initramfs/containers.lisp][containers.lisp]], =lol-ct.c=  | —                                                                             |
-| =~/.lol/log/=        | session, kernel, stderr, network logs                         | [[file:../initramfs/session-log.lisp][session-log.lisp]]             | —                                                                             |
+| =~/.lol/settings=    | preferences: font size, tap-to-click, =:desk-clipboard=       | [[file:../src/system/settings.lisp][settings.lisp]]                | =~/.config/lol/settings=                                                      |
+| =~/.lol/hosts=       | =/etc/hosts=-style name overrides                             | [[file:../src/net/dns.lisp][dns.lisp]]                     | =~/.config/lol/hosts=                                                         |
+| =~/.lol/wifi/=       | saved networks; folder 0700, files 0600                       | [[file:../src/net/wifi.lisp][wifi.lisp]]                    | =~/.config/lol/wifi/=                                                         |
+| =~/.lol/agent/=      | =anthropic-api-key= (0600), =settings.lisp=, =conversations/= | [[file:../src/agent/agent.lisp][agent.lisp]], [[file:../src/agent/agent-store.lisp][agent-store.lisp]] | =~/.config/lol/anthropic-api-key=, =~/.config/lol/agent.lisp=                 |
+| =~/.lol/journal/=    | the table above                                               | [[file:../src/image/journal.lisp][journal.lisp]], [[file:../src/image/file-out.lisp][file-out.lisp]]  | =~/.local/share/lol/=                                                         |
+| =~/.lol/desk/=       | the table above                                               | [[file:../src/browser/desk.lisp][desk.lisp]]                    | =~/.local/state/lol/=                                                         |
+| =~/.lol/web/chrome/= | the web pane's own Chrome profile                             | [[file:../src/web/web.lisp][web.lisp]]                     | =~/.config/lol/chrome/=                                                       |
+| =~/.lol/ct/<name>/=  | a container's overlay uppers                                  | [[file:../src/terminal/containers.lisp][containers.lisp]], =lol-ct.c=  | —                                                                             |
+| =~/.lol/log/=        | session, kernel, stderr, network logs                         | [[file:../src/system/session-log.lisp][session-log.lisp]]             | —                                                                             |
 
 One tree was chosen over the XDG split (=~/.local/share= for data, =~/.local/state=
 for state) for simplicity: one folder to back up, inspect or delete.
 
 ** Moving from the old layout
 
-Files from an older image sit at the "old place" paths. [[file:../initramfs/lol-home.lisp::defun migrate-lol-home][=migrate-lol-home=]] runs
+Files from an older image sit at the "old place" paths. [[file:../src/system/lol-home.lisp::defun migrate-lol-home][=migrate-lol-home=]] runs
 in =supervisor-main= right after =session-boot= (so it can log) and before anything
 reads a setting, the key or the journal. For each old path it does
 =renameat2(…, RENAME_NOREPLACE)= — a rename within =/home=, so a folder of any size
@@ -134,9 +134,9 @@ settings file at the old place on purpose).
 - *Ownership is free.* PID 1 runs as the user ([[file:storage.org::#running-user-capabilities-root][storage.org, Running as the user: capabilities, not root]]), so every file is
   created as the user with no =chown=, and the host sees them as the user's own.
 - *Diskless boots* (QEMU without =test-disk.img=, =lol.disk=none=, another
-  machine) set =HOME= to =/= ([[file:../initramfs/preinit.c::int main][preinit's =main=]]) and run as root. =~/.lol= would be
+  machine) set =HOME= to =/= ([[file:../src/c/preinit.c::int main][preinit's =main=]]) and run as root. =~/.lol= would be
   =/.lol= on the initramfs: writable, and gone at power-off — a silent failure.
-  =persistence-available-p= ([[file:../initramfs/journal.lisp][journal.lisp]]) therefore asks for a real home on a
+  =persistence-available-p= ([[file:../src/image/journal.lisp][journal.lisp]]) therefore asks for a real home on a
   mounted, writable =/home=; without one nothing is written and the leave menu says
   "nothing is kept".
 - *After =release-disk=* =/home= is read-only, so every save happens before
@@ -149,8 +149,8 @@ settings file at the old place on purpose).
 
 ** Records
 
-On every /successful/ Accept, =accept-source= runs [[file:../initramfs/registry.lisp::defvar *accept-hooks*][=*accept-hooks*=]] with the name,
-kind, label, package and exact text. [[file:../initramfs/journal.lisp::defun journal-accept][=journal-accept=]] appends one record to
+On every /successful/ Accept, =accept-source= runs [[file:../src/image/registry.lisp::defvar *accept-hooks*][=*accept-hooks*=]] with the name,
+kind, label, package and exact text. [[file:../src/image/journal.lisp::defun journal-accept][=journal-accept=]] appends one record to
 =~/.lol/journal/changes.lisp= (=O_APPEND=, =fsync=, created 0600):
 
 #+begin_example
@@ -185,10 +185,10 @@ A hook's string becomes =*accept-note*=, which the status line appends
 :CUSTOM_ID: replay-at-boot
 :END:
 
-[[file:../initramfs/journal.lisp::defun boot-replay-journal][=boot-replay-journal=]] runs in =supervisor-main= after the network (so the net REPL
+[[file:../src/image/journal.lisp::defun boot-replay-journal][=boot-replay-journal=]] runs in =supervisor-main= after the network (so the net REPL
 is up) and before =run-browser-fb=. It prints one line and logs every skipped
-record to =session.log= ([[file:diagnostics.org][diagnostics.org]]). [[file:../initramfs/journal.lisp::defun classify-record][=classify-record=]] and
-[[file:../initramfs/journal.lisp::defun run-record][=run-record=]] sort each record:
+record to =session.log= ([[file:diagnostics.org][diagnostics.org]]). [[file:../src/image/journal.lisp::defun classify-record][=classify-record=]] and
+[[file:../src/image/journal.lisp::defun run-record][=run-record=]] sort each record:
 
 | Outcome           | When                                                     | What happens                                                 |
 |-------------------+----------------------------------------------------------+--------------------------------------------------------------|
@@ -210,11 +210,11 @@ record to =session.log= ([[file:diagnostics.org][diagnostics.org]]). [[file:../i
 - *Each replayed record is tried in a child first*, through the Accept sandbox
   ([[file:processes.org::#accept-tries-definition-child][processes.org, Accept tries a definition in a child first]]): a record that would kill PID 1 is refused like a typed one.
 - *A torn tail is moved aside.* A record that won't read stops the reader;
-  [[file:../initramfs/journal.lisp::defun quarantine-tail][=quarantine-tail=]] appends the tail to =changes-damaged.lisp= and rewrites the
+  [[file:../src/image/journal.lisp::defun quarantine-tail][=quarantine-tail=]] appends the tail to =changes-damaged.lisp= and rewrites the
   journal as its readable prefix. Left in place, the next Accept would be appended
   /after/ the torn record and swallowed into its unterminated string.
 - *Switching replay off.* =lol.replay=off= on the kernel command line, or a file
-  =~/.lol/journal/replay-off= ([[file:../initramfs/journal.lisp::defun replay-disabled-p][=replay-disabled-p=]]): the journal is read, nothing
+  =~/.lol/journal/replay-off= ([[file:../src/image/journal.lisp::defun replay-disabled-p][=replay-disabled-p=]]): the journal is read, nothing
   runs, and the desk isn't restored either. The file exists because a test harness
   can't change the kernel command line (it's in the EFI stub's boot entry); from
   the host it's one =touch=.
@@ -242,7 +242,7 @@ There's no "Accept all" for the pending set yet.
 =build.sh= records each definition's file as an absolute path inside the checkout.
 On a machine where the guest's =/home= is the host's, *the checkout is at that same
 path inside the running image*, so the image can write its edits back.
-[[file:../initramfs/file-out.lisp::defun file-out-changes][=file-out-changes=]], for each changed definition:
+[[file:../src/image/file-out.lisp::defun file-out-changes][=file-out-changes=]], for each changed definition:
 
 1. finds the build-time text — the oldest entry in =defn-versions=;
 2. if that text occurs *exactly once* in =defn-file=, replaces it with the current
@@ -275,14 +275,14 @@ This pile is small and it's data, not code: one printed plist, read with
 #+begin_example
 (:version 1 :build "…" :saved 3970000000
  :trails (((:ref (:workspace) :text ";; my scratch…" :point (12 4)))
-          ((:ref (:modules) :sel 3) (:ref (:module "poc/textview")) …))
+          ((:ref (:modules) :sel 3) (:ref (:module "graphics/textview")) …))
  :active 0 :windows ((1 200 120 768 500)) :recents (…)
  :settings (:file-sort :name …) :clipboard nil)
 #+end_example
 
-- *A subject is written as a reference, never as itself.* [[file:../initramfs/desk.lisp::defgeneric desk-ref][=desk-ref=]] turns a subject
+- *A subject is written as a reference, never as itself.* [[file:../src/browser/desk.lisp::defgeneric desk-ref][=desk-ref=]] turns a subject
   into a small list of strings and keywords (=(:dir "/home/<user>/Pictures")=, =(:defn
-  ("LOL.FB" "FB-GEOMETRY") :function)=). [[file:../initramfs/desk.lisp::defun desk-subject][=desk-subject=]], a *whitelist*, turns
+  ("LOL.FB" "FB-GEOMETRY") :function)=). [[file:../src/browser/desk.lisp::defun desk-subject][=desk-subject=]], a *whitelist*, turns
   one back by calling the constructor; a symbol is found with =FIND-SYMBOL=, never
   interned, and a path must still exist.
 - *A trail is cut at the first opaque pane.* An inspected instance, a closure, a
@@ -293,11 +293,11 @@ This pile is small and it's data, not code: one printed plist, read with
 - *Unsaved file buffers aren't stashed.* The leave menu asks about them ([[#leaving-power-off-path][Leaving: the power-off path]]). A
   secret second copy of a file you didn't save is how editors earn distrust.
 - *The clipboard isn't kept unless you ask.* A pasted password lives there. The
-  setting =:desk-clipboard N= in =~/.lol/settings= ([[file:../initramfs/settings.lisp][settings.lisp]]) keeps the newest
+  setting =:desk-clipboard N= in =~/.lol/settings= ([[file:../src/system/settings.lisp][settings.lisp]]) keeps the newest
   N, at most 50.
 
-[[file:../initramfs/desk.lisp::defun desk-data][=desk-data=]] writes it; [[file:../initramfs/desk.lisp::defun restore-desk][=restore-desk=]] reads it back once per boot, through
-[[file:../poc/shell.lisp::defun open-environment][=open-environment=]]: keep existing trails, else restore the desk, else open the
+[[file:../src/browser/desk.lisp::defun desk-data][=desk-data=]] writes it; [[file:../src/browser/desk.lisp::defun restore-desk][=restore-desk=]] reads it back once per boot, through
+[[file:../src/browser/shell.lisp::defun open-environment][=open-environment=]]: keep existing trails, else restore the desk, else open the
 Workspace. =run-browser-fb= clears the trails when the environment /dies/, so the
 next =b= starts fresh. =open-environment= with an explicit root (menu =p=, =c=,
 =l=) focuses an existing tab rooted at an =equalp= subject, or adds a tab.
@@ -318,8 +318,8 @@ crash, a held power button), and then it's the newer truth and wins. With one fi
 :CUSTOM_ID: leaving-power-off-path
 :END:
 
-[[file:../initramfs/process.lisp::defun power-off][=power-off=]] runs =sync= → =release-disk= (=lol-rootd= remounts =/home=
-read-only) → =reboot(RB_POWER_OFF)=. [[file:../poc/shell.lisp::defun leave-menu][=leave-menu=]] (=SuperL-q=) sets
+[[file:../src/system/process.lisp::defun power-off][=power-off=]] runs =sync= → =release-disk= (=lol-rootd= remounts =/home=
+read-only) → =reboot(RB_POWER_OFF)=. [[file:../src/browser/shell.lisp::defun leave-menu][=leave-menu=]] (=SuperL-q=) sets
 =*leave-action*=, which =run-browser-fb= acts on after restoring the console:
 
 | Key | Entry (with a disk)                        | Diskless                                |
@@ -334,14 +334,14 @@ read-only) → =reboot(RB_POWER_OFF)=. [[file:../poc/shell.lisp::defun leave-men
 - *The console comes first,* so a reflexive Return is the step you can come back
   from.
 - *Unsaved files come first.* Before any shut-down or restart,
-  [[file:../poc/shell.lisp::defun unsaved-files-resolved-p][=unsaved-files-resolved-p=]] lists modified file panes: save all / discard /
+  [[file:../src/browser/shell.lisp::defun unsaved-files-resolved-p][=unsaved-files-resolved-p=]] lists modified file panes: save all / discard /
   cancel.
 - *"Save" writes the desk.* The journal is already current.
 - *"Without saving" leaves the journal alone.* Those Accepts happened; forgetting
   them is the journal view's explicit =D=. That's Smalltalk's "quit without
   saving", whose =.changes= still holds everything.
 - *The supervisor menu's =s=* asks the same question in text
-  ([[file:../initramfs/desk.lisp::defun console-shutdown][=console-shutdown=]]).
+  ([[file:../src/browser/desk.lisp::defun console-shutdown][=console-shutdown=]]).
 
 * 8. Tests
 :PROPERTIES:
@@ -450,7 +450,7 @@ a number that may name an unrelated file after a resume.
 
 | Global                                      | Holds                                    | After a resume                                                         | Needs                                              |
 |---------------------------------------------+------------------------------------------+------------------------------------------------------------------------+----------------------------------------------------|
-| =lol.fb::*fb*=                              | =(FD XRES YRES STRIDE)= for =/dev/fb0=   | *handled*: an =*init-hooks*= entry clears it ([[file:../poc/fb.lisp::init-hooks][fb.lisp]])                 | nothing                                            |
+| =lol.fb::*fb*=                              | =(FD XRES YRES STRIDE)= for =/dev/fb0=   | *handled*: an =*init-hooks*= entry clears it ([[file:../src/graphics/fb.lisp::init-hooks][fb.lisp]])                 | nothing                                            |
 | =*input-devices*=, =*input-watch-fd*=       | evdev fds + an inotify fd                | stale, but =run-browser-fb= reopens them ([[file:input.org::#every-device-once-ones][input.org, Every device at once, and the ones plugged in later]])              | clear in a save-hook, for hygiene                  |
 | =*net-repl-server*= / =-client= / =-thread= | sockets and a thread object              | stale; a later =stop-net-repl= could =close= a reused fd               | save-hook: =nil= them                              |
 | =*stbi-state*=                              | =T= once =libstbi.so= has loaded         | =T=, but the library is gone: JPEG previews say "not loaded"           | save-hook: reset to =NIL=, so it reloads on demand |
@@ -458,7 +458,7 @@ a number that may name an unrelated file after a resume.
 | =run-program= process objects (workers)     | pids of children                         | pids that no longer exist                                              | only matters mid-save                              |
 
 - *=libstbi.so= is safe to reset.* It's loaded with =:dont-save t=
-  ([[file:../poc/image.lisp::defun stbi-available-p][=stbi-available-p=]]); in a resumed test image
+  ([[file:../src/formats/image.lisp::defun stbi-available-p][=stbi-available-p=]]); in a resumed test image
   =find-dynamic-foreign-symbol-address "lol_stbi_info"= was =NIL=.
 - *Ruled out:* the framebuffer is written with =pwrite=, not =mmap=, so no dangling
   mapping; =run-program= reaps only pids it started ([[file:../sbcl/src/code/run-program.lisp][run-program.lisp]]), so it
@@ -502,7 +502,7 @@ argument against making it the base.
 
 ** 9.7 Size, time, memory, security
 
-- *Size.* =initramfs/lisp-init= was 48,798,112 bytes at tag #25; with no core
+- *Size.* =build/lisp-init= was 48,798,112 bytes at tag #25; with no core
   compression a saved image is the same order plus what the session allocated, so
   =image= + =image.prev= ≈ 100 MB of =/home=. =test-disk.img= (256 MB) would be
   tight. Estimate.
@@ -541,7 +541,7 @@ cleared), then plant a broken =image= and check the next boot falls back to
 - *Not a finding:* a first guest run had two failures that were the harness —
   =between-markers= refuses any answer containing =~= (it could be a FORMAT
   string's echo) — not persistence. The probes ask for statuses instead.
-- *Known gap, outside this work:* [[file:../initramfs/web.lisp::defparameter +web-special-keys+][=+web-special-keys+=]] contains
+- *Known gap, outside this work:* [[file:../src/web/web.lisp::defparameter +web-special-keys+][=+web-special-keys+=]] contains
   =#.(string #\Return)=. =record-source= reads with =*read-eval*= off, so that read
   signals and recording of =web.lisp= stops there: later definitions aren't in the
   registry, the browser shows them as builtins, and file-out can't reach them. (By

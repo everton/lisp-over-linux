@@ -1,4 +1,4 @@
-;;;; mixer-test.lisp — host test for initramfs/mixer.lisp (file:../../doc/screencast.org::#userland-card-device-nodes).
+;;;; mixer-test.lisp — host test for src/system/mixer.lisp (file:../../doc/screencast.org::#userland-card-device-nodes).
 ;;;;
 ;;;;     sbcl --script tests/host/mixer-test.lisp
 ;;;;
@@ -9,7 +9,7 @@
 ;;;; you are listening at). Writing is proved in the guest by check-sound.lisp.
 ;;;; All original code, under this project's MIT licence.
 
-(load (merge-pathnames "../../initramfs/mixer.lisp"
+(load (merge-pathnames "../../src/system/mixer.lisp"
                        (make-pathname :directory (pathname-directory *load-truename*))))
 
 (defvar *fails* 0)

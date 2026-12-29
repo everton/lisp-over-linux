@@ -3,7 +3,7 @@
 # check-links.sh — verify every [[file:...]] link in our .org docs resolves.
 #
 # The .org files are this project's deliverable and they cross-link heavily —
-# into each other, into initramfs/ and poc/, and into the gitignored ./linux and
+# into each other, into src/, and into the gitignored ./linux and
 # ./sbcl trees. A link that rots is invisible: org renders it as plain text and
 # nothing complains. AGENTS.md ("Keep the docs in sync with reality") asks you to
 # sweep them; this is the sweep.
@@ -13,7 +13,7 @@
 #      differs, `../` from doc/ but `../../` from doc/background/, which is the
 #      single most common way to get one wrong;
 #   2. the ::search anchor, if present, actually appears in that file — so
-#      [[file:../initramfs/net.lisp::defun bring-up-interface]] fails loudly once
+#      [[file:../src/net/net.lisp::defun bring-up-interface]] fails loudly once
 #      the function is renamed. A ::#id search names an Org CUSTOM_ID property,
 #      the stable way to cite a SECTION: [[file:containers.org::#layout]] in a
 #      doc, [[#layout]] within one.
@@ -103,7 +103,7 @@ done
 # syntax: M-x org-open-at-point-global follows it from any buffer, and the
 # environment's C-c C-o does too). The path is relative to the citing file.
 # A section NUMBER (doc.org §4) is refused: numbers move when a doc is rewritten.
-CODE="$(git ls-files '*.lisp' '*.c' '*.sh' | grep -v -e '^poc/org-data/' -e '^tools/check-links.sh$') AGENTS.md"
+CODE="$(git ls-files '*.lisp' '*.c' '*.sh' | grep -v -e '^tests/data/org-data/' -e '^tools/check-links.sh$') AGENTS.md"
 while IFS=: read -r f lineno link; do
   [ -n "$link" ] || continue
   path="${link#file:}"; path="${path%%::*}"; id="${link#*::}"

@@ -17,11 +17,11 @@ Related: [[file:framebuffer.org][framebuffer.org]] (how one process owns =/dev/f
 reads the mouse), [[file:code-browser.org::#drill-down-protocol-present][code-browser.org, The drill-down protocol — one =present=, everything browsable]] (the =present= protocol all of this turns on).
 
 *Status.*
-- *[[#worked-example-shot-worker][The worked example: a one-shot worker]] BUILT* — [[file:../initramfs/worker.lisp][worker.lisp]]: a second process contributes a view, one-shot.
-- *[[#live-worker-handles-pipe][A live worker: handles, (:invalidate h), a pipe in the poll]] BUILT* — [[file:../initramfs/worker-live.lisp][worker-live.lisp]]: a child whose view stays live (handles,
+- *[[#worked-example-shot-worker][The worked example: a one-shot worker]] BUILT* — [[file:../src/browser/worker.lisp][worker.lisp]]: a second process contributes a view, one-shot.
+- *[[#live-worker-handles-pipe][A live worker: handles, (:invalidate h), a pipe in the poll]] BUILT* — [[file:../src/browser/worker-live.lisp][worker-live.lisp]]: a child whose view stays live (handles,
   =(:invalidate h)=, a pipe in the poll). Owed: the child's closures crossing (a
   remote inspector is read-only).
-- *[[#accept-tries-definition-child][Accept tries a definition in a child first]] BUILT* — [[file:../initramfs/sandbox.lisp][sandbox.lisp]]: Accept tries a definition in a child first. Owed:
+- *[[#accept-tries-definition-child][Accept tries a definition in a child first]] BUILT* — [[file:../src/image/sandbox.lisp][sandbox.lisp]]: Accept tries a definition in a child first. Owed:
   catching a definition that's wrong to /call/ rather than to load; and a TODO — the
   trial is blind to this session's earlier definitions, so one that is dangerous
   only through an earlier definition is let through
@@ -29,7 +29,7 @@ reads the mouse), [[file:code-browser.org::#drill-down-protocol-present][code-br
 - *[[#sb-posix-audit-nothing][sb-posix — the audit, and why nothing was migrated]] DONE* — the audit; it shipped the rule above and one pollfd bug fix.
 - *The sections before the worked example are analysis.* Where code exists, the code is truth.
 
-A different kind of liveness sits beside [[#live-worker-handles-pipe][A live worker: handles, (:invalidate h), a pipe in the poll]]: [[file:../initramfs/runs.lisp][runs.lisp]]'s run panes stream a
+A different kind of liveness sits beside [[#live-worker-handles-pipe][A live worker: handles, (:invalidate h), a pipe in the poll]]: [[file:../src/terminal/runs.lisp][runs.lisp]]'s run panes stream a
 child's /text/ output through a reader thread and a 100 ms tick ([[file:containers.org::#run-panes][containers.org, Run panes]]).
 Lines from any program versus views from our own image; each shape fits what it
 carries.
@@ -48,7 +48,7 @@ reimplementing something the size of X?" The question splits in two:
   beyond line count ([[#scenario-b-peer-sends][Scenario B — a peer that sends PIXELS]]).
 
 Both rest on one constraint. =present-fb= keeps =/dev/fb0= open and =pwrite(2)=​s the
-canvas from Lisp memory, one call per full frame ([[file:../poc/fb.lisp][poc/fb.lisp]], [[file:framebuffer.org][[[file:framebuffer.org::#done-blit-single-copy][framebuffer.org, DONE: the blit is a single copy]]]]).
+canvas from Lisp memory, one call per full frame ([[file:../src/graphics/fb.lisp][src/graphics/fb.lisp]], [[file:framebuffer.org][[[file:framebuffer.org::#done-blit-single-copy][framebuffer.org, DONE: the blit is a single copy]]]]).
 There's no lock, no ownership, no arbitration:
 
 - *Two writers both succeed.* Their rows interleave.
@@ -59,11 +59,11 @@ There's no lock, no ownership, no arbitration:
 
 The kernel console (fbcon) used to paint text over the browser's pixels. The fix
 wasn't sharing: it was =KD_GRAPHICS= — "stop drawing, I own this now" — with an
-=unwind-protect= to hand it back. That's =with-graphics-console= in [[file:../poc/fb.lisp][poc/fb.lisp]];
+=unwind-protect= to hand it back. That's =with-graphics-console= in [[file:../src/graphics/fb.lisp][src/graphics/fb.lisp]];
 [[file:framebuffer.org][framebuffer.org]] explains the console side.
 
 The same rule holds inside the image. =*fb-canvas*= is a special in
-[[file:../initramfs/fb-browser.lisp][fb-browser.lisp]] so the debugger — entered mid-loop from a =handler-bind= handler
+[[file:../src/browser/fb-browser.lisp][fb-browser.lisp]] so the debugger — entered mid-loop from a =handler-bind= handler
 (not =*debugger-hook*=, which nothing sets), with the stack still standing — draws
 into the same canvas instead of becoming a second writer.
 
@@ -96,7 +96,7 @@ X is enormous because *the client owns the pixels*. The wire must then carry
 drawing primitives, a window hierarchy, expose events, input routing, resource
 lifetimes and an extension mechanism to patch the model.
 
-Our =view= struct takes the opposite side; its docstring in [[file:../initramfs/present.lisp][present.lisp]] says
+Our =view= struct takes the opposite side; its docstring in [[file:../src/browser/present.lisp][present.lisp]] says
 "What (present subject) returns — *a description, never pixels*." A view is
 labels, kinds, groups and targets: s-expressions. The peer sends a view and *our*
 toolkit renders it with our font, palette, scrolling and Spotter, so a remote view
@@ -106,14 +106,14 @@ disposes.
 
 ** The child is the same image
 
-=spawn-worker= in [[file:../initramfs/process.lisp][process.lisp]] re-execs =/sbin/lisp= with a role argument, and
-=init-toplevel= in [[file:../initramfs/supervisor.lisp][supervisor.lisp]] branches on it. The only Lisp executable in
+=spawn-worker= in [[file:../src/system/process.lisp][process.lisp]] re-execs =/sbin/lisp= with a role argument, and
+=init-toplevel= in [[file:../src/system/supervisor.lisp][supervisor.lisp]] branches on it. The only Lisp executable in
 =initramfs.sbcl.list= is =/sbin/lisp=, so "another process" here means *another
 copy of ourselves*.
 
 That's why A is cheap. The child already has =present.lisp=, =model.lisp= and the
 registry; it can call =(present subject)= and print the result. The renderer
-doesn't care where a view came from: =item->row= in [[file:../poc/shell.lisp][shell.lisp]] ("the whole
+doesn't care where a view came from: =item->row= in [[file:../src/browser/shell.lisp][shell.lisp]] ("the whole
 boundary between the two layers") reads only =label=, =detail=, =kind=,
 =disposition= and =group= — plain data.
 
@@ -129,7 +129,7 @@ boundary between the two layers") reads only =label=, =detail=, =kind=,
    holding (connection, handle), the child keeping an integer→subject table.
 2. *Two slots are closures and can't cross* — =item.edit= (the inspector's setter)
    and =command.action=. Making them declarative tags the child resolves would
-   now cost a migration, because =run-command= in [[file:../poc/shell.lisp][shell.lisp]] calls actions from
+   now cost a migration, because =run-command= in [[file:../src/browser/shell.lisp][shell.lisp]] calls actions from
    the right-button menu and the halo.
 3. *=EQ= identity breaks.* The shell compares subjects with =EQ= (the
    beside-toggle and the preview cache). Freshly =read= structs are never =EQ=, so
@@ -284,7 +284,7 @@ don't expand into groveled structs, and in the guest =(compile nil '(lambda ()
 (sb-posix:waitpid -1 1)))= succeeds. The cost of that route is the contrib's image
 size ([[#sb-posix-audit-nothing][sb-posix — the audit, and why nothing was migrated]]).
 
-To measure sharing, use =report-memory= in [[file:../initramfs/meminfo.lisp][meminfo.lisp]] (Lisp heap, process RSS,
+To measure sharing, use =report-memory= in [[file:../src/system/meminfo.lisp][meminfo.lisp]] (Lisp heap, process RSS,
 the kernel's resident image, the whole machine). Summing RSS across processes
 double-counts shared pages; the gap between machine-wide used memory and the RSS
 sum /is/ the sharing.
@@ -357,7 +357,7 @@ mode working. *Then, in the guest:*
 =sb-posix:tcgetattr= is =declaim inline=, so compiling a call expands a body that
 refers to groveled alien structs, whose type information doesn't survive
 =save-lisp-and-die=. Calls compiled at build time run fine; new ones can't be
-compiled. You could no longer =C-c C-c= anything in [[file:../initramfs/line-editor.lisp][line-editor.lisp]] — and an
+compiled. You could no longer =C-c C-c= anything in [[file:../src/editor/line-editor.lisp][line-editor.lisp]] — and an
 image that edits its own source is the project's thesis ([[file:code-browser.org::#source-code-image][code-browser.org, The source code is NOT in the image (the keystone problem)]]). It
 was reverted; the hand-rolled version recompiles in the guest:
 
@@ -377,7 +377,7 @@ one line per file, and those constants and layouts /are/ the documentation in
 =fbb-wait= and =fbb-ready-p= wrote a pollfd's =fd= field with =(logand fd #xff)= —
 the low byte of a 4-byte =int=. With a pipe's read end forced to fd 300 and data
 waiting, the old code polled fd 44 and got =POLLNVAL=; the fix returns =POLLIN=. Both
-sites now share one =%put-pollfd= macro in [[file:../initramfs/fb-browser.lisp][fb-browser.lisp]], so they can't drift
+sites now share one =%put-pollfd= macro in [[file:../src/browser/fb-browser.lisp][fb-browser.lisp]], so they can't drift
 — which matters once the poll holds pipes and sockets, not single-digit device
 nodes.
 
@@ -389,7 +389,7 @@ The workers ([[#worked-example-shot-worker][The worked example: a one-shot worke
 :CUSTOM_ID: worked-example-shot-worker
 :END:
 
-[[file:../initramfs/worker.lisp][worker.lisp]] is [[#scenario-peer-sends-view][Scenario A — a peer that sends a VIEW]] running: a second process contributes a view, and no pixels
+[[file:../src/browser/worker.lisp][worker.lisp]] is [[#scenario-peer-sends-view][Scenario A — a peer that sends a VIEW]] running: a second process contributes a view, and no pixels
 cross. ~210 lines, because it does the easy half (see "What it does not do").
 
 ** Run it
@@ -433,10 +433,10 @@ The stage ([[file:code-browser.org::#stage-dispatch-happening-done][code-browser
 worst one:
 
 1. *Its data is live pointers.* =(present (subj-stage s))= returns the live =stage=
-   struct by reference ([[file:../initramfs/stage.lisp][stage.lisp]]). =draw-stage-body= calls =stage-resize= on it,
+   struct by reference ([[file:../src/browser/stage.lisp][stage.lisp]]). =draw-stage-body= calls =stage-resize= on it,
    and =draw-stage-sprite= reads body slots and calls =lol.examples:name= on a CLOS
    instance. It would need a wire format for the sprite set first.
-2. *It doesn't need isolation.* =tick-live-stage= in [[file:../initramfs/fb-browser.lisp][fb-browser.lisp]] wraps
+2. *It doesn't need isolation.* =tick-live-stage= in [[file:../src/browser/fb-browser.lisp][fb-browser.lisp]] wraps
    =step-stage= in =handler-bind= inside a =restart-case=, so the debugger opens
    on a standing stack. In a screenless child, the debugger would have to be
    shipped across as data.
@@ -474,7 +474,7 @@ sections are built beside it.
 :CUSTOM_ID: live-worker-handles-pipe
 :END:
 
-[[file:../initramfs/worker-live.lisp][worker-live.lisp]] is the half of [[#scenario-peer-sends-view][Scenario A — a peer that sends a VIEW]] that needs designing. The child keeps running
+[[file:../src/browser/worker-live.lisp][worker-live.lisp]] is the half of [[#scenario-peer-sends-view][Scenario A — a peer that sends a VIEW]] that needs designing. The child keeps running
 and keeps its own objects; the parent shows views of them, and when the child's
 state changes the pane follows *with no key pressed*.
 
@@ -489,7 +489,7 @@ state changes the pane follows *with no key pressed*.
 ** The protocol
 
 The child is this image again, argv =("serve" NAME)=, stdin and stdout both pipes.
-Messages are READable forms ended by a NUL byte — the framing [[file:../initramfs/web-cdp.lisp][web-cdp.lisp]] uses
+Messages are READable forms ended by a NUL byte — the framing [[file:../src/web/web-cdp.lisp][web-cdp.lisp]] uses
 for Chrome's DevTools pipe, with s-expressions where Chrome has JSON. A frame with
 any other head is dropped unread:
 
@@ -539,7 +539,7 @@ fetched.
 ** The pipe is a poll slot
 
 =*fb-services*= in =fb-browser.lisp= is the hook for "something other than input
-wakes the loop": per service, =:fd=, =:timeout= and =:run= functions. [[file:../initramfs/web.lisp][web.lisp]]
+wakes the loop": per service, =:fd=, =:timeout= and =:run= functions. [[file:../src/web/web.lisp][web.lisp]]
 registers Chrome's pipe, the terminals their pty masters, and the live workers
 =:workers=:
 
@@ -548,7 +548,7 @@ registers Chrome's pipe, the terminals their pty masters, and the live workers
   arrived, ask for what's stale and on screen, let go of children nobody shows.
 - *=:timeout=* — -1, except while a child waits out its idle grace.
 
-The loop still sleeps until a key, a click or a child writing. Unlike [[file:../initramfs/runs.lisp][runs.lisp]]'s
+The loop still sleeps until a key, a click or a child writing. Unlike [[file:../src/terminal/runs.lisp][runs.lisp]]'s
 reader thread and 100 ms tick, a view that changes once a minute costs one wake a
 minute.
 
@@ -588,7 +588,7 @@ pipe would each get half the frames.
 ** Pitfalls
 
 - *Shared =CL-USER= names collide.* The close function was first called
-  =conn-close=; [[file:../initramfs/http.lisp][http.lisp]], loaded later, has a one-argument =conn-close= that
+  =conn-close=; [[file:../src/net/http.lisp][http.lisp]], loaded later, has a one-argument =conn-close= that
   silently replaced it ("workers: invalid number of arguments: 3", and killed
   children went unnoticed). Renamed =worker-close=. Every image module shares
   =CL-USER=, so a generic verb-noun name waits for a later file to collide.
@@ -625,8 +625,8 @@ time, exactly when Accept runs them:
   (defvar *x* (sb-ext:exit :abort t))     ; PID 1 exits, and the kernel panics
 #+end_src
 
-=accept-source= ([[file:../initramfs/registry.lisp][registry.lisp]]) first calls =*accept-sandbox*= — before even the
-=READ=, since a =#.= in the text is code too. [[file:../initramfs/sandbox.lisp][sandbox.lisp]] sets it to
+=accept-source= ([[file:../src/image/registry.lisp][registry.lisp]]) first calls =*accept-sandbox*= — before even the
+=READ=, since a =#.= in the text is code too. [[file:../src/image/sandbox.lisp][sandbox.lisp]] sets it to
 =sandbox-try-accept=: re-exec the image as =("try")=, send =(:accept TEXT PACKAGE)=
 over [[#live-worker-handles-pipe][A live worker: handles, (:invalidate h), a pipe in the poll]]'s NUL-framed wire, and wait up to =*sandbox-seconds*= (10). The child
 Accepts in its own heap and answers =(:accepted NAME)= or =(:error TEXT)=.

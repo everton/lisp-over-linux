@@ -7,12 +7,12 @@ companion [[file:framebuffer.org][framebuffer.org]] explains *pixels → panel*.
 
 Code:
 
-- [[file:../poc/ttf.lisp][poc/ttf.lisp]] — =lol.ttf=: reading a TrueType file and rasterising its outlines.
-- [[file:../poc/canvas.lisp][poc/canvas.lisp]] — the =font= object, its glyph cache, =draw-string=, the bitmap
+- [[file:../src/graphics/ttf.lisp][src/graphics/ttf.lisp]] — =lol.ttf=: reading a TrueType file and rasterising its outlines.
+- [[file:../src/graphics/canvas.lisp][src/graphics/canvas.lisp]] — the =font= object, its glyph cache, =draw-string=, the bitmap
   fallback.
-- [[file:../poc/widgets.lisp][poc/widgets.lisp]], [[file:../poc/textview.lisp][poc/textview.lisp]], [[file:../poc/shell.lisp][poc/shell.lisp]] — layout, which asks the
+- [[file:../src/graphics/widgets.lisp][src/graphics/widgets.lisp]], [[file:../src/graphics/textview.lisp][src/graphics/textview.lisp]], [[file:../src/browser/shell.lisp][src/browser/shell.lisp]] — layout, which asks the
   font for every distance.
-- [[file:../initramfs/settings.lisp][initramfs/settings.lisp]] — where the chosen size is remembered.
+- [[file:../src/system/settings.lisp][src/system/settings.lisp]] — where the chosen size is remembered.
 
 Design context: [[file:code-browser.org][[[file:code-browser.org::#must-write-ourselves][code-browser.org, What we must write ourselves]]]].
 
@@ -50,8 +50,8 @@ bytes hold a version (=0x00010000=) and the number of tables; then come 16-byte
 records — a 4-letter *tag*, a checksum, an offset, a length.
 
 Every number is *big-endian* (most significant byte first; the format came from Apple).
-x86 is little-endian, so =u16= / =u32= in [[file:../poc/ttf.lisp][ttf.lisp]] assemble each number from its
-bytes. [[file:../poc/ttf.lisp::defun parse-ttf][=parse-ttf=]] reads the whole file into one octet vector and records where each
+x86 is little-endian, so =u16= / =u32= in [[file:../src/graphics/ttf.lisp][ttf.lisp]] assemble each number from its
+bytes. [[file:../src/graphics/ttf.lisp::defun parse-ttf][=parse-ttf=]] reads the whole file into one octet vector and records where each
 table starts; nothing is copied out.
 
 The tables a monospace font needs, and what we take from each:
@@ -73,7 +73,7 @@ and =fc-query= for the charset), not with our parser; [[file:../tests/host/font-
 - *cmap, the lookup.* Format 4 cuts the 16-bit range into *segments* =[start, end]=. A
   code in a segment maps to =code + delta=, or, when the segment has an
   =idRangeOffset=, to an entry of a glyph array the offset points at — relative to the
-  address of the offset word *itself* ([[file:../poc/ttf.lisp::defun glyph-index][=glyph-index=]]). Format 12 is a sorted list of
+  address of the offset word *itself* ([[file:../src/graphics/ttf.lisp::defun glyph-index][=glyph-index=]]). Format 12 is a sorted list of
   =(start end first-glyph)= groups and covers emoji and mathematics too. Both are
   binary-searched. A missing character maps to *glyph 0*, =.notdef= — the font's own
   "missing" box, which is the fallback we want on screen. The host test checks that
@@ -85,9 +85,9 @@ and =fc-query= for the charset), not with our parser; [[file:../tests/host/font-
 - *glyf, simple glyphs.* The index of each contour's last point, some hinting bytecode
   (skipped), then the points packed: one *flags* byte per point (with a "repeat" bit,
   so runs share a byte), then all the x's, then all the y's, each a one- or two-byte
-  *delta* from the previous point ([[file:../poc/ttf.lisp::defun simple-glyph][=simple-glyph=]]).
+  *delta* from the previous point ([[file:../src/graphics/ttf.lisp::defun simple-glyph][=simple-glyph=]]).
 - *glyf, composite glyphs.* References to other glyphs with an offset and maybe a scale
-  or 2×2 matrix — =é= is =e= plus an acute accent, placed. [[file:../poc/ttf.lisp::defun glyph-outline][=glyph-outline=]] resolves
+  or 2×2 matrix — =é= is =e= plus an acute accent, placed. [[file:../src/graphics/ttf.lisp::defun glyph-outline][=glyph-outline=]] resolves
   them recursively, with a depth guard for a broken font.
 
 *Deliberately skipped:*
@@ -112,15 +112,15 @@ and the segment is a quadratic Bézier curve:
 
 It leaves =P0= heading toward =C=, arrives at =P1= coming from =C=, and never leaves the
 triangle of the three points. So the points' bounding box bounds the glyph, which
-[[file:../poc/ttf.lisp::defun rasterize-glyph][=rasterize-glyph=]] relies on.
+[[file:../src/graphics/ttf.lisp::defun rasterize-glyph][=rasterize-glyph=]] relies on.
 
 - *Implied points.* *Two* off-curve points in a row imply an on-curve point halfway
   between them; a circle can be four control points and no on-curve point at all.
-  [[file:../poc/ttf.lisp::defun walk-contour][=walk-contour=]] turns a contour into line and curve calls, inventing the implied
+  [[file:../src/graphics/ttf.lisp::defun walk-contour][=walk-contour=]] turns a contour into line and curve calls, inventing the implied
   points, and first finds an on-curve start (inventing one between the last and first
   points when there is none).
 - *Flattening.* A rasteriser wants straight edges, so each curve becomes short lines.
-  [[file:../poc/ttf.lisp::defun accumulate-quad][=accumulate-quad=]] measures the bend, =|P0 − 2C + P1|= (zero for a straight one), and
+  [[file:../src/graphics/ttf.lisp::defun accumulate-quad][=accumulate-quad=]] measures the bend, =|P0 − 2C + P1|= (zero for a straight one), and
   uses =1 + ⌊√√(3·bend²)⌋= pieces — the font-rs rule, enough that no piece strays a
   visible fraction of a pixel from the curve.
 - *Evaluating B(t).* "Lerp twice": the point =t= of the way from =P0= to =C=, the point
@@ -132,7 +132,7 @@ triangle of the three points. So the points' bounding box bounds the glyph, whic
 :END:
 
 The rasteriser is the method Raph Levien popularised in *font-rs*
-([[file:../poc/ttf.lisp::defun accumulate-line][=accumulate-line=]]). It needs no edge sorting, no scanline lists and no
+([[file:../src/graphics/ttf.lisp::defun accumulate-line][=accumulate-line=]]). It needs no edge sorting, no scanline lists and no
 supersampling, and it's exact.
 
 Picture one row of pixels and a downward edge crossing it. Everything to the right of
@@ -168,14 +168,14 @@ So coverage is raised to =1/γ= before it becomes a byte (=lol.ttf:*gamma*=, 1.4
 :CUSTOM_ID: font-object-glyph-cache
 :END:
 
-=lol.canvas:font= has two kinds ([[file:../poc/canvas.lisp::defstruct font][=defstruct font=]]): a *bitmap* one (the 256 glyph
+=lol.canvas:font= has two kinds ([[file:../src/graphics/canvas.lisp::defstruct font][=defstruct font=]]): a *bitmap* one (the 256 glyph
 vectors) and an *outline* one (a =lol.ttf:face=). Both answer the questions layout asks
 — =font-cw= and =font-ch=, the *cell* width and height — so nothing above the canvas
 knows which kind it has.
 
 ** The size and the cell it implies
 
-[[file:../poc/canvas.lisp::defun set-font-size][=set-font-size=]] sets the font's pixel size (the em) *in place* and recomputes the
+[[file:../src/graphics/canvas.lisp::defun set-font-size][=set-font-size=]] sets the font's pixel size (the em) *in place* and recomputes the
 cell from the font's own metrics, rounded to whole pixels:
 
 #+begin_src
@@ -207,7 +207,7 @@ a saved choice overrides it ([[#size-change-reaches-every][How a size change rea
 ** The glyph cache
 
 A screen repeats the same few dozen glyphs thousands of times, so
-[[file:../poc/canvas.lisp::defun font-glyph][=font-glyph=]] keeps every glyph it makes.
+[[file:../src/graphics/canvas.lisp::defun font-glyph][=font-glyph=]] keeps every glyph it makes.
 
 - *Key.* *(size, codepoint)* packed into one fixnum, =size × 2²¹ + code= (codepoints
   stop below 2²¹), in a per-font =eql= hash table — the cheapest lookup there is.
@@ -219,7 +219,7 @@ A screen repeats the same few dozen glyphs thousands of times, so
 
 ** Blending
 
-[[file:../poc/canvas.lisp::defun draw-string-outline][=draw-string-outline=]] composites each glyph over what's already in the canvas,
+[[file:../src/graphics/canvas.lisp::defun draw-string-outline][=draw-string-outline=]] composites each glyph over what's already in the canvas,
 channel by channel:
 
 #+begin_src
@@ -255,7 +255,7 @@ layout is redone every frame anyway.
 
 ** The metric accessors
 
-In [[file:../poc/widgets.lisp][poc/widgets.lisp]] unless noted, with the value each had as a constant at 6×15:
+In [[file:../src/graphics/widgets.lisp][src/graphics/widgets.lisp]] unless noted, with the value each had as a constant at 6×15:
 
 | accessor                                        | is                                            | at 6×15 (the old constant) |
 |-------------------------------------------------+-----------------------------------------------+----------------------------|
@@ -291,7 +291,7 @@ why this table exists.
 
 ** The keys
 
-=browser-key= in [[file:../poc/shell.lisp][shell.lisp]] calls [[file:../poc/shell.lisp::defun change-font-size][=change-font-size=]]:
+=browser-key= in [[file:../src/browser/shell.lisp][shell.lisp]] calls [[file:../src/browser/shell.lisp::defun change-font-size][=change-font-size=]]:
 
 | keys                                           | does                                        |
 |------------------------------------------------+---------------------------------------------|
@@ -314,12 +314,12 @@ the keyboard's evdev ([[file:input.org][input.org]]). The kernel's default keyma
 (=drivers/tty/vt/defkeymap.map=) gives keycodes 11 (=0=) and 13 (===) *no control
 column*, so =Ctrl-0= and =Ctrl-== produce *no byte at all*. =Ctrl--= is fine
 (=Control_underscore=, byte 31, reaching us as =C-_=). So =note-modifier-key= in
-[[file:../initramfs/fb-browser.lisp][fb-browser.lisp]] reports those two chords from evdev, as it reports the Menu key.
+[[file:../src/browser/fb-browser.lisp][fb-browser.lisp]] reports those two chords from evdev, as it reports the Menu key.
 
 ** Remembering the size
 
 Every change is written to =~/.lol/settings= as a plist the Lisp reader reads back —
-=(:FONT-SIZE 20)= — by =save-setting= ([[file:../initramfs/settings.lisp][initramfs/settings.lisp]]), atomically (a temp
+=(:FONT-SIZE 20)= — by =save-setting= ([[file:../src/system/settings.lisp][src/system/settings.lisp]]), atomically (a temp
 file and a rename). =run-browser-fb= reads it at start.
 
 - *Never signals,* in either direction; =*read-eval*= is off when reading.
@@ -337,7 +337,7 @@ file and a rename). =run-browser-fb= reads it at start.
 :END:
 
 - *At build time.* [[file:../build.sh][build.sh]] copies a monospace TrueType file *from the build host*
-  into the gitignored =initramfs/mono.ttf=, and the cpio list puts it at
+  into the gitignored =build/mono.ttf=, and the cpio list puts it at
   =/usr/share/lol/mono.ttf= (2 500 764 bytes for Cascadia Mono NF). It's someone else's
   work, so — like firmware — it's never committed. =LOL_FONT=/path/to/font.ttf= picks
   one; the default is Cascadia Mono NF
@@ -355,7 +355,7 @@ file and a rename). =run-browser-fb= reads it at start.
   it and falls back to the bitmap — harder to read, never broken.
 - *On the host.* =render-frame.lisp=, =run-browser.lisp= (X11) and the host tests take
   =$LOL_FONT=, else the host's Cascadia Mono NF, else its DejaVu, else
-  =poc/cozette.lolf=. The host tests name DejaVu explicitly: their numbers are its.
+  =initramfs/cozette.lolf=. The host tests name DejaVu explicitly: their numbers are its.
   =sbcl --script tools/render-frame.lisp workspace --size 28= renders a frame at 28 px;
   =--font PATH= tries another file (a =.lolf= path selects the bitmap fallback).
 - *At run time.* =(set-font "/mnt/host/usr/share/fonts/truetype/cascadia-code/CascadiaMono.ttf")=
@@ -393,7 +393,7 @@ that already fits (an accented Latin letter from a wider font) is drawn at the
 main font's size.
 
 - *What ships.* build.sh copies a symbols font from the host into the gitignored
-  =initramfs/symbols.ttf= → =/usr/share/lol/symbols.ttf= (2 145 960 bytes for
+  =build/symbols.ttf= → =/usr/share/lol/symbols.ttf= (2 145 960 bytes for
   Symbols Nerd Font Mono, MIT — the copy kitty bundles at
   =/usr/lib/kitty/fonts/=, outside fontconfig's directories). =LOL_SYMBOL_FONT=PATH=
   picks another, =none= ships nothing; with no candidate build.sh tries what
@@ -456,17 +456,17 @@ one byte per row, *indexed by real codepoint*.
 
 | you want to…                         | look at                                                          |
 |--------------------------------------+------------------------------------------------------------------|
-| parse a .ttf / look up a glyph       | =parse-ttf=, =glyph-index=, =glyph-outline= ([[file:../poc/ttf.lisp][ttf.lisp]])           |
-| turn an outline into coverage        | =rasterize-glyph=, =accumulate-line=, =walk-contour= ([[file:../poc/ttf.lisp][ttf.lisp]])  |
-| the font object, its size, the cache | =defstruct font=, =set-font-size=, =font-glyph= ([[file:../poc/canvas.lisp][canvas.lisp]])    |
-| draw text / measure it               | =draw-string=, =string-px= ([[file:../poc/canvas.lisp][canvas.lisp]])                         |
-| a layout metric                      | =char-w=, =line-h=, =row-h=, =text-dy= … ([[file:../poc/widgets.lisp][widgets.lisp]])          |
-| mouse pixel ↔ (line, column)         | =x-of-col=, =col-at-x= ([[file:../poc/textview.lisp][textview.lisp]])                           |
-| the keys, loading, switching fonts   | =change-font-size=, =open-browser-font=, =set-font= ([[file:../poc/shell.lisp][shell.lisp]]) |
-| a character the font lacks          | =fallback-glyph=, =add-font-fallback= ([[file:../poc/canvas.lisp][canvas.lisp]])      |
-| where the size is kept               | =setting=, =save-setting= ([[file:../initramfs/settings.lisp][settings.lisp]])                        |
+| parse a .ttf / look up a glyph       | =parse-ttf=, =glyph-index=, =glyph-outline= ([[file:../src/graphics/ttf.lisp][ttf.lisp]])           |
+| turn an outline into coverage        | =rasterize-glyph=, =accumulate-line=, =walk-contour= ([[file:../src/graphics/ttf.lisp][ttf.lisp]])  |
+| the font object, its size, the cache | =defstruct font=, =set-font-size=, =font-glyph= ([[file:../src/graphics/canvas.lisp][canvas.lisp]])    |
+| draw text / measure it               | =draw-string=, =string-px= ([[file:../src/graphics/canvas.lisp][canvas.lisp]])                         |
+| a layout metric                      | =char-w=, =line-h=, =row-h=, =text-dy= … ([[file:../src/graphics/widgets.lisp][widgets.lisp]])          |
+| mouse pixel ↔ (line, column)         | =x-of-col=, =col-at-x= ([[file:../src/graphics/textview.lisp][textview.lisp]])                           |
+| the keys, loading, switching fonts   | =change-font-size=, =open-browser-font=, =set-font= ([[file:../src/browser/shell.lisp][shell.lisp]]) |
+| a character the font lacks          | =fallback-glyph=, =add-font-fallback= ([[file:../src/graphics/canvas.lisp][canvas.lisp]])      |
+| where the size is kept               | =setting=, =save-setting= ([[file:../src/system/settings.lisp][settings.lisp]])                        |
 | which file ships                     | step 2a′ of [[file:../build.sh][build.sh]]; [[file:../initramfs/initramfs.sbcl.list][initramfs.sbcl.list]]                        |
-| the pixels reach the screen          | [[file:../poc/fb.lisp][fb.lisp]] / [[file:../host/x11.lisp][x11.lisp]] + [[file:framebuffer.org][framebuffer.org]]                             |
+| the pixels reach the screen          | [[file:../src/graphics/fb.lisp][fb.lisp]] / [[file:../host/x11.lisp][x11.lisp]] + [[file:framebuffer.org][framebuffer.org]]                             |
 
 * 11. Gotchas, and what was ruled out
 :PROPERTIES:

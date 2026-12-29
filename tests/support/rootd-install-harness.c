@@ -1,5 +1,5 @@
 /* rootd-install-harness.c — lol-rootd's install request (ROOTD_SIG_INSTALL, 42),
- * the REAL code from initramfs/preinit.c, run on the host without root for
+ * the REAL code from src/c/preinit.c, run on the host without root for
  * tests/host/update-test.lisp.
  *
  * Usage (always under `unshare -rm`, which makes us root of a private user and
@@ -13,7 +13,7 @@
  * other fails; the as-the-user half is the one thing this cannot show.)
  */
 #define main preinit_main
-#include "../../initramfs/preinit.c"
+#include "../../src/c/preinit.c"
 #undef main
 #include <sys/statvfs.h>
 

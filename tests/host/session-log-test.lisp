@@ -1,4 +1,4 @@
-;;;; session-log-test.lisp — host test for initramfs/session-log.lisp.
+;;;; session-log-test.lisp — host test for src/system/session-log.lisp.
 ;;;;
 ;;;;   sbcl --script tests/host/session-log-test.lisp
 ;;;;
@@ -16,10 +16,10 @@
 ;;;;
 ;;;; Prints one line per check and exits non-zero on any failure.
 
-(load (merge-pathnames "../../initramfs/lol-home.lisp" *load-truename*))   ; LOG-DIR asks LOL-PATH
-(load (merge-pathnames "../../poc/deflate.lisp" *load-truename*))
-(load (merge-pathnames "../../poc/inflate.lisp" *load-truename*))
-(load (merge-pathnames "../../initramfs/session-log.lisp" *load-truename*))
+(load (merge-pathnames "../../src/system/lol-home.lisp" *load-truename*))   ; LOG-DIR asks LOL-PATH
+(load (merge-pathnames "../../src/formats/deflate.lisp" *load-truename*))
+(load (merge-pathnames "../../src/formats/inflate.lisp" *load-truename*))
+(load (merge-pathnames "../../src/system/session-log.lisp" *load-truename*))
 
 (defvar *failures* 0)
 

@@ -1,4 +1,4 @@
-;;;; sysinfo-test.lisp — host test for initramfs/sysinfo.lisp (the systray data).
+;;;; sysinfo-test.lisp — host test for src/system/sysinfo.lisp (the systray data).
 ;;;;
 ;;;;   sbcl --script tests/host/sysinfo-test.lisp
 ;;;;
@@ -12,7 +12,7 @@
 ;;;;
 ;;;; Prints one line per check and exits non-zero on any failure.
 
-(load (merge-pathnames "../../initramfs/sysinfo.lisp" *load-truename*))
+(load (merge-pathnames "../../src/system/sysinfo.lisp" *load-truename*))
 
 (defvar *failures* 0)
 

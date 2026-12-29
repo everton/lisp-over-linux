@@ -1,5 +1,5 @@
 ;;;; libraries-test.lisp — host test for third-party libraries (doc/libraries.org):
-;;;; initramfs/quicklisp.lisp in a plain ./sbcl, and the SAVED IMAGE (initramfs/
+;;;; src/image/quicklisp.lisp in a plain ./sbcl, and the SAVED IMAGE (build/
 ;;;; lisp-init, run in its "repl" role with a scratch HOME) for what only the image
 ;;;; does: the baked library, a library's source in the browser, a runtime load kept
 ;;;; across "boots", the manifest edited for the next build.
@@ -11,7 +11,7 @@
 ;;;; network it is skipped.
 
 (defvar *root* (merge-pathnames "../../" (make-pathname :name nil :type nil :defaults *load-truename*)))
-(load (merge-pathnames "initramfs/quicklisp.lisp" *root*))
+(load (merge-pathnames "src/image/quicklisp.lisp" *root*))
 
 (defvar *fails* 0)
 (defvar *checks* 0)
@@ -29,7 +29,7 @@
     (with-open-file (o in :direction :output :if-exists :supersede)
       (dolist (f forms) (write-line f o)))
     (with-output-to-string (s)
-      (sb-ext:run-program (namestring (merge-pathnames "initramfs/lisp-init" *root*)) '("repl")
+      (sb-ext:run-program (namestring (merge-pathnames "build/lisp-init" *root*)) '("repl")
                           :input (namestring in) :output s :error s
                           :environment (list (format nil "HOME=~ahome" *scratch*) "TERM=dumb")))))
 
@@ -39,7 +39,7 @@
    (sb-ext:run-program (namestring (merge-pathnames "sbcl/src/runtime/sbcl" *root*))
                        (append (list "--core" (namestring (merge-pathnames "sbcl/output/sbcl.core" *root*))
                                      "--no-userinit" "--no-sysinit" "--non-interactive"
-                                     "--load" (namestring (merge-pathnames "initramfs/quicklisp.lisp" *root*)))
+                                     "--load" (namestring (merge-pathnames "src/image/quicklisp.lisp" *root*)))
                                (loop for f in forms append (list "--eval" f)))
                        :output nil :error nil
                        :environment (list (format nil "SBCL_HOME=~asbcl/obj/sbcl-home" (namestring *root*))

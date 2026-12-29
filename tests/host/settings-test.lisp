@@ -1,4 +1,4 @@
-;;;; settings-test.lisp — host test for initramfs/settings.lisp.
+;;;; settings-test.lisp — host test for src/system/settings.lisp.
 ;;;;
 ;;;;     sbcl --script tests/host/settings-test.lisp
 ;;;;
@@ -13,7 +13,7 @@
 
 (require :sb-posix)
 (let ((here (make-pathname :directory (pathname-directory *load-truename*))))
-  (dolist (f '("../../initramfs/lol-home.lisp" "../../initramfs/files.lisp" "../../initramfs/settings.lisp"))
+  (dolist (f '("../../src/system/lol-home.lisp" "../../src/files/files.lisp" "../../src/system/settings.lisp"))
     (load (merge-pathnames f here))))
 
 (defvar *fails* 0)

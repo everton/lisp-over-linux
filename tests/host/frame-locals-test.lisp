@@ -2,7 +2,7 @@
 ;;;;
 ;;;;   sbcl --script tests/host/frame-locals-test.lisp      ; exits 0 if all pass
 ;;;;
-;;;; initramfs/model.lisp's FRAME-LOCAL-PLACES / SET-FRAME-VAR / RESTART-FRAME, the
+;;;; src/image/model.lisp's FRAME-LOCAL-PLACES / SET-FRAME-VAR / RESTART-FRAME, the
 ;;;; model half of file:../../doc/inspector-history.org::#set-local-debugger-frame. Each case signals an error from a
 ;;;; small function, and the HANDLER-BIND handler plays the debugger: it finds the
 ;;;; function's frame on the still-standing stack, writes a local through the place,
@@ -19,8 +19,8 @@
 (require :sb-introspect)
 (let ((root (merge-pathnames "../../" (make-pathname :directory (pathname-directory *load-truename*)))))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "initramfs/registry.lisp" root))
-    (funcall 'load-recording (merge-pathnames "initramfs/model.lisp" root))))
+    (load (merge-pathnames "src/image/registry.lisp" root))
+    (funcall 'load-recording (merge-pathnames "src/image/model.lisp" root))))
 
 (defvar *failures* 0)
 (defun ok (name got want)

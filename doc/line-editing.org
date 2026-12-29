@@ -13,8 +13,8 @@ no readline, and the image ships no GNU readline or any other new native =.so=.
 The one thing Lisp can't do alone, switching the terminal to raw mode, is an FFI
 call into the =libc= the image already ships.
 
-*Status: built.* Code: [[file:../initramfs/line-editor.lisp][initramfs/line-editor.lisp]] (termios, editing, history,
-completion hook) and [[file:../initramfs/repl.lisp][initramfs/repl.lisp]] (the REPL that drives it).
+*Status: built.* Code: [[file:../src/editor/line-editor.lisp][src/editor/line-editor.lisp]] (termios, editing, history,
+completion hook) and [[file:../src/editor/repl.lisp][src/editor/repl.lisp]] (the REPL that drives it).
 
 * Why canonical mode is the wall
 
@@ -76,9 +76,9 @@ exactly right:
 | constant                   | value    | what it does                  | where we use it    |
 |----------------------------+----------+-------------------------------+--------------------|
 | =TCSETS= (via =tcsetattr=) | =0x5402= | set terminal attributes       | raw mode, here     |
-| =SIOCSIFADDR=              | =0x8916= | set an interface's address    | [[file:../initramfs/net.lisp::defconstant +siocsifaddr+][net.lisp]]           |
-| =SIOCSIFFLAGS=             | =0x8914= | bring an interface up/down    | [[file:../initramfs/net.lisp::defconstant +siocsifflags+][net.lisp]]           |
-| =KDSETMODE=                | =0x4B3A= | console text ↔ graphics mode  | [[file:../poc/fb.lisp::defconstant +kdsetmode+][fb.lisp]]            |
+| =SIOCSIFADDR=              | =0x8916= | set an interface's address    | [[file:../src/net/net.lisp::defconstant +siocsifaddr+][net.lisp]]           |
+| =SIOCSIFFLAGS=             | =0x8914= | bring an interface up/down    | [[file:../src/net/net.lisp::defconstant +siocsifflags+][net.lisp]]           |
+| =KDSETMODE=                | =0x4B3A= | console text ↔ graphics mode  | [[file:../src/graphics/fb.lisp::defconstant +kdsetmode+][fb.lisp]]            |
 | =FBIOGET_VSCREENINFO=      | =0x4600= | read framebuffer pixel format | [[file:framebuffer.org::#dev-fb0-driving-pixels][framebuffer.org, /dev/fb0 — driving the pixels yourself]] |
 
 An ioctl is *the same three-argument FFI call every time*. Bind it once with
@@ -101,9 +101,9 @@ raw mode it's a full escape-driven canvas ([[file:framebuffer.org][framebuffer.o
 
 ** The three pieces
 
-1. *Raw mode* — [[file:../initramfs/line-editor.lisp::defmacro with-raw-mode][=with-raw-mode=]]. Two [[file:../sbcl/src/code/target-alieneval.lisp::defmacro define-alien-routine][=sb-alien:define-alien-routine=]] bindings,
+1. *Raw mode* — [[file:../src/editor/line-editor.lisp::defmacro with-raw-mode][=with-raw-mode=]]. Two [[file:../sbcl/src/code/target-alieneval.lisp::defmacro define-alien-routine][=sb-alien:define-alien-routine=]] bindings,
    =%tcgetattr= / =%tcsetattr= — the same "FFI into the libc we ship" trick as
-   =reboot(2)= in [[file:../initramfs/process.lisp::defun power-off][=power-off=]]. (The macro is readable Lisp: it expands into a
+   =reboot(2)= in [[file:../src/system/process.lisp::defun power-off][=power-off=]]. (The macro is readable Lisp: it expands into a
    =%alien-funcall= with the declared types; SBCL's alien layer is
    [[file:../sbcl/src/code/target-alieneval.lisp][=sbcl/src/code/target-alieneval.lisp=]], its syscall wrappers
    [[file:../sbcl/src/code/unix.lisp][=sbcl/src/code/unix.lisp=]].) =struct termios= is treated as a 60-byte blob,
@@ -119,15 +119,15 @@ raw mode it's a full escape-driven canvas ([[file:framebuffer.org][framebuffer.o
      browser needs for its =C-c C-c= chord.
    =unwind-protect= restores the saved settings on every exit (return, error,
    Ctrl-C), so a crash never leaves the console raw.
-2. *Rendering* — [[file:../initramfs/line-editor.lisp::defun refresh-line][=refresh-line=]] redraws the whole line on every edit with three
+2. *Rendering* — [[file:../src/editor/line-editor.lisp::defun refresh-line][=refresh-line=]] redraws the whole line on every edit with three
    escapes fbcon understands: =\r= (column 0), =\e[K= (clear to EOL), =\e[<n>G=
    (absolute column for the cursor). One uniform redraw covers insert, delete,
    motion and history. The line goes through =colorize-lisp= (strings, comments,
    keywords, =#\= characters, depth-cycled parens), which inserts only zero-width
    SGR, so the column math stays exact.
-3. *Editing logic* — [[file:../initramfs/line-editor.lisp::defun read-line-edited][=read-line-edited=]] keeps a =line= string and a =point=,
+3. *Editing logic* — [[file:../src/editor/line-editor.lisp::defun read-line-edited][=read-line-edited=]] keeps a =line= string and a =point=,
    rebuilding the string on each edit (lines are short; clarity beats a gap
-   buffer). [[file:../initramfs/line-editor.lisp::defun read-escape][=read-escape=]] parses arrow / Home / End / Delete sequences (=ESC [ …=,
+   buffer). [[file:../src/editor/line-editor.lisp::defun read-escape][=read-escape=]] parses arrow / Home / End / Delete sequences (=ESC [ …=,
    the numeric =ESC [ n ~= forms, and =ESC O H/F=). History is a plain list in
    =*repl-history*=.
 

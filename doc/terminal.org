@@ -13,9 +13,9 @@ terminals for years without needing to know what one is.
 
 | file                   | layer                                                                                                                                            |
 |------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------|
-| [[file:../poc/terminal.lisp][poc/terminal.lisp]]      | =lol.terminal=, the *VT engine*: UTF-8 bytes in, a grid of cells out; and the reverse, keys / mouse / paste encoded as bytes. Pure data, no FFI. |
-| [[file:../initramfs/pty.lisp][initramfs/pty.lisp]]     | *pseudo-terminals*: open =/dev/ptmx=, run a program on the slave as a session leader (=posix_spawn=), read, write, resize, reap.                 |
-| [[file:../poc/terminal-pane.lisp][poc/terminal-pane.lisp]] | the *pane*: =subj-terminal=, drawing, keys, the mouse, the clipboard, =open-terminal=, what to run.                                              |
+| [[file:../src/terminal/terminal.lisp][src/terminal/terminal.lisp]]      | =lol.terminal=, the *VT engine*: UTF-8 bytes in, a grid of cells out; and the reverse, keys / mouse / paste encoded as bytes. Pure data, no FFI. |
+| [[file:../src/terminal/pty.lisp][src/terminal/pty.lisp]]     | *pseudo-terminals*: open =/dev/ptmx=, run a program on the slave as a session leader (=posix_spawn=), read, write, resize, reap.                 |
+| [[file:../src/terminal/terminal-pane.lisp][src/terminal/terminal-pane.lisp]] | the *pane*: =subj-terminal=, drawing, keys, the mouse, the clipboard, =open-terminal=, what to run.                                              |
 | [[file:../tests/host/terminal-test.lisp][tests/host/terminal-test.lisp]] | host test of the engine: 99 checks, incl. recordings of less, vi and bash.                                                                       |
 | [[file:../tests/host/pty-test.lisp][tests/host/pty-test.lisp]]      | host test of the ptys: 17 checks on real programs (bash, htop).                                                                                  |
 | [[file:../tests/guest/check-terminal.lisp][check-terminal.lisp]]    | the guest check over QMP: 20 checks.                                                                                                             |
@@ -34,7 +34,7 @@ The program never learns there's a screen. It writes =ESC [ 2 J= and trusts the
 other end to clear itself; it reads =ESC [ A= and decides someone pressed the up
 arrow. Everything in this doc is about honouring those two contracts.
 
-So the engine ([[file:../poc/terminal.lisp][poc/terminal.lisp]]) knows no pixels, file descriptors or fonts.
+So the engine ([[file:../src/terminal/terminal.lisp][src/terminal/terminal.lisp]]) knows no pixels, file descriptors or fonts.
 =term-feed= takes octets and changes a grid; =encode-key= takes a key and returns a
 string. Both are pure functions of data, so the engine is tested on the host with a
 stock SBCL, against what real programs send ([[#testing][Testing]]).
@@ -114,7 +114,7 @@ can call it safely. Two small tables drive it:
 That glibc does the setsid /before/ the file actions is checked by its effect:
 [[file:../tests/host/pty-test.lisp][tests/host/pty-test.lisp]] sees =tty= print the slave's name and =^C= kill =cat= with SIGINT,
 neither of which happens without a controlling terminal. Everything goes through
-=extern-alien= with basic types, as [[file:../initramfs/files.lisp][files.lisp]] does — no =sb-posix=
+=extern-alien= with basic types, as [[file:../src/files/files.lisp][files.lisp]] does — no =sb-posix=
 ([[file:processes.org::#sb-posix-audit-nothing][processes.org, sb-posix — the audit, and why nothing was migrated]]) — so every definition in =pty.lisp= recompiles in the guest.
 Struct sizes (80, 336 and 128 bytes for the file actions, the attributes and a
 =sigset_t=) were measured with a C program against glibc 2.43.
@@ -283,7 +283,7 @@ sent — the bytes the terminfo entry above promised the program:
 *Who gets which keys.* A terminal pane takes /every/ key except the =SuperL= layer,
 which stays the environment's on every pane: tabs, the Spotter, closing, leaving.
 So =C-g=, =Esc=, =C-c= and =q= are the program's, as in any terminal — the shell's
-routing gives a terminal pane first refusal (=browser-key=, [[file:../poc/shell.lisp][poc/shell.lisp]]). The
+routing gives a terminal pane first refusal (=browser-key=, [[file:../src/browser/shell.lisp][src/browser/shell.lisp]]). The
 exceptions inside the terminal are the PC clipboard keys (=S-Insert= paste,
 =C-Insert= copy — Emacs's =C-y= / =M-w= belong to the program here) and
 =S-PageUp= / =S-PageDown= for the history.
@@ -298,7 +298,7 @@ console's keymap ([[file:input.org][input.org]]), and it isn't xterm:
   console's own scrollback: =shift_map[104]= is =0xf20b=, Scroll_Backward, and
   =shift_map[109]= Scroll_Forward. No byte is sent. So it is caught
   where the Menu key already was: on the keyboard's *evdev* (=note-modifier-key=,
-  [[file:../initramfs/fb-browser.lisp][fb-browser.lisp]]), which sees every key whatever the keymap does. So
+  [[file:../src/browser/fb-browser.lisp][fb-browser.lisp]]), which sees every key whatever the keymap does. So
   Shift-PageUp/Down reach the editors too.
 - The console does not tell the keypad's keys from the main ones, so =DECKPAM=
   (application keypad) is recorded and has no effect.
@@ -333,7 +333,7 @@ themselves, best first (=default-terminal-command=):
    looked up at its real path: on a merged-=/usr= Debian =/lib64/…= is a symlink,
    and an absolute one would resolve in /our/ root.)
 3. *A Lisp REPL*: this same image re-executed as =/sbin/lisp repl= (a new role in
-   [[file:../initramfs/supervisor.lisp::defun init-toplevel][=init-toplevel=]]) — the line editor's REPL ([[file:line-editing.org][line-editing.org]]) on a real
+   [[file:../src/system/supervisor.lisp::defun init-toplevel][=init-toplevel=]]) — the line editor's REPL ([[file:line-editing.org][line-editing.org]]) on a real
    terminal, in its own heap, so nothing typed there can hurt the environment.
    It is not the /live/ image; the Workspace is that.
 
@@ -341,7 +341,7 @@ themselves, best first (=default-terminal-command=):
 =/dev/fd/N= path, and =/dev/fd= is a symlink udev makes — devtmpfs has none, and
 =lol-ct= binds our =/dev=. Without it a login shell prints =bash: /dev/fd/63: No
 such file or directory=. So preinit makes =/dev/fd=, =/dev/stdin=, =/dev/stdout= and
-=/dev/stderr= ([[file:../initramfs/preinit.c::int main(void)][=main=]]); the guest check asserts it.
+=/dev/stderr= ([[file:../src/c/preinit.c::int main(void)][=main=]]); the guest check asserts it.
 
 * 10. The pane
 :PROPERTIES:
@@ -405,7 +405,7 @@ no cost — and =present-preview= never starts a program. Its view kind is
 
 The browser's loop sleeps in =poll(2)= until something happens ([[file:input.org][input.org]]). A
 terminal changes /without/ a key and /without/ a timer, so the terminals are a
-*service* of the loop (=*fb-services*= in [[file:../initramfs/fb-browser.lisp][fb-browser.lisp]], shared with the web
+*service* of the loop (=*fb-services*= in [[file:../src/browser/fb-browser.lisp][fb-browser.lisp]], shared with the web
 pane — [[file:web-browser.org][web-browser.org]]):
 
 - *=:fd=* is =terminal-fds=, the live masters (a service may give a list;
@@ -425,7 +425,7 @@ What the loop has to get right:
 - *EIO comes before the zombie.* It arrives a moment before the child can be
   waited for, so we wait up to 200 ms for the exit status; otherwise a clean =exit=
   reads as "the terminal hung up".
-- *Other reapers.* PID 1 inherits orphans, and =web-reap-orphans= ([[file:../initramfs/web.lisp][web.lisp]]) reaps
+- *Other reapers.* PID 1 inherits orphans, and =web-reap-orphans= ([[file:../src/web/web.lisp][web.lisp]]) reaps
   every child SBCL doesn't know. pty.lisp keeps its live children in
   =*pty-children*= and that reaper skips any =pty-child-p=, so it can't steal our
   exit status. An =ECHILD= from our own =waitpid= is recorded as an unknown end
@@ -464,7 +464,7 @@ What the loop has to get right:
 | a frame, headless     | =sbcl --script tools/render-frame.lisp terminal:htop=      | htop drawn in the pane |
 | the guest             | =LOL_GUEST_HOSTROOT=1 sbcl --script tests/guest/check-terminal.lisp= | 20 checks              |
 
-*Testing against real programs.* The recordings in =poc/terminal-data/= were made
+*Testing against real programs.* The recordings in =tests/data/terminal-data/= were made
 with =script(1)= at 80x24 and =TERM=xterm-256color=, the input fed on stdin after a
 delay — for example:
 

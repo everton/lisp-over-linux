@@ -8,9 +8,9 @@
 
 (let ((dir (make-pathname :directory (pathname-directory *load-truename*))))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "../../poc/ttf.lisp" dir))
-    (load (merge-pathnames "../../poc/canvas.lisp" dir))
-    (load (merge-pathnames "../../poc/textview.lisp" dir))))
+    (load (merge-pathnames "../../src/graphics/ttf.lisp" dir))
+    (load (merge-pathnames "../../src/graphics/canvas.lisp" dir))
+    (load (merge-pathnames "../../src/graphics/textview.lisp" dir))))
 
 (defpackage :lol.undo-test (:use :cl :lol.textview))
 (in-package :lol.undo-test)
@@ -20,7 +20,7 @@
   (format t "~&  ~60a ~:[FAIL~;PASS~]~%" name ok)
   (unless ok (incf *fails*)))
 
-(defvar *font* (lol.canvas:load-font (merge-pathnames "../../poc/cozette.lolf"
+(defvar *font* (lol.canvas:load-font (merge-pathnames "../../initramfs/cozette.lolf"
                                                        (make-pathname :directory (pathname-directory *load-truename*)))))
 
 (defun fresh (text)

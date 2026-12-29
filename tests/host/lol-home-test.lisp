@@ -1,4 +1,4 @@
-;;;; lol-home-test.lisp — host test of initramfs/lol-home.lisp: where things live, and
+;;;; lol-home-test.lisp — host test of src/system/lol-home.lisp: where things live, and
 ;;;; the move from the pre-2026-10-17 layout into ~/.lol.
 ;;;;
 ;;;;   sbcl --script tests/host/lol-home-test.lisp
@@ -19,7 +19,7 @@
 ;;;;
 ;;;; Prints one line per check and exits non-zero on any failure.
 
-(load (merge-pathnames "../../initramfs/lol-home.lisp" *load-truename*))
+(load (merge-pathnames "../../src/system/lol-home.lisp" *load-truename*))
 
 (sb-alien:define-alien-routine ("chmod" %chmod) sb-alien:int (path sb-alien:c-string) (mode sb-alien:unsigned-int))
 

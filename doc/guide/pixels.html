@@ -69,33 +69,33 @@ pixel itself into a Lisp vector and copies that vector to the screen. Input arri
 </figure>
 <ul>
   <li>Everything on screen is a <em>morph</em> (<a href="../morphic.org">morphic.org</a>, “The shell as a tree of morphs”): an object with bounds that
-    draws itself. <a class="ref" data-ref="poc/morph.lisp#world-repair" href="../../poc/morph.lisp"><code>world-repair</code><span class="loc">poc/morph.lisp:649</span></a> redraws only what is damaged, and in each damaged rect only the
+    draws itself. <a class="ref" data-ref="src/graphics/morph.lisp#world-repair" href="../../src/graphics/morph.lisp"><code>world-repair</code><span class="loc">src/graphics/morph.lisp:649</span></a> redraws only what is damaged, and in each damaged rect only the
     morphs over it, back to front from the topmost opaque one. A pane is one of them: a breadcrumb bar
-    (<a class="ref" data-ref="poc/shell.lisp#draw-crumb" href="../../poc/shell.lisp"><code>draw-crumb</code><span class="loc">poc/shell.lisp:1797</span></a>), the expanded pane's panel (<a class="ref" data-ref="poc/shell.lisp#draw-pane-expanded" href="../../poc/shell.lisp"><code>draw-pane-expanded</code><span class="loc">poc/shell.lisp:1968</span></a>), or the
+    (<a class="ref" data-ref="src/browser/shell.lisp#draw-crumb" href="../../src/browser/shell.lisp"><code>draw-crumb</code><span class="loc">src/browser/shell.lisp:1797</span></a>), the expanded pane's panel (<a class="ref" data-ref="src/browser/shell.lisp#draw-pane-expanded" href="../../src/browser/shell.lisp"><code>draw-pane-expanded</code><span class="loc">src/browser/shell.lisp:1968</span></a>), or the
     column beside it — and what is IN a pane, its body, is a morph of its own (a list, a text view, a grid, a stage, a
-    page, a terminal: <a class="ref" data-ref="poc/shell.lisp#pane-body" href="../../poc/shell.lisp"><code>pane-body</code><span class="loc">poc/shell.lisp:161</span></a>). A key in a text view redraws the lines it changed, nothing else;
+    page, a terminal: <a class="ref" data-ref="src/browser/shell.lisp#pane-body" href="../../src/browser/shell.lisp"><code>pane-body</code><span class="loc">src/browser/shell.lisp:161</span></a>). A key in a text view redraws the lines it changed, nothing else;
     what else changed is found by each morph's signature
-    (<a class="ref" data-ref="poc/morphic.lisp#desk-sync" href="../../poc/morphic.lisp"><code>desk-sync</code><span class="loc">poc/morphic.lisp:1557</span></a>).</li>
-  <li><a class="ref" data-ref="poc/canvas.lisp#make-canvas" href="../../poc/canvas.lisp"><code>make-canvas</code><span class="loc">poc/canvas.lisp:87</span></a>,
-    <a class="ref" data-ref="poc/canvas.lisp#draw-string" href="../../poc/canvas.lisp"><code>draw-string</code><span class="loc">poc/canvas.lisp:514</span></a>: for each character, paint the pixels the glyph
-    covers, blended over what is there (a TrueType glyph rasterised by <code>poc/ttf.lisp</code> and cached per size; or, for the fallback font, the bits that are on). <a class="ref" data-ref="poc/canvas.lisp#load-font" href="../../poc/canvas.lisp"><code>load-font</code><span class="loc">poc/canvas.lisp:468</span></a> reads
+    (<a class="ref" data-ref="src/browser/morphic.lisp#desk-sync" href="../../src/browser/morphic.lisp"><code>desk-sync</code><span class="loc">src/browser/morphic.lisp:1557</span></a>).</li>
+  <li><a class="ref" data-ref="src/graphics/canvas.lisp#make-canvas" href="../../src/graphics/canvas.lisp"><code>make-canvas</code><span class="loc">src/graphics/canvas.lisp:87</span></a>,
+    <a class="ref" data-ref="src/graphics/canvas.lisp#draw-string" href="../../src/graphics/canvas.lisp"><code>draw-string</code><span class="loc">src/graphics/canvas.lisp:514</span></a>: for each character, paint the pixels the glyph
+    covers, blended over what is there (a TrueType glyph rasterised by <code>src/graphics/ttf.lisp</code> and cached per size; or, for the fallback font, the bits that are on). <a class="ref" data-ref="src/graphics/canvas.lisp#load-font" href="../../src/graphics/canvas.lisp"><code>load-font</code><span class="loc">src/graphics/canvas.lisp:468</span></a> reads
     the fallback <code>.lolf</code> blob (magic <code>LF</code>, width, height, then 256 glyphs).</li>
-  <li><a class="ref" data-ref="poc/widgets.lisp#draw-list" href="../../poc/widgets.lisp"><code>draw-list</code><span class="loc">poc/widgets.lisp:332</span></a> returns <code>(values top hits)</code>. <em>hits</em> is
+  <li><a class="ref" data-ref="src/graphics/widgets.lisp#draw-list" href="../../src/graphics/widgets.lisp"><code>draw-list</code><span class="loc">src/graphics/widgets.lisp:332</span></a> returns <code>(values top hits)</code>. <em>hits</em> is
     an alist of the screen y of each painted row and its index. A click is resolved against that map
-    (<a class="ref" data-ref="poc/widgets.lisp#hit-row" href="../../poc/widgets.lisp"><code>hit-row</code><span class="loc">poc/widgets.lisp:368</span></a>). The map is needed because section headers make "row N
+    (<a class="ref" data-ref="src/graphics/widgets.lisp#hit-row" href="../../src/graphics/widgets.lisp"><code>hit-row</code><span class="loc">src/graphics/widgets.lisp:368</span></a>). The map is needed because section headers make "row N
     on screen" differ from "item N".</li>
-  <li><a class="ref" data-ref="poc/textview.lisp#tv-draw" href="../../poc/textview.lisp"><code>tv-draw</code><span class="loc">poc/textview.lisp:1227</span></a> colours Lisp with a small line lexer
-    (<a class="ref" data-ref="poc/textview.lisp#lex-line" href="../../poc/textview.lisp"><code>lex-line</code><span class="loc">poc/textview.lisp:1120</span></a>). The editing keys are in
-    <a class="ref" data-ref="poc/textview.lisp#tv-key" href="../../poc/textview.lisp"><code>tv-key</code><span class="loc">poc/textview.lisp:1429</span></a>. The buffer is a vector of line strings that is
+  <li><a class="ref" data-ref="src/graphics/textview.lisp#tv-draw" href="../../src/graphics/textview.lisp"><code>tv-draw</code><span class="loc">src/graphics/textview.lisp:1227</span></a> colours Lisp with a small line lexer
+    (<a class="ref" data-ref="src/graphics/textview.lisp#lex-line" href="../../src/graphics/textview.lisp"><code>lex-line</code><span class="loc">src/graphics/textview.lisp:1120</span></a>). The editing keys are in
+    <a class="ref" data-ref="src/graphics/textview.lisp#tv-key" href="../../src/graphics/textview.lisp"><code>tv-key</code><span class="loc">src/graphics/textview.lisp:1429</span></a>. The buffer is a vector of line strings that is
     <em>replaced</em> on each edit, never mutated in place, so undo just keeps the old vectors
     (<a href="../clipboard.org">clipboard.org</a>, “Undo — the other history beside the kill ring”).</li>
-  <li><a class="ref" data-ref="poc/fb.lisp#blit-fb" href="../../poc/fb.lisp"><code>blit-fb</code><span class="loc">poc/fb.lisp:111</span></a> pins the pixel vector (so the GC cannot move it during the
-    syscall) and issues one <code>pwrite</code> for a full frame. <a class="ref" data-ref="poc/fb.lisp#with-graphics-console" href="../../poc/fb.lisp"><code>with-graphics-console</code><span class="loc">poc/fb.lisp:48</span></a>
+  <li><a class="ref" data-ref="src/graphics/fb.lisp#blit-fb" href="../../src/graphics/fb.lisp"><code>blit-fb</code><span class="loc">src/graphics/fb.lisp:111</span></a> pins the pixel vector (so the GC cannot move it during the
+    syscall) and issues one <code>pwrite</code> for a full frame. <a class="ref" data-ref="src/graphics/fb.lisp#with-graphics-console" href="../../src/graphics/fb.lisp"><code>with-graphics-console</code><span class="loc">src/graphics/fb.lisp:48</span></a>
     puts the VT in <code>KD_GRAPHICS</code> so the kernel console stops drawing over us.</li>
   <li><a class="ref" data-ref="host/x11.lisp#present" href="../../host/x11.lisp"><code>present</code><span class="loc">host/x11.lisp:254</span></a> is the host twin: the X11 wire protocol over a Unix socket,
     written in Lisp. It is deliberately <em>not</em> in the image.</li>
-  <li>The pointer is not part of the frame. <a class="ref" data-ref="initramfs/fb-browser.lisp#put-cursor" href="../../initramfs/fb-browser.lisp"><code>put-cursor</code><span class="loc">initramfs/fb-browser.lisp:1425</span></a> composites
-    it on top, and <a class="ref" data-ref="initramfs/fb-browser.lisp#move-cursor" href="../../initramfs/fb-browser.lisp"><code>move-cursor</code><span class="loc">initramfs/fb-browser.lisp:1491</span></a> repairs only the old and new
+  <li>The pointer is not part of the frame. <a class="ref" data-ref="src/browser/fb-browser.lisp#put-cursor" href="../../src/browser/fb-browser.lisp"><code>put-cursor</code><span class="loc">src/browser/fb-browser.lisp:1425</span></a> composites
+    it on top, and <a class="ref" data-ref="src/browser/fb-browser.lisp#move-cursor" href="../../src/browser/fb-browser.lisp"><code>move-cursor</code><span class="loc">src/browser/fb-browser.lisp:1491</span></a> repairs only the old and new
     rectangles, so moving the mouse never redraws the browser (<code>check-pointer.lisp</code> asserts this).</li>
 </ul>
 
@@ -132,31 +132,31 @@ pointer is open at once, and devices plugged in later are picked up.</p>
 keyboards, so the browser's modifiers are the OR of every keyboard's held keys too: Ctrl on the external keyboard plus a
 touchpad click is a Ctrl-click. Under X11 on the host the same four shell entry points are fed from X events instead
 (<code>host/run-browser.lisp</code>). Either way the loop only decodes: the world routes each event to the morph it is
-for (<a class="ref" data-ref="poc/morph.lisp#world-dispatch" href="../../poc/morph.lisp"><code>world-dispatch</code><span class="loc">poc/morph.lisp:749</span></a>).</figcaption>
+for (<a class="ref" data-ref="src/graphics/morph.lisp#world-dispatch" href="../../src/graphics/morph.lisp"><code>world-dispatch</code><span class="loc">src/graphics/morph.lisp:749</span></a>).</figcaption>
 </figure>
 <ul>
-  <li>Finding devices without udev: <a class="ref" data-ref="initramfs/fb-browser.lisp#scan-input-devices" href="../../initramfs/fb-browser.lisp"><code>scan-input-devices</code><span class="loc">initramfs/fb-browser.lisp:261</span></a> reads
-    <code>/proc/bus/input/devices</code>, and <a class="ref" data-ref="initramfs/fb-browser.lisp#input-device-kind" href="../../initramfs/fb-browser.lisp"><code>input-device-kind</code><span class="loc">initramfs/fb-browser.lisp:446</span></a> classifies
+  <li>Finding devices without udev: <a class="ref" data-ref="src/browser/fb-browser.lisp#scan-input-devices" href="../../src/browser/fb-browser.lisp"><code>scan-input-devices</code><span class="loc">src/browser/fb-browser.lisp:261</span></a> reads
+    <code>/proc/bus/input/devices</code>, and <a class="ref" data-ref="src/browser/fb-browser.lisp#input-device-kind" href="../../src/browser/fb-browser.lisp"><code>input-device-kind</code><span class="loc">src/browser/fb-browser.lisp:446</span></a> classifies
     each one by its bitmasks: <code>:mouse</code> (REL_X), <code>:pad</code> or <code>:tablet</code> (ABS_X, with PROP deciding),
     <code>:keyboard</code> (EV_KEY + EV_REP, which rules out the power button).</li>
-  <li>The device set: <a class="ref" data-ref="initramfs/fb-browser.lisp#open-input-devices" href="../../initramfs/fb-browser.lisp"><code>open-input-devices</code><span class="loc">initramfs/fb-browser.lisp:1206</span></a> opens everything and starts
-    the inotify watch (<code>INOTIFY_USER</code>, tag #26). <a class="ref" data-ref="initramfs/fb-browser.lisp#rescan-input-devices" href="../../initramfs/fb-browser.lisp"><code>rescan-input-devices</code><span class="loc">initramfs/fb-browser.lisp:1154</span></a>
-    keeps the open set equal to what the kernel lists. <a class="ref" data-ref="initramfs/fb-browser.lisp#poll-input-once" href="../../initramfs/fb-browser.lisp"><code>poll-input-once</code><span class="loc">initramfs/fb-browser.lisp:1252</span></a>
+  <li>The device set: <a class="ref" data-ref="src/browser/fb-browser.lisp#open-input-devices" href="../../src/browser/fb-browser.lisp"><code>open-input-devices</code><span class="loc">src/browser/fb-browser.lisp:1206</span></a> opens everything and starts
+    the inotify watch (<code>INOTIFY_USER</code>, tag #26). <a class="ref" data-ref="src/browser/fb-browser.lisp#rescan-input-devices" href="../../src/browser/fb-browser.lisp"><code>rescan-input-devices</code><span class="loc">src/browser/fb-browser.lisp:1154</span></a>
+    keeps the open set equal to what the kernel lists. <a class="ref" data-ref="src/browser/fb-browser.lisp#poll-input-once" href="../../src/browser/fb-browser.lisp"><code>poll-input-once</code><span class="loc">src/browser/fb-browser.lisp:1252</span></a>
     drops a device that reports <code>POLLHUP</code> (unplugged) before anyone reads it.</li>
-  <li>One decoder, many devices: <a class="ref" data-ref="initramfs/fb-browser.lisp#with-device-state" href="../../initramfs/fb-browser.lisp"><code>with-device-state</code><span class="loc">initramfs/fb-browser.lisp:1104</span></a> rebinds the decoder's
+  <li>One decoder, many devices: <a class="ref" data-ref="src/browser/fb-browser.lisp#with-device-state" href="../../src/browser/fb-browser.lisp"><code>with-device-state</code><span class="loc">src/browser/fb-browser.lisp:1104</span></a> rebinds the decoder's
     special variables to one device's saved values (<code>progv</code>) for one drain. <code>read-mouse</code> does not know there
     is more than one device.</li>
   <li><code>*fb-mouse*</code> / <code>*fb-kbd*</code> are now the markers <code>:pointers</code> / <code>:keyboards</code>, not fds.
-    <code>(read-mouse *fb-mouse* w h)</code> means "every ready pointer" (<a class="ref" data-ref="initramfs/fb-browser.lisp#read-pointers" href="../../initramfs/fb-browser.lisp"><code>read-pointers</code><span class="loc">initramfs/fb-browser.lisp:1308</span></a>),
+    <code>(read-mouse *fb-mouse* w h)</code> means "every ready pointer" (<a class="ref" data-ref="src/browser/fb-browser.lisp#read-pointers" href="../../src/browser/fb-browser.lisp"><code>read-pointers</code><span class="loc">src/browser/fb-browser.lisp:1308</span></a>),
     so the older loops (debugger, Spotter) did not change.</li>
   <li>An absolute device reports positions in its own range, read with <code>EVIOCGABS</code>
-    (<a class="ref" data-ref="initramfs/fb-browser.lisp#evdev-abs-range" href="../../initramfs/fb-browser.lisp"><code>evdev-abs-range</code><span class="loc">initramfs/fb-browser.lisp:494</span></a>). A touchpad's motion is integrated as relative
-    (<a class="ref" data-ref="initramfs/fb-browser.lisp#pad-motion" href="../../initramfs/fb-browser.lisp"><code>pad-motion</code><span class="loc">initramfs/fb-browser.lisp:709</span></a>), and a tap is a click.</li>
+    (<a class="ref" data-ref="src/browser/fb-browser.lisp#evdev-abs-range" href="../../src/browser/fb-browser.lisp"><code>evdev-abs-range</code><span class="loc">src/browser/fb-browser.lisp:494</span></a>). A touchpad's motion is integrated as relative
+    (<a class="ref" data-ref="src/browser/fb-browser.lisp#pad-motion" href="../../src/browser/fb-browser.lisp"><code>pad-motion</code><span class="loc">src/browser/fb-browser.lisp:709</span></a>), and a tap is a click.</li>
   <li>A press goes to the morph under the pointer, in that morph's coordinates: a tab, a breadcrumb, a window's title
-    bar — or a pane's body, whose press (<a class="ref" data-ref="poc/shell.lisp#pane-click" href="../../poc/shell.lisp"><code>pane-click</code><span class="loc">poc/shell.lisp:3843</span></a>) decides what was under the pointer from what
+    bar — or a pane's body, whose press (<a class="ref" data-ref="src/browser/shell.lisp#pane-click" href="../../src/browser/shell.lisp"><code>pane-click</code><span class="loc">src/browser/shell.lisp:3843</span></a>) decides what was under the pointer from what
     <em>that body</em> recorded when it last drew: its list rows, its text, its grid's cells. A press on a row that moves
     is not a click: the <em>hand</em> picks the row's subject up, to be dropped on another morph
-    (<a class="ref" data-ref="poc/morph.lisp#world-drop" href="../../poc/morph.lisp"><code>world-drop</code><span class="loc">poc/morph.lisp:721</span></a>).</li>
+    (<a class="ref" data-ref="src/graphics/morph.lisp#world-drop" href="../../src/graphics/morph.lisp"><code>world-drop</code><span class="loc">src/graphics/morph.lisp:721</span></a>).</li>
 </ul>
 
 <div class="pager"><a href="present.html">← present and the shell</a><a href="live.html">Live editing →</a></div>

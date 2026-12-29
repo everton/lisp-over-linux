@@ -1,5 +1,5 @@
 ;;;; journal-test.lisp — host test for session persistence: the journal, its replay,
-;;;; file-out and the desk (initramfs/journal.lisp, file-out.lisp, desk.lisp).
+;;;; file-out and the desk (src/image/journal.lisp, file-out.lisp, desk.lisp).
 ;;;;
 ;;;;   sbcl --script tests/host/journal-test.lisp
 ;;;;
@@ -39,27 +39,27 @@
 
 (let ((*load-verbose* nil))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "initramfs/registry.lisp" *root*))
-    (dolist (m '("initramfs/lol-home.lisp" "poc/deflate.lisp" "initramfs/session-log.lisp" "initramfs/model.lisp" "initramfs/present.lisp"
-                 "initramfs/tour.lisp" "initramfs/examples.lisp" "initramfs/stage.lisp"
-                 "poc/ttf.lisp" "poc/canvas.lisp" "poc/textview.lisp" "poc/widgets.lisp" "poc/morph.lisp"
-                 "initramfs/ansi.lisp" "initramfs/line-editor.lisp" "poc/clipboard.lisp" "poc/paredit.lisp" "poc/org.lisp"
-                 "initramfs/sysinfo.lisp" "poc/inflate.lisp" "poc/image.lisp" "initramfs/files.lisp"
-                 "initramfs/settings.lisp" "initramfs/file-views.lisp" "poc/terminal.lisp"
-                 "initramfs/pty.lisp" "poc/shell.lisp" "poc/file-manager.lisp" "poc/org-mode.lisp" "initramfs/runs.lisp"
-                 "initramfs/containers.lisp" "initramfs/process.lisp"))
+    (load (merge-pathnames "src/image/registry.lisp" *root*))
+    (dolist (m '("src/system/lol-home.lisp" "src/formats/deflate.lisp" "src/system/session-log.lisp" "src/image/model.lisp" "src/browser/present.lisp"
+                 "src/browser/tour.lisp" "src/browser/examples.lisp" "src/browser/stage.lisp"
+                 "src/graphics/ttf.lisp" "src/graphics/canvas.lisp" "src/graphics/textview.lisp" "src/graphics/widgets.lisp" "src/graphics/morph.lisp"
+                 "src/editor/ansi.lisp" "src/editor/line-editor.lisp" "src/editor/clipboard.lisp" "src/editor/paredit.lisp" "src/editor/org.lisp"
+                 "src/system/sysinfo.lisp" "src/formats/inflate.lisp" "src/formats/image.lisp" "src/files/files.lisp"
+                 "src/system/settings.lisp" "src/files/file-views.lisp" "src/terminal/terminal.lisp"
+                 "src/terminal/pty.lisp" "src/browser/shell.lisp" "src/files/file-manager.lisp" "src/editor/org-mode.lisp" "src/terminal/runs.lisp"
+                 "src/terminal/containers.lisp" "src/system/process.lisp"))
       (funcall 'load-recording (merge-pathnames m *root*)))
     ;; the poll loop's service registry lives in fb-browser.lisp, which wants /dev/fb0;
     ;; the desk only registers with it, so a stand-in will do
     (unless (fboundp 'fb-register-service) (defun fb-register-service (&rest r) r))
-    (dolist (m '("net" "dhcp" "dns" "sntp" "tls" "http" "wifi" "net-views"
-                 "journal" "file-out" "desk"))
-      (funcall 'load-recording (merge-pathnames (format nil "initramfs/~a.lisp" m) *root*)))))
+    (dolist (m '("net/net" "net/dhcp" "net/dns" "net/sntp" "net/tls" "net/http" "net/wifi" "net/net-views"
+                 "image/journal" "image/file-out" "browser/desk"))
+      (funcall 'load-recording (merge-pathnames (format nil "src/~a.lisp" m) *root*)))))
 
 (setf *log-dir* (concatenate 'string *dir* "log/"))
 (setf *persist-home* (string-right-trim "/" *dir*))
 (setf *build-stamp* "test-build-1")
-(set-browser-font (lol.canvas:load-font (merge-pathnames "poc/cozette.lolf" *root*)))
+(set-browser-font (lol.canvas:load-font (merge-pathnames "initramfs/cozette.lolf" *root*)))
 
 (defvar *failures* 0)
 (defun ok (name got want)
@@ -217,7 +217,7 @@
   (lol.textview:tv-set-text tv (format nil ";; my scratch~%(+ 1 2)~%"))
   (lol.textview:tv-move-point tv 1 3))
 (new-trail (subj-modules))
-(trail-push (subj-module "initramfs/examples"))
+(trail-push (subj-module "browser/examples"))
 (trail-push (subj-defn 'lol.examples::make-counter :function))
 (new-trail (subj-dir *dir*))
 (new-trail (find-package :lol.examples))
@@ -264,7 +264,7 @@
           (nth-value 1 (find-symbol "ZZ-NEVER-INTERNED" :cl-user)))
     '(nil nil))
 (ok "a vanished folder is refused" (desk-subject (list :dir (concatenate 'string *dir* "gone"))) nil)
-;; an Org outline and one heading of it (poc/org-mode.lisp): saved by the chain of
+;; an Org outline and one heading of it (src/editor/org-mode.lisp): saved by the chain of
 ;; titles, rebuilt through the whitelist; a vanished file is refused like a folder
 (let ((org (concatenate 'string *dir* "outline.org")))
   (with-open-file (o org :direction :output :if-exists :supersede) (format o "* A~%** B~%"))

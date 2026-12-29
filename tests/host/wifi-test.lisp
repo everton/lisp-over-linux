@@ -12,8 +12,8 @@
 (defvar *here* (make-pathname :name nil :type nil :defaults *load-truename*))
 (load (merge-pathnames "../support/host-logging.lisp" *here*))   ; the modules log (session-log.lisp)
 (handler-bind ((warning #'muffle-warning))
-  (dolist (f '("process" "net" "dhcp" "dns" "sntp" "tls" "wifi"))
-    (load (merge-pathnames (format nil "../../initramfs/~a.lisp" f) *here*))))
+  (dolist (f '("system/process" "net/net" "net/dhcp" "net/dns" "net/sntp" "net/tls" "net/wifi"))
+    (load (merge-pathnames (format nil "../../src/~a.lisp" f) *here*))))
 
 (defvar *fails* 0)
 (defmacro check (label form)

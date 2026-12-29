@@ -8,7 +8,7 @@ the mouse).
 
 The browser fills the whole screen, so the battery and the time live in a small
 tray at the right end of the tab strip. This doc covers the *data* behind it,
-[[file:../initramfs/sysinfo.lisp][=initramfs/sysinfo.lisp=]]; the drawing is the shell's.
+[[file:../src/system/sysinfo.lisp][=src/system/sysinfo.lisp=]]; the drawing is the shell's.
 
 * The one-sentence essence
 
@@ -47,7 +47,7 @@ of =Unknown= is coloured as if discharging.
 
 ** The network field
 
-[[file:../initramfs/wifi.lisp::defun network-tray-item][=network-tray-item=]] in =wifi.lisp=, which =tray-items= calls by name (it loads
+[[file:../src/net/wifi.lisp::defun network-tray-item][=network-tray-item=]] in =wifi.lisp=, which =tray-items= calls by name (it loads
 later). It reads only =*wifi-state*=, refreshed every 5 s by the =netd= thread
 from the supplicant's =STATUS= and =SIGNAL_POLL=. The tray repaints every second,
 so it must never wait on a socket.
@@ -68,7 +68,7 @@ first line does.
 * 2. Battery: the power_supply class in sysfs
 
 *sysfs* is a filesystem the kernel synthesises in memory and mounts at =/sys=
-(our [[file:../initramfs/preinit.c][=preinit.c=]] mounts it). Every file is a window onto one kernel variable:
+(our [[file:../src/c/preinit.c][=preinit.c=]] mounts it). Every file is a window onto one kernel variable:
 reading it makes the kernel format the value as text on the spot. Nothing is
 stored on disk; =cat= is the whole API.
 
@@ -97,15 +97,15 @@ kernel since =CONFIG_ACPI= went on at tag #19. The tray needed no kernel change
 Four details the code honours, each taken from the kernel source:
 
 - *Go by =type=, not name.* The adapter is =AC= on some firmware, =ADP1= or
-  =ACAD= on others. [[file:../initramfs/sysinfo.lisp::defun supply-type][=supply-type=]] reads the file.
+  =ACAD= on others. [[file:../src/system/sysinfo.lisp::defun supply-type][=supply-type=]] reads the file.
 - *Two unit families.* The firmware's =_BIF= declares a power unit, and
   =battery.c= exposes either =charge_now=/=charge_full=/=current_now= (µAh, µA)
   or =energy_now=/=energy_full=/=power_now= (µWh, µW) — never both. Time left is
-  =now/rate= hours in either family, so [[file:../initramfs/sysinfo.lisp::defun battery-amounts][=battery-amounts=]] never converts; it
+  =now/rate= hours in either family, so [[file:../src/system/sysinfo.lisp::defun battery-amounts][=battery-amounts=]] never converts; it
   only refuses to mix.
 - *Not every battery is the battery.* A wireless mouse's battery is also
   =type=Battery=, with =scope=Device=; an empty bay says =present=0=.
-  [[file:../initramfs/sysinfo.lisp::defun system-battery-p][=system-battery-p=]] skips both.
+  [[file:../src/system/sysinfo.lisp::defun system-battery-p][=system-battery-p=]] skips both.
 - *Closed status vocabulary.* Exactly =Unknown=, =Charging=, =Discharging=,
   =Not charging=, =Full= (=POWER_SUPPLY_STATUS_TEXT= in
   [[file:../linux/drivers/power/supply/power_supply_sysfs.c][=power_supply_sysfs.c=]]).
@@ -163,7 +163,7 @@ history of offsets and DST switches. The image has none, so *a time zone here is
 one integer*: =*utc-offset*=, seconds east of UTC, with the sign =date +%z= uses
 (=-0300= → =-10800=).
 
-- *Passed explicitly.* [[file:../initramfs/sysinfo.lisp::defun clock-string][=clock-string=]] passes it to =decode-universal-time= as
+- *Passed explicitly.* [[file:../src/system/sysinfo.lisp::defun clock-string][=clock-string=]] passes it to =decode-universal-time= as
   CL's =time-zone= argument, which counts *hours west* (the opposite sign) and may
   be a ratio for zones like =+0530=. Passing it also keeps SBCL from asking libc
   for the local zone, which has nothing to find in the image.
@@ -193,9 +193,9 @@ lists one directory per sensor, =/sys/class/thermal/thermal_zoneN/=, each with a
 | =thermal_zone1= | =x86_pkg_temp= | the CPU package's sensor (=X86_PKG_TEMP_THERMAL=)     |
 
 =HWMON= is off, so there are no per-core readings and no fan speed — none of which
-the tray needs. [[file:../initramfs/sysinfo.lisp::defun thermal-status][=thermal-status=]] takes =x86_pkg_temp= when it exists (the package
+the tray needs. [[file:../src/system/sysinfo.lisp::defun thermal-status][=thermal-status=]] takes =x86_pkg_temp= when it exists (the package
 is what heats up when the Lisp works), else the hottest zone, cached like the
-battery. [[file:../initramfs/sysinfo.lisp::defun thermal-tray-item][=thermal-tray-item=]] says =CPU 78°C= only from =*temp-show*= (70 °C) —
+battery. [[file:../src/system/sysinfo.lisp::defun thermal-tray-item][=thermal-tray-item=]] says =CPU 78°C= only from =*temp-show*= (70 °C) —
 a laptop at rest sits near 45 — amber, and red from =*temp-hot*= (90 °C; the
 i7-1065G7 throttles at 100).
 
@@ -223,7 +223,7 @@ them:
 
 - *Network.* =network-tray-item= (=wifi.lisp=), [[#fields][The fields]] above.
 - *Agent cost.* From =agent-ui.lisp=.
-- *Volume.* =VOL 50%= or =VOL mute= (=sound-tray-item= in [[file:../initramfs/mixer.lisp][mixer.lisp]], tag #29;
+- *Volume.* =VOL 50%= or =VOL mute= (=sound-tray-item= in [[file:../src/system/mixer.lisp][mixer.lisp]], tag #29;
   nothing without a card, the card read at most every 2 s).
 - *Network REPL.* Nothing while it is off (the default; see
   [[file:networking.org::#exposing-repl-over-network][networking.org, Exposing the REPL over the network]]). It is remote eval with
@@ -234,32 +234,32 @@ them:
   | listening, no one in      | =REPL :4005=     | =:warn= (amber)  |
   | a client connected        | =REPL 10.0.2.2=  | =:low= (red)     |
 
-  [[file:../initramfs/net.lisp::defun net-repl-tray-item][=net-repl-tray-item=]] reads only variables: the client's address is taken
+  [[file:../src/net/net.lisp::defun net-repl-tray-item][=net-repl-tray-item=]] reads only variables: the client's address is taken
   once, at accept (=*net-repl-peer*=). A client arriving or leaving is no event, so
-  the tray changes width between events; the per-second tick ([[file:../poc/morphic.lisp::defun tick-tray][=tick-tray=]])
+  the tray changes width between events; the per-second tick ([[file:../src/browser/morphic.lisp::defun tick-tray][=tick-tray=]])
   sees its bounds no longer match =tray-width= and has the desk lay the strip out
   again instead of painting into the old bounds.
 - *Recording.* =REC 01:23 ###...= (the mic's level as a bar), =PAUSED 01:23= or
-  =SAVING 42%= (=recorder-tray-item=, [[file:../initramfs/recorder.lisp][recorder.lisp]], [[file:screencast.org::#recorder-pane-tray][screencast.org, The recorder pane and the tray]]).
+  =SAVING 42%= (=recorder-tray-item=, [[file:../src/video/recorder.lisp][recorder.lisp]], [[file:screencast.org::#recorder-pane-tray][screencast.org, The recorder pane and the tray]]).
 
 * 6. Drawing it: one strip, repainted by itself
 :PROPERTIES:
 :CUSTOM_ID: drawing-strip-repainted-itself
 :END:
 
-[[file:../poc/shell.lisp::defun draw-tray][=draw-tray=]] draws the tray at the right end of the tab strip: the clipboard
+[[file:../src/browser/shell.lisp::defun draw-tray][=draw-tray=]] draws the tray at the right end of the tab strip: the clipboard
 icon (lit while the history holds something; a click opens the manager,
 [[file:clipboard.org::#manager][clipboard.org, The manager]]), then each item of =tray-items=, battery coloured by its
-tone. The tabs stop short of it ([[file:../poc/shell.lisp::defun tray-width][=tray-width=]]).
+tone. The tabs stop short of it ([[file:../src/browser/shell.lisp::defun tray-width][=tray-width=]]).
 
 The clock changes every second with nobody touching anything. Redrawing the frame
 for it would be cheap — 3 ms under KVM, 5 ms on real hardware
 ([[file:framebuffer.org::#done-blit-single-copy][framebuffer.org, DONE: the blit is a single copy]]) — but it isn't needed:
 
 - *Wake on the second.* The browser's loop wakes at the next wall-clock second
-  ([[file:../initramfs/fb-browser.lisp::defun tray-timeout][=tray-timeout=]], from =sb-ext:get-time-of-day=); with =*clock-seconds*= nil,
+  ([[file:../src/browser/fb-browser.lisp::defun tray-timeout][=tray-timeout=]], from =sb-ext:get-time-of-day=); with =*clock-seconds*= nil,
   once a minute.
 - *Repaint the tray alone.* The tray is a morph of its own ([[file:morphic.org::#tree][morphic.org, The tree]]);
-  [[file:../poc/morphic.lisp::defun tick-tray][=tick-tray=]] repaints it into the canvas and sends only that rectangle — the
+  [[file:../src/browser/morphic.lisp::defun tick-tray][=tick-tray=]] repaints it into the canvas and sends only that rectangle — the
   same economy as the pointer ([[file:framebuffer.org::#pointer-part-frame][framebuffer.org, The pointer is not part of the frame]]).
 - *Pointer on top.* If the pointer is parked over the tray, it's put back on top.

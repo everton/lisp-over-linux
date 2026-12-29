@@ -2,7 +2,7 @@
 ;;;;
 ;;;;   sbcl --script tests/host/http-test.lisp            (needs the internet for the last part)
 ;;;;
-;;;; Loads initramfs/{net,dhcp,dns,sntp,tls,http}.lisp into a plain SBCL on the HOST,
+;;;; Loads src/net/{net,dhcp,dns,sntp,tls,http}.lisp into a plain SBCL on the HOST,
 ;;;; points the resolver at the host's own nameserver (there is no DHCP lease here)
 ;;;; and TLS at the host's / (instead of /mnt/host), then checks:
 ;;;;   - every body framing against tests/support/http-test-server.lisp on loopback —
@@ -22,8 +22,8 @@
 
 (handler-bind ((warning #'muffle-warning))
   (load (rel "../support/http-test-server.lisp"))
-  (dolist (f '("process" "net" "dhcp" "dns" "sntp" "tls" "http"))
-    (load (rel (format nil "../../initramfs/~a.lisp" f)))))
+  (dolist (f '("system/process" "net/net" "net/dhcp" "net/dns" "net/sntp" "net/tls" "net/http"))
+    (load (rel (format nil "../../src/~a.lisp" f)))))
 
 (setf *host-root* "")                       ; the host's own /, not /mnt/host
 (setf *dns-servers*                         ; the host's resolver, from its resolv.conf

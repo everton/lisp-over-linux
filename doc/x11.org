@@ -7,7 +7,7 @@ window on your desktop, drawn by [[file:../host/x11.lisp][=host/x11.lisp=]] — 
 lines of Common Lisp, with no C, no Xlib and no CLX.
 
 It exists for the development loop. Rebooting a machine to try a change is slow,
-so the same canvas that [[file:../poc/fb.lisp][=fb.lisp=]] pushes to =/dev/fb0= in the guest goes to an X
+so the same canvas that [[file:../src/graphics/fb.lisp][=fb.lisp=]] pushes to =/dev/fb0= in the guest goes to an X
 window on the host, and the code browser ([[file:code-browser.org][code-browser.org]]) runs from a plain
 =sbcl= on your desktop. Same code, two backends — see [[file:../host/README.org][host/README.org]].
 
@@ -41,7 +41,7 @@ X11 is a large protocol because it was designed when the *server* did the
 drawing: you asked it to stroke lines, fill polygons, load fonts and render
 text, so that a workstation could drive a terminal over a network.
 
-*We want none of that.* [[file:../poc/canvas.lisp][=canvas.lisp=]] already draws everything ourselves — every
+*We want none of that.* [[file:../src/graphics/canvas.lisp][=canvas.lisp=]] already draws everything ourselves — every
 rectangle, every glyph, every syntax colour — into one array of pixels. So we
 never ask X to draw anything. We hand it *one finished image*.
 
@@ -146,7 +146,7 @@ is one unbroken run of writes with a single =finish-output= at the end.
 #+end_src
 
 =ZPixmap= means "pixels laid out one after another, in the visual's format",
-which is exactly how [[file:../poc/canvas.lisp][=canvas.lisp=]] already stores them.
+which is exactly how [[file:../src/graphics/canvas.lisp][=canvas.lisp=]] already stores them.
 
 And here the same happy accident from [[file:framebuffer.org][[[file:framebuffer.org::#pixel-format-lines-up][framebuffer.org, The pixel format lines up for free]]]] pays off a *second*
 time. The canvas stores =#x00RRGGBB= per pixel; little-endian puts that in memory

@@ -1,4 +1,4 @@
-;;;; clip-test.lisp — host test for the canvas's clip rectangle (poc/canvas.lisp,
+;;;; clip-test.lisp — host test for the canvas's clip rectangle (src/graphics/canvas.lisp,
 ;;;; file:../../doc/morphic.org::#canvas-clip-rectangle).
 ;;;;
 ;;;;     sbcl --script tests/host/clip-test.lisp          ; exits 0 if every check passes
@@ -16,8 +16,8 @@
 
 (let ((dir (make-pathname :directory (pathname-directory *load-truename*))))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "../../poc/ttf.lisp" dir))
-    (load (merge-pathnames "../../poc/canvas.lisp" dir))))
+    (load (merge-pathnames "../../src/graphics/ttf.lisp" dir))
+    (load (merge-pathnames "../../src/graphics/canvas.lisp" dir))))
 
 (defpackage :lol.clip-test (:use :cl :lol.canvas))
 (in-package :lol.clip-test)
@@ -93,7 +93,7 @@
                       (lambda (c) (dotimes (i 5)
                                     (draw-string c font "Morphic clips!" 2 (+ 2 (* 22 i)) #xE0E0E0)))))
       (format t "~&  (no DejaVu Sans Mono: the outline string check is skipped)~%")))
-(let ((lolf (merge-pathnames "../../poc/cozette.lolf" (make-pathname :directory (pathname-directory *load-truename*)))))
+(let ((lolf (merge-pathnames "../../initramfs/cozette.lolf" (make-pathname :directory (pathname-directory *load-truename*)))))
   (let ((font (load-font lolf)))
     (clipped-like "draw-string (bitmap)"
                   (lambda (c) (dotimes (i 8)
@@ -120,7 +120,7 @@
     (draw-line c 0 0 +w+ +h+ #xFFFFFF))
   (check "... and draws nothing" (every (lambda (p) (= p +bg+)) (canvas-pixels c)))
   (let ((pen (with-clip (c 0 100 10 10)
-               (draw-string c (load-font (merge-pathnames "../../poc/cozette.lolf"
+               (draw-string c (load-font (merge-pathnames "../../initramfs/cozette.lolf"
                                                           (make-pathname :directory (pathname-directory *load-truename*))))
                             "abc" 7 0 #xFFFFFF))))
     (check "a string wholly outside the clip still returns its pen (chained runs)"
@@ -134,7 +134,7 @@
          (fill-rect c 0 0 +w+ +h+ +bg+)
          (draw-circle c 80 60 45 #x335577 :fill t)
          (draw-poly c '((5 . 5) (150 . 20) (90 . 115) (10 . 80)) #xFFAA00)
-         (draw-string c (load-font (merge-pathnames "../../poc/cozette.lolf"
+         (draw-string c (load-font (merge-pathnames "../../initramfs/cozette.lolf"
                                                     (make-pathname :directory (pathname-directory *load-truename*))))
                       "tiles" 60 50 #xFFFFFF)))
   (let ((whole (make-canvas +w+ +h+)) (tiled (make-canvas +w+ +h+)))

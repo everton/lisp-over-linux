@@ -105,7 +105,7 @@ protocol. It sees the checkout's files, not the live image.
 | external agents in native conversation panes, not a terminal     | an ACP client, *beside* the direct one                       |
 | the environment's agent used from another editor                 | the agent side of ACP, over the same turn loop               |
 
-Much of an ACP client exists already: JSON ([[file:../initramfs/json.lisp][=json.lisp=]]), a child process whose pipe wakes the
+Much of an ACP client exists already: JSON ([[file:../src/formats/json.lisp][=json.lisp=]]), a child process whose pipe wakes the
 poll loop ([[file:processes.org::#live-worker-handles-pipe][processes.org]]), conversation panes and the approval chooser. The new work would
 be the JSON-RPC layer, sessions, and the MCP server without which the agent couldn't see
 the image.

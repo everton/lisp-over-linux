@@ -4,7 +4,7 @@
 ;;;;     LOL_GUEST_DISK=test-disk.img sbcl --script tests/guest/check-diagnostics.lisp
 ;;;;                                                           ; as the user: ~/.lol/log
 ;;;;
-;;;; What initramfs/session-log.lisp promises, checked in the running PID 1: the boot
+;;;; What src/system/session-log.lisp promises, checked in the running PID 1: the boot
 ;;;; line, the 4 GiB heap preinit asked for, kernel.panic = 10, fd 2 going to
 ;;;; stderr.log, the pulse, the environment's thread idle while it waits for input —
 ;;;; then a real STALL: the environment's thread is made to spin for 13 s and the

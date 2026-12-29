@@ -1,4 +1,4 @@
-#+TITLE: Emacs's answers for poc/org-test.lisp
+#+TITLE: Emacs's answers for tests/host/org-test.lisp
 #+STARTUP: showall
 
 The folding, motion, structure-edit and results-placement expectations in [[file:../org-test.lisp][org-test.lisp]] and

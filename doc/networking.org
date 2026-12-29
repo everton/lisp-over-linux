@@ -88,7 +88,7 @@ pure Lisp + kernel syscalls, no new native library.
 
 ** (b) an IP address — static, then DHCP
 
-- *Static* ([[file:../initramfs/net.lisp::defun bring-up-interface][=bring-up-interface=]], [[file:../initramfs/net.lisp][=net.lisp=]]). Assigns address + mask and
+- *Static* ([[file:../src/net/net.lisp::defun bring-up-interface][=bring-up-interface=]], [[file:../src/net/net.lisp][=net.lisp=]]). Assigns address + mask and
   brings the link UP via =SIOCSIFADDR= / =SIOCSIFNETMASK= / =SIOCSIFFLAGS=
   ioctls on a throwaway UDP socket — the classic =ifconfig= path as =sb-alien=
   calls, no binary. It's the fallback when DHCP gets no answer, and only for a
@@ -96,22 +96,22 @@ pure Lisp + kernel syscalls, no new native library.
   explains what an ioctl is.) In the kernel, =SIOCSIFADDR= lands in
   [[file:../linux/net/ipv4/devinet.c::devinet_ioctl][=net/ipv4/devinet.c='s =devinet_ioctl=]]; sockets enter through
   [[file:../linux/net/socket.c][=net/socket.c=]] and IPv4 is registered in [[file:../linux/net/ipv4/af_inet.c][=net/ipv4/af_inet.c=]].
-- *DHCP* ([[file:../initramfs/dhcp.lisp][=dhcp.lisp=]]). A real *DISCOVER → OFFER → REQUEST → ACK* exchange in
+- *DHCP* ([[file:../src/net/dhcp.lisp][=dhcp.lisp=]]). A real *DISCOVER → OFFER → REQUEST → ACK* exchange in
   pure Lisp. *Sending* with no IP yet works on an ordinary UDP socket:
   *SO_BINDTODEVICE* ties it to the interface, so the broadcast leaves the right NIC
   with no route. *Receiving* is the hard half (next section).
 
 The DHCP pieces by name:
 
-- *The packet.* [[file:../initramfs/dhcp.lisp::defun build-dhcp][=build-dhcp=]] / [[file:../initramfs/dhcp.lisp::defun parse-dhcp][=parse-dhcp=]] build and parse BOOTP and its
+- *The packet.* [[file:../src/net/dhcp.lisp::defun build-dhcp][=build-dhcp=]] / [[file:../src/net/dhcp.lisp::defun parse-dhcp][=parse-dhcp=]] build and parse BOOTP and its
   options by hand.
-- *One round.* [[file:../initramfs/dhcp.lisp::defun dhcp-xchg][=dhcp-xchg=]] sends and awaits a reply, with retries.
-- *The exchange.* [[file:../initramfs/dhcp.lisp::defun dhcp-acquire][=dhcp-acquire=]] runs the four messages;
-  [[file:../initramfs/dhcp.lisp::defun interface-mac][=interface-mac=]] reads our hardware address (=SIOCGIFHWADDR=).
-- *Any interface.* [[file:../initramfs/dhcp.lisp::defun dhcp-configure][=dhcp-configure=]] leases on any interface (that's how =wlan0=
-  gets its address); the boot calls [[file:../initramfs/dhcp.lisp::defun network-up][=network-up=]]. Under QEMU SLIRP, =eth0= gets
+- *One round.* [[file:../src/net/dhcp.lisp::defun dhcp-xchg][=dhcp-xchg=]] sends and awaits a reply, with retries.
+- *The exchange.* [[file:../src/net/dhcp.lisp::defun dhcp-acquire][=dhcp-acquire=]] runs the four messages;
+  [[file:../src/net/dhcp.lisp::defun interface-mac][=interface-mac=]] reads our hardware address (=SIOCGIFHWADDR=).
+- *Any interface.* [[file:../src/net/dhcp.lisp::defun dhcp-configure][=dhcp-configure=]] leases on any interface (that's how =wlan0=
+  gets its address); the boot calls [[file:../src/net/dhcp.lisp::defun network-up][=network-up=]]. Under QEMU SLIRP, =eth0= gets
   =10.0.2.15=, gateway =10.0.2.2=, DNS =10.0.2.3=. (The older eth0-only entry,
-  [[file:../initramfs/dhcp.lisp::defun configure-eth0][=configure-eth0=]], is still there.)
+  [[file:../src/net/dhcp.lisp::defun configure-eth0][=configure-eth0=]], is still there.)
 
 *** Why a packet socket receives the replies
 
@@ -131,8 +131,8 @@ device, before the IP layer decides anything.
 - *How it's opened.* =socket(AF_PACKET, SOCK_DGRAM, htons(ETH_P_IP))=:
   =SOCK_DGRAM= strips the link header and hands us the IP packet; =ETH_P_IP= means
   IPv4 only. It's bound to the interface by a =struct sockaddr_ll= carrying the
-  interface index ([[file:../initramfs/dhcp.lisp::defun open-dhcp-packet-socket][=open-dhcp-packet-socket=]]).
-- *Filtering.* [[file:../initramfs/dhcp.lisp::defun dhcp-reply-from-ip-packet][=dhcp-reply-from-ip-packet=]] reads the IP header's length nibble,
+  interface index ([[file:../src/net/dhcp.lisp::defun open-dhcp-packet-socket][=open-dhcp-packet-socket=]]).
+- *Filtering.* [[file:../src/net/dhcp.lisp::defun dhcp-reply-from-ip-packet][=dhcp-reply-from-ip-packet=]] reads the IP header's length nibble,
   keeps protocol 17 (UDP) with destination port 68, and returns where the DHCP
   part starts.
 - *Capability.* It needs =CAP_NET_RAW=, which PID 1 keeps ([[file:storage.org][storage.org]]). Without
@@ -143,10 +143,10 @@ device, before the IP layer decides anything.
   =/sys/class/net/IF/ifindex=: sysfs shows the network namespace it was *mounted*
   in, which is wrong inside the host test's namespace.
 - *An attempt is a deadline.* The packet socket sees every IP packet, and a busy
-  Wi-Fi carries other clients' DHCP replies. [[file:../initramfs/dhcp.lisp::defun dhcp-xchg][=dhcp-xchg=]] keeps reading until
+  Wi-Fi carries other clients' DHCP replies. [[file:../src/net/dhcp.lisp::defun dhcp-xchg][=dhcp-xchg=]] keeps reading until
   its timeout and skips what isn't ours, rather than spending the attempt on a
   stray packet.
-- *Associated without a lease, keep asking.* [[file:../initramfs/wifi.lisp::defun wifi-dhcp][=wifi-dhcp=]] runs on association,
+- *Associated without a lease, keep asking.* [[file:../src/net/wifi.lisp::defun wifi-dhcp][=wifi-dhcp=]] runs on association,
   and =netd='s Wi-Fi tick runs it again every 20 s while =wpa_state= is
   =COMPLETED= and there's no lease.
 
@@ -161,7 +161,7 @@ The counts tell failures apart: nothing seen means a dead link; packets but no
 DHCP means no server answered; DHCP replies not ours means other clients' traffic.
 
 Those lines, and every Wi-Fi event, go to =~/.lol/log/network.log=
-([[file:../initramfs/dhcp.lisp::defun network-log][=network-log=]]), on the disk's =/home=, so you can read it from the host OS after
+([[file:../src/net/dhcp.lisp::defun network-log][=network-log=]]), on the disk's =/home=, so you can read it from the host OS after
 a failed boot (=/tmp/lol-wifi= is gone by then). It's one of the session logs
 ([[file:diagnostics.org][diagnostics.org]]): set aside at every boot, gzipped into =~/.lol/log/archive/=
 with the newest 30 kept, cut at 16 MB mid-session; a diskless boot writes to
@@ -176,16 +176,16 @@ This is the outbound path the agent needs ([[file:agent.org][agent.org]]), built
 
 | Phase | What                                                                                    |
 |-------+-----------------------------------------------------------------------------------------|
-| N1    | =SIOCADDRT= + the lease as an object + renewal ([[file:../initramfs/net.lisp][net.lisp]], [[file:../initramfs/dhcp.lisp][dhcp.lisp]])                    |
-| N2    | a stub resolver with a cache, TCP fallback, overrides ([[file:../initramfs/dns.lisp][dns.lisp]])                        |
-| N3    | SNTP: drift report + stepping through =lol-rootd= ([[file:../initramfs/sntp.lisp][sntp.lisp]], [[#userland-half-reaching-network][Userland half — reaching the network from SBCL]])                      |
+| N1    | =SIOCADDRT= + the lease as an object + renewal ([[file:../src/net/net.lisp][net.lisp]], [[file:../src/net/dhcp.lisp][dhcp.lisp]])                    |
+| N2    | a stub resolver with a cache, TCP fallback, overrides ([[file:../src/net/dns.lisp][dns.lisp]])                        |
+| N3    | SNTP: drift report + stepping through =lol-rootd= ([[file:../src/net/sntp.lisp][sntp.lisp]], [[#userland-half-reaching-network][Userland half — reaching the network from SBCL]])                      |
 | N4    | an HTTP/1.1 client, and HTTPS ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]])                                                     |
 
 *** The loopback, =lo=
 
 The kernel creates =lo= *down*; without it, =127.0.0.1= doesn't exist and a server
 in a container can't be reached at =localhost= from the web pane.
-[[file:../initramfs/dhcp.lisp::defun network-up][=network-up=]] raises =lo= first. Setting =IFF_UP= is enough: when a loopback
+[[file:../src/net/dhcp.lisp::defun network-up][=network-up=]] raises =lo= first. Setting =IFF_UP= is enough: when a loopback
 device comes up, the kernel gives it =127.0.0.1/8= itself
 ([[file:../linux/net/ipv4/devinet.c::inetdev_event][=inetdev_event=]], =NETDEV_UP=), and IPv6 adds =::1=. Containers and Chrome share
 this network namespace, so they all see the same =lo=. =check-containers.lisp=
@@ -204,31 +204,31 @@ destination, hand to the gateway". Two ways to ask for one:
 - *=RTM_NEWROUTE= on an =AF_NETLINK= socket* (what =ip route add= does) — not
   needed.
 
-[[file:../initramfs/net.lisp::defun %route-ioctl][=%route-ioctl=]] fills the 120-byte struct (offsets measured with =offsetof= against
+[[file:../src/net/net.lisp::defun %route-ioctl][=%route-ioctl=]] fills the 120-byte struct (offsets measured with =offsetof= against
 glibc's =<net/route.h>=: =rt_dst= at 8, =rt_gateway= 24, =rt_genmask= 40,
-=rt_flags= 56, =rt_dev= 88). [[file:../initramfs/net.lisp::defun add-default-route][=add-default-route=]] treats =EEXIST= as success. It
+=rt_flags= 56, =rt_dev= 88). [[file:../src/net/net.lisp::defun add-default-route][=add-default-route=]] treats =EEXIST= as success. It
 needs =CAP_NET_ADMIN=, one of PID 1's five ([[file:storage.org::#running-user-capabilities-root][storage.org, Running as the user: capabilities, not root]];
 =linux/net/ipv4/fib_frontend.c= checks it).
 
 Reading the table back needs no netlink: the kernel prints it as text in
 =/proc/net/route= (addresses as host-order hex: =0202000A= is =10.0.2.2=) and
-=/proc/net/ipv6_route=, read by [[file:../initramfs/net.lisp::defun ipv4-routes][=ipv4-routes=]] and [[file:../initramfs/net.lisp::defun ipv6-default-route][=ipv6-default-route=]].
+=/proc/net/ipv6_route=, read by [[file:../src/net/net.lisp::defun ipv4-routes][=ipv4-routes=]] and [[file:../src/net/net.lisp::defun ipv6-default-route][=ipv6-default-route=]].
 
 *** The lease as an object, and renewing it
 
 A lease is an address *with a deadline*, plus facts the rest of the machine needs:
 the router, DNS servers, NTP servers (option 42), the search domain (option 15).
 
-- *The object.* [[file:../initramfs/dhcp.lisp::defstruct lease][The =LEASE= struct]], one per interface in =*leases*=;
-  [[file:../initramfs/dhcp.lisp::defun current-lease][=current-lease=]] is the one owning the default route.
-- *Applying it.* [[file:../initramfs/dhcp.lisp::defun apply-lease][=apply-lease=]] makes a lease true in the kernel (address, mask,
+- *The object.* [[file:../src/net/dhcp.lisp::defstruct lease][The =LEASE= struct]], one per interface in =*leases*=;
+  [[file:../src/net/dhcp.lisp::defun current-lease][=current-lease=]] is the one owning the default route.
+- *Applying it.* [[file:../src/net/dhcp.lisp::defun apply-lease][=apply-lease=]] makes a lease true in the kernel (address, mask,
   default route — replacing another interface's, so the newest link wins), then
   runs =*lease-hooks*=. That's how =dns.lisp= rewrites =/etc/resolv.conf= and
   =sntp.lisp= checks the clock without =dhcp.lisp= naming either.
-- *At boot.* The supervisor calls [[file:../initramfs/dhcp.lisp::defun network-up][=network-up=]]: DHCP on every *wired* interface
+- *At boot.* The supervisor calls [[file:../src/net/dhcp.lisp::defun network-up][=network-up=]]: DHCP on every *wired* interface
   with a carrier, then the =netd= thread.
-- *Renewal.* [[file:../initramfs/dhcp.lisp::defun netd-loop][=netd-loop=]] wakes every 5 s. A lease past its T1 (half its length
-  by default) gets a renewal REQUEST ([[file:../initramfs/dhcp.lisp::defun dhcp-renew][=dhcp-renew=]], "may I keep this address?",
+- *Renewal.* [[file:../src/net/dhcp.lisp::defun netd-loop][=netd-loop=]] wakes every 5 s. A lease past its T1 (half its length
+  by default) gets a renewal REQUEST ([[file:../src/net/dhcp.lisp::defun dhcp-renew][=dhcp-renew=]], "may I keep this address?",
   no server id); a NAK or an expired lease starts over with DISCOVER; silence
   retries a minute later.
 - *One network thread.* =netd= also runs =*netd-hooks*=, which is where Wi-Fi
@@ -245,9 +245,9 @@ is one UDP datagram to port 53: a 12-byte header, the question as *labels*
 (=7example3com0=), a type and a class. The answer comes back in the same shape.
 
 - *Compression.* In a reply a name may end in a two-byte pointer (top bits =11=)
-  back to where the rest already appeared. [[file:../initramfs/dns.lisp::defun decode-dns-name][=decode-dns-name=]] follows those and
+  back to where the rest already appeared. [[file:../src/net/dns.lisp::defun decode-dns-name][=decode-dns-name=]] follows those and
   stops after 64 jumps: a pointer loop is a malformed (or hostile) message.
-- *CNAME chasing.* [[file:../initramfs/dns.lisp::defun dns-query][=dns-query=]] follows an alias chain inside the answer, or
+- *CNAME chasing.* [[file:../src/net/dns.lisp::defun dns-query][=dns-query=]] follows an alias chain inside the answer, or
   asks again, at most 8 hops.
 - *TC → TCP.* An answer too big for UDP comes back truncated; we repeat it over
   TCP with the 2-byte length prefix.
@@ -259,7 +259,7 @@ is one UDP datagram to port 53: a 12-byte header, the question as *labels*
 - *AAAA only with a v6 route.* AAAA records are asked for only when there's an
   IPv6 default route ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]).
 
-The API: [[file:../initramfs/dns.lisp::defun resolve-host][=resolve-host=]] → =#(93 184 215 14)= (IPv4 when there is one) and
+The API: [[file:../src/net/dns.lisp::defun resolve-host][=resolve-host=]] → =#(93 184 215 14)= (IPv4 when there is one) and
 =resolve-addresses= (all of them, v4 first — the docstring says why we depart from
 RFC 6724 there). Failure is a =DNS-ERROR= naming the reason.
 
@@ -270,16 +270,16 @@ No NSS ([[#scope-guards][Scope guards]]): glibc's =getaddrinfo= would =dlopen= =
 
 Our code never reads it, but glibc programs do: the host's tools in a container
 ([[file:containers.org][containers.org]]; =lol-ct= binds our file over the container's), or anything run
-from =/mnt/host=. So [[file:../initramfs/dns.lisp::defun write-resolv-conf][=write-resolv-conf=]] (a lease hook) writes the lease's servers
+from =/mnt/host=. So [[file:../src/net/dns.lisp::defun write-resolv-conf][=write-resolv-conf=]] (a lease hook) writes the lease's servers
 and search domain into *our* root.
 
 - *Owned by the user.* Our =/etc= is root's, and the user can't write it.
-  [[file:../initramfs/preinit.c::static void give_resolv_conf][Preinit creates that one file]] and gives it to the user before dropping root.
+  [[file:../src/c/preinit.c::static void give_resolv_conf][Preinit creates that one file]] and gives it to the user before dropping root.
 - *Rewritten in place.* =O_TRUNC=, no rename — a rename into =/etc= would need
   write permission on the directory.
 - *Static companions.* A static =/etc/hosts= and an =/etc/nsswitch.conf=
   (=hosts: files dns=) ship in the cpio from [[file:../initramfs/etc/hosts][=initramfs/etc/=]].
-- *The host's names too.* [[file:../initramfs/preinit.c::static void merge_host_hosts][Preinit appends the host's =/etc/hosts=]] to ours at
+- *The host's names too.* [[file:../src/c/preinit.c::static void merge_host_hosts][Preinit appends the host's =/etc/hosts=]] to ours at
   boot, while still root, so names you gave your machines in the host OS resolve
   here and in every container. It's read at boot, so an edit there needs no
   rebuild.
@@ -288,7 +288,7 @@ and search domain into *our* root.
 
 x86 Linux reads the CMOS clock once at boot even with =CONFIG_RTC_CLASS= off
 ([[file:systray.org][systray.org]]), and QEMU's emulated RTC starts at the host's time. So the clock is
-usually right, and [[file:../initramfs/sntp.lisp::defun sync-clock][=sync-clock=]]'s main job is to *report drift*. It steps the clock
+usually right, and [[file:../src/net/sntp.lisp::defun sync-clock][=sync-clock=]]'s main job is to *report drift*. It steps the clock
 only when it's off by more than 2 s (a dead CMOS battery, a month switched off).
 It matters because TLS judges certificates by their dates.
 
@@ -299,9 +299,9 @@ seconds from 1900 — exactly Common Lisp's universal-time epoch.
 
 Setting the clock needs =CAP_SYS_TIME=, which PID 1 deliberately lacks:
 
-- *One queued signal.* [[file:../initramfs/sntp.lisp::defun set-system-clock][=set-system-clock=]] asks =lol-rootd= with =sigqueue(2)=,
+- *One queued signal.* [[file:../src/net/sntp.lisp::defun set-system-clock][=set-system-clock=]] asks =lol-rootd= with =sigqueue(2)=,
   whose one-word payload is the new time in Unix milliseconds. Preinit's handler
-  ([[file:../initramfs/preinit.c::static void do_settime][=do_settime=]]) calls =clock_settime=.
+  ([[file:../src/c/preinit.c::static void do_settime][=do_settime=]]) calls =clock_settime=.
 - *Signals, never messages.* A =lol-rootd= request is a signal, never a message
   to parse: =SIGUSR1=, 40, 41 and 42 ([[file:storage.org][storage.org]]), fixed numbers in both
   programs because glibc and musl number =SIGRTMIN= differently (34 vs 35).
@@ -318,7 +318,7 @@ cross-check.
 
 ** (e) HTTP/1.1 and HTTPS
 
-[[file:../initramfs/http.lisp::defun http-request][=http-request=]] is the API the agent consumes:
+[[file:../src/net/http.lisp::defun http-request][=http-request=]] is the API the agent consumes:
 
 #+begin_src lisp
   (http-request url &key (method :get) headers body (want :string) on-chunk
@@ -335,7 +335,7 @@ HTTP/1.1 is text up to the body. The part a client must get right is the body's
   it doesn't know yet, such as server-sent events.
 - *Neither.* The body runs until the server closes.
 
-[[file:../initramfs/http.lisp::defun body-pieces][=body-pieces=]] turns all three into one "next piece" function shared by three
+[[file:../src/net/http.lisp::defun body-pieces][=body-pieces=]] turns all three into one "next piece" function shared by three
 consumers: =:want :string= / =:octets= collect it; =:on-chunk= hands each piece to
 a function *as it arrives* (the SSE hook — three chunks sent 0.3 s apart arrive
 as three calls); =:want :stream= wraps it in a Gray stream the caller closes.
@@ -345,7 +345,7 @@ as three calls); =:want :stream= wraps it in a Gray stream the caller closes.
   POST, become a GET.
 - *Credentials stay home.* A redirect to *another origin* (scheme, host or port)
   drops =Authorization=, =Proxy-Authorization=, =Cookie= and =X-Api-Key= first
-  ([[file:../initramfs/http.lisp::defun strip-credentials][=strip-credentials=]]), so a server we never chose doesn't get the API key, and
+  ([[file:../src/net/http.lisp::defun strip-credentials][=strip-credentials=]]), so a server we never chose doesn't get the API key, and
   an https→http hop doesn't send it in the clear. =tests/host/http-test.lisp= asserts
   both directions against two loopback ports.
 - *Timeouts.* =SO_SNDTIMEO= (on Linux it bounds =connect()= too) and =SO_RCVTIMEO=
@@ -358,15 +358,15 @@ as three calls); =:want :stream= wraps it in a Gray stream the caller closes.
 *** HTTPS: the host's OpenSSL, loaded at runtime
 
 TLS from scratch is a separate project ([[file:agent.org::#tls-1-3-lisp][agent.org, TLS 1.3 in Lisp — not built]]). Until then
-[[file:../initramfs/tls.lisp][=tls.lisp=]] uses the *host's* OpenSSL 3 from =/mnt/host=. The rule that makes it
+[[file:../src/net/tls.lisp][=tls.lisp=]] uses the *host's* OpenSSL 3 from =/mnt/host=. The rule that makes it
 safe: *the library is loaded at runtime, never at build time.* A saved SBCL image
 reopens every shared object it had loaded, so a libssl loaded while building would
 make =/sbin/lisp= refuse to start without =/mnt/host=.
 
-- *Loaded on first use.* [[file:../initramfs/tls.lisp::defun ensure-openssl][=ensure-openssl=]] loads it on the first HTTPS request
+- *Loaded on first use.* [[file:../src/net/tls.lisp::defun ensure-openssl][=ensure-openssl=]] loads it on the first HTTPS request
   (=:dont-save t=).
 - *Called by name.* Every OpenSSL function is looked up *at call time*
-  ([[file:../initramfs/tls.lisp::defun ssl-sym][=ssl-sym=]], =find-dynamic-foreign-symbol-address=).
+  ([[file:../src/net/tls.lisp::defun ssl-sym][=ssl-sym=]], =find-dynamic-foreign-symbol-address=).
 - *Dependencies by full path.* libssl needs libcrypto, which needs libz and
   libzstd. The loader would look in *our* =/lib=, but never looks for a library
   already loaded under the same soname — so we load all four, deepest first, by
@@ -398,7 +398,7 @@ could fire. The cause is how SBCL collects garbage:
   exactly what our timeout produces. So a GC in any thread looked like a network
   timeout in the thread doing HTTPS.
 
-[[file:../initramfs/tls.lisp::defun tls-interrupted-p][=tls-interrupted-p=]] tells them apart: =errno= 4 (=EINTR=) is an interruption, and
+[[file:../src/net/tls.lisp::defun tls-interrupted-p][=tls-interrupted-p=]] tells them apart: =errno= 4 (=EINTR=) is an interruption, and
 so is a =WANT_*= that came back well before any timeout could fire (under half a
 second) without =EAGAIN= (11), which a real timeout leaves. =tls-connect=,
 =tls-read= and =tls-write= then retry, up to 200 times.
@@ -408,7 +408,7 @@ on =EINTR= and *signals* on a real timeout (=EAGAIN=); wrapping it in
 =ignore-errors= makes the two look the same. So a GC during a DHCP attempt, a DNS
 query, an SNTP exchange or a =wpa_supplicant= request ended it as "no answer".
 
-- *The fix.* [[file:../initramfs/dhcp.lisp::defun socket-receive-patiently][=socket-receive-patiently=]] reads again after an =EINTR= until its own
+- *The fix.* [[file:../src/net/dhcp.lisp::defun socket-receive-patiently][=socket-receive-patiently=]] reads again after an =EINTR= until its own
   deadline; all four use it (=dhcp-receive= reports =:interrupted= and the attempt
   keeps listening). Plain HTTP writes retry =EINTR= too (=conn-write=).
 - *The proof.* =tests/host/http-test.lisp= proves the premise first: with another thread
@@ -425,7 +425,7 @@ default route.
 Under QEMU, SLIRP advertises =fec0::/64=: =eth0= gets =fec0::5054:ff:fe12:3456=
 and a default route via =fe80::2=. The Lisp only reads:
 
-- *Addresses.* [[file:../initramfs/net.lisp::defun ipv6-addresses][=ipv6-addresses=]] (=/proc/net/if_inet6=), for the network view.
+- *Addresses.* [[file:../src/net/net.lisp::defun ipv6-addresses][=ipv6-addresses=]] (=/proc/net/if_inet6=), for the network view.
 - *The route.* =ipv6-default-route=, to decide whether AAAA lookups are worth
   making.
 - *Connecting.* =http.lisp= connects to a 16-octet address with an
@@ -498,12 +498,12 @@ A listening socket whose stream is bound to =*standard-input*= /
   (=-fw_cfg name=opt/lol/netrepl,string=1=, which =build.sh=,
   =refresh-screenshot.sh= and every =check-*.lisp= pass; real hardware has no
   =fw_cfg=) or =lol.netrepl=1= on the kernel cmdline — see
-  [[file:../initramfs/net.lisp::defun net-repl-wanted-p][=net-repl-wanted-p=]]. The supervisor menu's =t= toggles it, showing
+  [[file:../src/net/net.lisp::defun net-repl-wanted-p][=net-repl-wanted-p=]]. The supervisor menu's =t= toggles it, showing
   =[RUNNING]= / =[stopped]=. In the environment the tray says so while it is on:
   =REPL :4005= (amber) listening, =REPL 10.0.2.2= (red) with a client connected
   ([[file:systray.org::#api][systray.org, The API]]).
-- *An accept thread.* [[file:../initramfs/net.lisp::defun start-net-repl][=start-net-repl=]] / [[file:../initramfs/net.lisp::defun stop-net-repl][=stop-net-repl=]] /
-  [[file:../initramfs/net.lisp::defun toggle-net-repl][=toggle-net-repl=]] manage it; the loop is [[file:../initramfs/net.lisp::defun %serve-net-repl][=%serve-net-repl=]].
+- *An accept thread.* [[file:../src/net/net.lisp::defun start-net-repl][=start-net-repl=]] / [[file:../src/net/net.lisp::defun stop-net-repl][=stop-net-repl=]] /
+  [[file:../src/net/net.lisp::defun toggle-net-repl][=toggle-net-repl=]] manage it; the loop is [[file:../src/net/net.lisp::defun %serve-net-repl][=%serve-net-repl=]].
   =stop-net-repl= must =shutdown= the listening socket and =join= the thread before
   returning: closing a socket doesn't wake a blocked =socket-accept= in another
   thread, and a later re-enable would hit =EADDRINUSE=.
@@ -511,7 +511,7 @@ A listening socket whose stream is bound to =*standard-input*= /
   in raw mode, but it needn't be. A host-side raw-forwarding client
   ([[file:../tools/lol-repl-client.c][=tools/lol-repl-client.c=]], ~120 lines, any libc) puts the *host* terminal
   in raw mode and forwards keystrokes byte by byte, so
-  [[file:../initramfs/line-editor.lisp::defun read-line-edited][=read-line-edited=]] receives escapes and the redraw escapes go back. The guest
+  [[file:../src/editor/line-editor.lisp::defun read-line-edited][=read-line-edited=]] receives escapes and the redraw escapes go back. The guest
   would need a PTY only to run *unmodified* programs.
 - *Ctrl-C / Ctrl-D.* Forwarded raw and handled in =read-line-edited=: Ctrl-C
   aborts the current line (=:cancel=, fresh prompt — on the *local* console it
@@ -598,7 +598,7 @@ chipset device, not an M.2 card. Its firmware is the
 :CUSTOM_ID: firmware-copied-host-keyed
 :END:
 
-[[file:../build.sh][=build.sh=]] (step 2c) writes a =gen_init_cpio= fragment, =initramfs/firmware.list=
+[[file:../build.sh][=build.sh=]] (step 2c) writes a =gen_init_cpio= fragment, =build/firmware.list=
 (gitignored), naming files in the *build host's* =/lib/firmware=, and appends it
 to the list when packing. Nothing is copied into the tree.
 
@@ -630,9 +630,9 @@ to the list when packing. Nothing is copied into the tree.
 :CUSTOM_ID: supplicant-host-s-wpa
 :END:
 
-[[file:../initramfs/wifi.lisp][=wifi.lisp=]] runs the *host's* =/usr/sbin/wpa_supplicant= from =/mnt/host=. Its ELF
+[[file:../src/net/wifi.lisp][=wifi.lisp=]] runs the *host's* =/usr/sbin/wpa_supplicant= from =/mnt/host=. Its ELF
 header names =/lib64/ld-linux-x86-64.so.2= — *our* loader, which would search *our*
-=/lib= for =libnl=, =libdbus=… So [[file:../initramfs/wifi.lisp::defun host-program-argv][=host-program-argv=]] runs the host's loader
+=/lib= for =libnl=, =libdbus=… So [[file:../src/net/wifi.lisp::defun host-program-argv][=host-program-argv=]] runs the host's loader
 explicitly with =--library-path= pointing into =/mnt/host=.
 
 - *Not a chroot.* That needs =CAP_SYS_CHROOT=, and the supplicant must still see
@@ -645,16 +645,16 @@ explicitly with =--library-path= pointing into =/mnt/host=.
 (=/tmp/lol-wifi/ctrl/wlan0=). A request is one datagram of text (=SCAN=, =STATUS=,
 =ADD_NETWORK=, =SET_NETWORK 0 ssid 486f6d65=…). The reply goes back to the sender's
 *address*, so the client binds its own socket to a path too
-([[file:../initramfs/wifi.lisp::defun call-with-ctrl-socket][=call-with-ctrl-socket=]], fresh per request).
+([[file:../src/net/wifi.lisp::defun call-with-ctrl-socket][=call-with-ctrl-socket=]], fresh per request).
 
 - *Events.* One more socket sends =ATTACH= and receives events.
-  [[file:../initramfs/wifi.lisp::defun on-wifi-event][=on-wifi-event=]] runs DHCP on =CTRL-EVENT-CONNECTED=, drops the lease on
+  [[file:../src/net/wifi.lisp::defun on-wifi-event][=on-wifi-event=]] runs DHCP on =CTRL-EVENT-CONNECTED=, drops the lease on
   =DISCONNECTED=, says "wrong passphrase" on =reason=WRONG_KEY=, and refreshes the
   scan table on =SCAN-RESULTS=.
 - *SSIDs are bytes.* Sent as hex, read back through the supplicant's =\xNN=
   escapes, kept as UTF-8 strings.
 
-*The tick.* [[file:../initramfs/wifi.lisp::defun wifi-tick][=wifi-tick=]] is a =netd= hook. When a wireless interface exists and
+*The tick.* [[file:../src/net/wifi.lisp::defun wifi-tick][=wifi-tick=]] is a =netd= hook. When a wireless interface exists and
 Wi-Fi isn't running, it clears a *soft* rfkill block (one 8-byte
 =struct rfkill_event= written to =/dev/rfkill=, which preinit gives to the user —
 the kernel checks nothing else, =net/rfkill/core.c=), raises the interface,
@@ -670,7 +670,7 @@ reads.
   typed passphrase actually connects.
 - *Imported from NetworkManager.* Its keyfiles are root-only (0600) on the host,
   so =lol-rootd= copies them on request — signal 41,
-  [[file:../initramfs/preinit.c::static void do_nmimport][=do_nmimport=]] — to =/tmp/lol-nm-import/= (tmpfs: gone at power-off). It reads
+  [[file:../src/c/preinit.c::static void do_nmimport][=do_nmimport=]] — to =/tmp/lol-nm-import/= (tmpfs: gone at power-off). It reads
   as root but *writes as the user*: =setfsuid(2)= changes only the identity used
   for file access, so whatever that path turns out to be (a symlink planted by the
   user, say) the write reaches nothing the user couldn't write anyway.
@@ -678,7 +678,7 @@ reads.
   NetworkManager normally shows the logged-in desktop user anyway
   (=nmcli --show-secrets=, subject to polkit), and the request is ~40 lines of C
   with no parsing in the root process.
-- *Parsing.* [[file:../initramfs/wifi.lisp::defun parse-nmconnection][=parse-nmconnection=]] reads both SSID spellings (text, and older NM's
+- *Parsing.* [[file:../src/net/wifi.lisp::defun parse-nmconnection][=parse-nmconnection=]] reads both SSID spellings (text, and older NM's
   =72;111;…= byte list) and skips a =psk-flags=1= profile (its secret lives in a
   keyring agent, not the file).
 
@@ -690,20 +690,20 @@ so no secret is ever written to it.
 :CUSTOM_ID: environment
 :END:
 
-- *=SuperL-n=* (or =network= / =wifi= in the Spotter) opens [[file:../initramfs/net-views.lisp][=net-views.lisp=]]'s
+- *=SuperL-n=* (or =network= / =wifi= in the Spotter) opens [[file:../src/net/net-views.lisp][=net-views.lisp=]]'s
   view: the Wi-Fi state and message; scan results with signal %, security, band
   and "known"; when not connected, the last kernel-log lines about iwlwifi /
-  cfg80211 / firmware ([[file:../initramfs/wifi.lisp::defun kernel-log][=kernel-log=]] reads =/dev/kmsg=; this kernel has no
+  cfg80211 / firmware ([[file:../src/net/wifi.lisp::defun kernel-log][=kernel-log=]] reads =/dev/kmsg=; this kernel has no
   =DMESG_RESTRICT=); then interfaces with their IPv4 and IPv6 addresses, leases
   with their renewal time, the v4 and v6 default routes, DNS servers, the clock,
   and what =netd= and the supplicant did recently.
 - *Keys.* =c=/=Enter= connect (a *masked* passphrase prompt when needed — the
-  minibuffer's =:secret= flag in =poc/shell.lisp=), =s= scan, =g= refresh,
+  minibuffer's =:secret= flag in =src/browser/shell.lisp=), =s= scan, =g= refresh,
   =d= disconnect, =f= forget, =i= import NetworkManager profiles, =w= Wi-Fi on/off,
   =r= renew the lease, =t= check the clock.
 - *The systray* shows the SSID and signal (=Home 72%=, coloured like the battery),
   =Not connected!=, or the wired link (=eth0 10.0.2.15=) —
-  [[file:../initramfs/wifi.lisp::defun network-tray-item][=network-tray-item=]], via =sysinfo.lisp='s =tray-items= ([[file:systray.org][systray.org]]).
+  [[file:../src/net/wifi.lisp::defun network-tray-item][=network-tray-item=]], via =sysinfo.lisp='s =tray-items= ([[file:systray.org][systray.org]]).
 
 ** 7.4 On a new machine: the checklist
 :PROPERTIES:
@@ -741,7 +741,7 @@ report.
    =/tmp/lol-wifi/wpa_supplicant.log=. What they usually mean:
    - =iwlwifi … no suitable firmware found= / =Direct firmware load … failed= →
      the file name the kernel wanted is in the line; check it's in
-     =initramfs/firmware.list=.
+     =build/firmware.list=.
    - =cfg80211: loaded regulatory.db is malformed or signature is missing/invalid=
      → the Debian-signed database got in ([[#firmware-copied-host-keyed][Firmware: copied from the host, keyed by card, never committed]]).
    - =rfkill-radios= shows =:hard t= → the hardware switch or BIOS setting is off.
@@ -771,7 +771,7 @@ XPS 13 between 2026-10-20 and 2026-12-24, two ended in
 logged a microcode error during a probe that then succeeded. All 20 boots through
 the firmware brought the card up.
 
-So [[file:../initramfs/process.lisp::defun restart-machine][=restart-machine=]] calls [[file:../initramfs/wifi.lisp::defun wifi-quiesce][=wifi-quiesce=]] before a kexec: it ends the supplicant and
+So [[file:../src/system/process.lisp::defun restart-machine][=restart-machine=]] calls [[file:../src/net/wifi.lisp::defun wifi-quiesce][=wifi-quiesce=]] before a kexec: it ends the supplicant and
 takes the interface down. Closing the last interface makes mac80211 stop the
 driver, which halts DMA and resets the card (=__iwl_mvm_mac_stop= →
 =iwl_trans_stop_device=). It needs only =CAP_NET_ADMIN=. If the interface won't go

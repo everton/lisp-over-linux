@@ -1,4 +1,4 @@
-;;;; json-test.lisp — host test for initramfs/json.lisp.
+;;;; json-test.lisp — host test for src/formats/json.lisp.
 ;;;;
 ;;;;   sbcl --script tests/host/json-test.lisp
 ;;;;
@@ -10,7 +10,7 @@
 ;;;;
 ;;;; Prints one line per check and exits non-zero on any failure.
 
-(load (merge-pathnames "../../initramfs/json.lisp"
+(load (merge-pathnames "../../src/formats/json.lisp"
                        (make-pathname :directory (pathname-directory *load-truename*))))
 (use-package :lol.json)
 

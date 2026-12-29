@@ -175,7 +175,7 @@ HID= story, including how a missing =CONFIG_PCI= killed both the keyboard and AC
 power-off, is in [[file:../micro-distro.org::#real-hardware-input][micro-distro.org, Real-hardware input]].)
 
 *In this project:* this is why =supervisor-main= in
-[[file:../../initramfs/supervisor.lisp][initramfs/supervisor.lisp]] does =(sleep 2)= "give USB a moment to enumerate"
+[[file:../../src/system/supervisor.lisp][src/system/supervisor.lisp]] does =(sleep 2)= "give USB a moment to enumerate"
 before reading input, and why =show-input-devices= prints
 =/proc/bus/input/devices= — a direct check that the HID binding completed. UEFI
 having had a working keyboard doesn't carry over.

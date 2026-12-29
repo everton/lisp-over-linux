@@ -63,8 +63,8 @@ ultimately end up; the MAC address says who to hand it to *on the current hop*. 
 whole way, but its *MAC* src/dst are rewritten at *every* hop.
 
 *In the code:*
-- We read our NIC's MAC with the =SIOCGIFHWADDR= ioctl: [[file:../../initramfs/dhcp.lisp::defun interface-mac][dhcp.lisp → interface-mac]]
-- We assign our IP with the =SIOCSIFADDR= ioctl: [[file:../../initramfs/net.lisp::defun bring-up-interface][net.lisp → bring-up-interface]]
+- We read our NIC's MAC with the =SIOCGIFHWADDR= ioctl: [[file:../../src/net/dhcp.lisp::defun interface-mac][dhcp.lisp → interface-mac]]
+- We assign our IP with the =SIOCSIFADDR= ioctl: [[file:../../src/net/net.lisp::defun bring-up-interface][net.lisp → bring-up-interface]]
 - The kernel side of per-interface IP config: [[file:../../linux/net/ipv4/devinet.c][linux → net/ipv4/devinet.c]]
 
 *Check yourself:* which address stays constant end-to-end, and which changes at
@@ -85,7 +85,7 @@ address from =10.0.2.0= to =10.0.2.255= is on the same street (on-link). Anythin
 else is *off-link* and needs a router ([[#leaving-street-routers-default][Leaving the street: routers + the default gateway]]).
 
 *In the code:*
-- When [[file:../../initramfs/net.lisp::defun bring-up-interface][net.lisp → bring-up-interface]] sets our IP *and mask*, the kernel
+- When [[file:../../src/net/net.lisp::defun bring-up-interface][net.lisp → bring-up-interface]] sets our IP *and mask*, the kernel
   automatically adds an "on-link" route for the whole =/24=. That single line is
   why we can already reach the gateway =10.0.2.2= and DNS =10.0.2.3= with *no*
   default route — they're on our street.
@@ -129,11 +129,11 @@ destination is the *gateway's* MAC — local delivery to the router, which then
 rewrites the MAC and passes it along (this is [[#kinds-address-mac-vs][Two kinds of address: MAC vs IP]]'s "MAC changes every hop").
 
 *In the code:*
-- DHCP told us our gateway is =10.0.2.2= and we stash it: [[file:../../initramfs/dhcp.lisp::defvar *gateway*][dhcp.lisp → *gateway*]]
+- DHCP told us our gateway is =10.0.2.2= and we stash it: [[file:../../src/net/dhcp.lisp::defvar *gateway*][dhcp.lisp → *gateway*]]
 - The default route is the =SIOCADDRT= ioctl with a =struct rtentry= whose
   destination and mask are both =0.0.0.0= and whose gateway is that router:
-  [[file:../../initramfs/net.lisp::defun add-default-route][net.lisp → add-default-route]], installed from every lease by
-  [[file:../../initramfs/dhcp.lisp::defun apply-lease][dhcp.lisp → apply-lease]] ([[file:../networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]]). Read the table back with
+  [[file:../../src/net/net.lisp::defun add-default-route][net.lisp → add-default-route]], installed from every lease by
+  [[file:../../src/net/dhcp.lisp::defun apply-lease][dhcp.lisp → apply-lease]] ([[file:../networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]]). Read the table back with
   =(ipv4-routes)= — it's =/proc/net/route=, parsed.
 - Kernel routing decisions: [[file:../../linux/net/ipv4/fib_frontend.c][linux → net/ipv4/fib_frontend.c]]
 
@@ -156,11 +156,11 @@ broadcast back, but many unicast the OFFER to the address being offered. The two
 sides match their messages by a random *transaction id* (xid).
 
 *In the code:* this whole dance is ours, in pure Lisp —
-- builds the request packet: [[file:../../initramfs/dhcp.lisp::defun build-dhcp][dhcp.lisp → build-dhcp]]
-- parses the reply: [[file:../../initramfs/dhcp.lisp::defun parse-dhcp][dhcp.lisp → parse-dhcp]]
-- runs DISCOVER→REQUEST: [[file:../../initramfs/dhcp.lisp::defun dhcp-acquire][dhcp.lisp → dhcp-acquire]]
-- leases on any interface: [[file:../../initramfs/dhcp.lisp::defun dhcp-configure][dhcp.lisp → dhcp-configure]], run at boot by
-  [[file:../../initramfs/dhcp.lisp::defun network-up][network-up]]
+- builds the request packet: [[file:../../src/net/dhcp.lisp::defun build-dhcp][dhcp.lisp → build-dhcp]]
+- parses the reply: [[file:../../src/net/dhcp.lisp::defun parse-dhcp][dhcp.lisp → parse-dhcp]]
+- runs DISCOVER→REQUEST: [[file:../../src/net/dhcp.lisp::defun dhcp-acquire][dhcp.lisp → dhcp-acquire]]
+- leases on any interface: [[file:../../src/net/dhcp.lisp::defun dhcp-configure][dhcp.lisp → dhcp-configure]], run at boot by
+  [[file:../../src/net/dhcp.lisp::defun network-up][network-up]]
 - why it works with no IP yet (SO_BINDTODEVICE to send, a packet socket to
   receive a unicast reply): [[file:../networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]]
 - The kernel even has its *own* tiny DHCP, for the =ip=dhcp= boot option: [[file:../../linux/net/ipv4/ipconfig.c][linux → net/ipv4/ipconfig.c]]
@@ -240,8 +240,8 @@ SLIRP/host cooperating on ICMP. A *TCP* reachability test avoids (c) entirely, w
 it's the more reliable "am I online?" check here.
 
 *In the code:*
-- the gateway we route through: [[file:../../initramfs/dhcp.lisp::defvar *gateway*][dhcp.lisp → *gateway*]]
-- the route itself, beside the other ioctls: [[file:../../initramfs/net.lisp::defun add-default-route][net.lisp → add-default-route]]
+- the gateway we route through: [[file:../../src/net/dhcp.lisp::defvar *gateway*][dhcp.lisp → *gateway*]]
+- the route itself, beside the other ioctls: [[file:../../src/net/net.lisp::defun add-default-route][net.lisp → add-default-route]]
   (a ping helper would go there too)
 - the kernel's ICMP socket support: [[file:../../linux/net/ipv4/ping.c][linux → net/ipv4/ping.c]]
 - the whole outbound path: [[file:../networking.org::#userland-half-reaching-network][networking.org, Userland half — reaching the network from SBCL]].

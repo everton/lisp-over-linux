@@ -55,7 +55,7 @@ Each of these, alone, makes the machine "not boot". All are fixed by the steps b
 * Layout / artifacts (in the project root)
 
 The base variant's files (=init.c=, =init=, =initramfs.list=) aren't in the repo:
-the SBCL build replaced them with [[file:../initramfs/preinit.c][=preinit.c=]] and [[file:../initramfs/initramfs.sbcl.list][=initramfs.sbcl.list=]]. Rebuild
+the SBCL build replaced them with [[file:../src/c/preinit.c][=preinit.c=]] and [[file:../initramfs/initramfs.sbcl.list][=initramfs.sbcl.list=]]. Rebuild
 them from the listings below.
 
 #+begin_example

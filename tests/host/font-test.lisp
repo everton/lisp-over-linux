@@ -1,5 +1,5 @@
-;;;; font-test.lisp — host test for the TrueType engine (poc/ttf.lisp) and the resizable
-;;;; FONT built on it (poc/canvas.lisp).
+;;;; font-test.lisp — host test for the TrueType engine (src/graphics/ttf.lisp) and the resizable
+;;;; FONT built on it (src/graphics/canvas.lisp).
 ;;;;
 ;;;;     sbcl --script tests/host/font-test.lisp [FONT.ttf]      ; exits 0 if all pass
 ;;;;
@@ -15,8 +15,8 @@
 
 (let ((dir (make-pathname :directory (pathname-directory *load-truename*))))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "../../poc/ttf.lisp" dir))
-    (load (merge-pathnames "../../poc/canvas.lisp" dir))))
+    (load (merge-pathnames "../../src/graphics/ttf.lisp" dir))
+    (load (merge-pathnames "../../src/graphics/canvas.lisp" dir))))
 
 (defpackage :lol.font-test (:use :cl :lol.canvas))
 (in-package :lol.font-test)
@@ -159,7 +159,7 @@
     (check "the ground outside the text is untouched" (= #x102030 (aref px (+ (* 29 60) 59))))))
 
 (format t "~&== the bitmap fallback still works, and still resizes ==~%")
-(let ((b (load-font (merge-pathnames "../../poc/cozette.lolf"
+(let ((b (load-font (merge-pathnames "../../initramfs/cozette.lolf"
                                      (make-pathname :directory (pathname-directory *load-truename*))))))
   (check "Cozette loads as a 6x15 bitmap" (and (not (font-outline-p b)) (= 6 (font-cw b)) (= 15 (font-ch b))))
   (set-font-size b 30)
@@ -208,7 +208,7 @@
     (format t "~&  draw a full 1920x1080 screen of text (170x51 cells), cached: ~,1f ms~%"
             (/ (- (get-internal-real-time) t0) (/ internal-time-units-per-second 1000) n)))
   ;; the same number of glyphs with the old bitmap path, for comparison
-  (let ((b (load-font (merge-pathnames "../../poc/cozette.lolf"
+  (let ((b (load-font (merge-pathnames "../../initramfs/cozette.lolf"
                                        (make-pathname :directory (pathname-directory *load-truename*)))))
         (t0 (get-internal-real-time)) (n 10))
     (dotimes (k n)

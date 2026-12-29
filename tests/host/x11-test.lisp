@@ -31,7 +31,7 @@
 
 (set-browser-font
  (open-browser-font (list "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                    (merge-pathnames "../../poc/cozette.lolf" (make-pathname :directory (pathname-directory *load-truename*)))))
+                    (merge-pathnames "../../initramfs/cozette.lolf" (make-pathname :directory (pathname-directory *load-truename*)))))
 
 (defparameter +w+ 1000)
 (defparameter +h+ 720)

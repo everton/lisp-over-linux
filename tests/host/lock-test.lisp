@@ -1,5 +1,5 @@
 ;;;; lock-test.lisp — host test for the screen lock, the screensaver, idle, and the
-;;;; power logic (initramfs/lock.lisp, initramfs/power.lisp), against the real shell
+;;;; power logic (src/browser/lock.lisp, src/system/power.lisp), against the real shell
 ;;;; drawn headless (render-frame.lisp as a library) and fb-browser.lisp's real
 ;;;; input decoding. lol-rootd is stubbed: its own half is tests/support/rootd-auth-harness.c,
 ;;;; run by the last section under `unshare -rm` when the tools are there.
@@ -29,8 +29,8 @@
 ;; the backend and the modules lock.lisp / power.lisp lean on
 (let ((*load-verbose* nil))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "poc/fb.lisp" *root-dir*))
-    (load (merge-pathnames "initramfs/fb-browser.lisp" *root-dir*))))
+    (load (merge-pathnames "src/graphics/fb.lisp" *root-dir*))
+    (load (merge-pathnames "src/browser/fb-browser.lisp" *root-dir*))))
 
 ;; lol-rootd, stubbed: a pid, the signals recorded, the backlight remembered
 (defvar *rootd* 4242)
@@ -52,8 +52,8 @@
 
 (let ((*load-verbose* nil))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "initramfs/lock.lisp" *root-dir*))
-    (load (merge-pathnames "initramfs/power.lisp" *root-dir*))))
+    (load (merge-pathnames "src/browser/lock.lisp" *root-dir*))
+    (load (merge-pathnames "src/system/power.lisp" *root-dir*))))
 
 ;; the password check, stubbed (the real one is the harness below)
 (defvar *password* "lisp machine")
@@ -65,7 +65,7 @@
 
 (set-browser-font
  (open-browser-font (list "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf")
-                    (merge-pathnames "poc/cozette.lolf" *root-dir*)))
+                    (merge-pathnames "initramfs/cozette.lolf" *root-dir*)))
 
 (defvar *screen* (lol.canvas:make-canvas +w+ +h+))
 (defvar *fresh* (lol.canvas:make-canvas +w+ +h+))

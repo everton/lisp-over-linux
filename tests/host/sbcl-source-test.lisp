@@ -1,4 +1,4 @@
-;;;; sbcl-source-test.lisp — host test for initramfs/sbcl-source.lisp.
+;;;; sbcl-source-test.lisp — host test for src/image/sbcl-source.lisp.
 ;;;;
 ;;;;   sbcl --script tests/host/sbcl-source-test.lisp       ; exits 0 if all pass
 ;;;;
@@ -7,7 +7,7 @@
 ;;;; text (the reader's corner cases), then real lookups into SBCL's source.
 
 (require :sb-introspect)
-(load (merge-pathnames "../../initramfs/sbcl-source.lisp" *load-truename*))
+(load (merge-pathnames "../../src/image/sbcl-source.lisp" *load-truename*))
 
 (defvar *fails* 0)
 (defvar *count* 0)

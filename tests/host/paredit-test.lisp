@@ -1,4 +1,4 @@
-;;;; paredit-test.lisp — host test for lol.paredit (poc/paredit.lisp).
+;;;; paredit-test.lisp — host test for lol.paredit (src/editor/paredit.lisp).
 ;;;;
 ;;;;     sbcl --script tests/host/paredit-test.lisp        ; exits 0 if all pass
 ;;;;
@@ -6,7 +6,7 @@
 ;;;; way paredit's own documentation shows its commands. The expected answers are
 ;;;; Emacs paredit's, except where doc/paredit.org says we differ.
 
-(load (merge-pathnames "../../poc/paredit.lisp" (or *load-truename* *default-pathname-defaults*)))
+(load (merge-pathnames "../../src/editor/paredit.lisp" (or *load-truename* *default-pathname-defaults*)))
 
 (defpackage :lol.paredit-test (:use :cl))
 (in-package :lol.paredit-test)

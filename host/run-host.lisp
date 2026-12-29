@@ -15,8 +15,8 @@
 
 (let ((here (make-pathname :directory (pathname-directory *load-truename*))))
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "../poc/ttf.lisp" here))
-    (load (merge-pathnames "../poc/canvas.lisp" here))
+    (load (merge-pathnames "../src/graphics/ttf.lisp" here))
+    (load (merge-pathnames "../src/graphics/canvas.lisp" here))
     (load (merge-pathnames "x11.lisp"    here))
     (load (merge-pathnames "scene.lisp"  here))))
 
@@ -28,7 +28,7 @@
 (let* ((here  (make-pathname :directory (pathname-directory *load-truename*)))
        (root  (merge-pathnames "../" here))
        (w 1000) (h 640)
-       (font  (lol.canvas:load-font (merge-pathnames "../poc/cozette.lolf" here)))
+       (font  (lol.canvas:load-font (merge-pathnames "../initramfs/cozette.lolf" here)))
        (alien (read-blob (merge-pathnames "initramfs/alien.rgba" root)))
        (ui    (lol.scene:make-ui :w w :h h :font font :alien alien))
        (canvas (lol.canvas:make-canvas w h))

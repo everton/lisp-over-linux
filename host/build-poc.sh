@@ -9,14 +9,14 @@
 #
 #   ./host/build-poc.sh
 #
-# Result: poc/screen-fb.png — the same scene run-host.lisp puts in an X11 window,
+# Result: build/screen-fb.png — the same scene run-host.lisp puts in an X11 window,
 # but rendered by /dev/fb0 with SBCL as PID 1.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-POC="$ROOT/poc"; HOST="$ROOT/host"
+HOST="$ROOT/host"
 KERNEL="$ROOT/linux"; SBCL="$ROOT/sbcl"
-OUT="$POC/out"; mkdir -p "$OUT"
+OUT="$ROOT/build/poc"; mkdir -p "$OUT"
 
 OVMF_CODE="/usr/share/OVMF/OVMF_CODE_4M.fd"
 OVMF_VARS="/usr/share/OVMF/OVMF_VARS_4M.fd"
@@ -39,6 +39,7 @@ SBCL_HOME="$SBCL/obj/sbcl-home" "$SBCL/src/runtime/sbcl" --core "$SBCL/output/sb
   --no-userinit --no-sysinit --non-interactive --load "$BUILD"
 
 # ---- 2. cpio: reuse the project's preinit, add the font + the alien ----------
+mkdir -p "$ROOT/build"
 say "Packing poc initramfs"
 cat > "$OUT/poc.cpio.list" <<LIST
 dir  /dev                       0755 0 0
@@ -53,9 +54,9 @@ dir  /usr/lib/x86_64-linux-gnu  0755 0 0
 nod  /dev/console 0600 0 0 c 5 1
 nod  /dev/null    0666 0 0 c 1 3
 nod  /dev/tty     0666 0 0 c 5 0
-file /init      initramfs/preinit 0755 0 0
-file /sbin/lisp poc/out/lisp-init 0755 0 0
-file /cozette.lolf poc/cozette.lolf 0644 0 0
+file /init      build/preinit 0755 0 0
+file /sbin/lisp build/poc/lisp-init 0755 0 0
+file /cozette.lolf initramfs/cozette.lolf 0644 0 0
 file /alien.rgba initramfs/alien.rgba 0644 0 0
 file /lib64/ld-linux-x86-64.so.2         /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 0755 0 0
 file /usr/lib/x86_64-linux-gnu/libc.so.6 /usr/lib/x86_64-linux-gnu/libc.so.6            0755 0 0
@@ -86,7 +87,7 @@ sleep "${QEMU_WAIT:-40}"
 # png.lisp) — this was two blocks of embedded Python and a zlib call.
 SBCL_HOME="$SBCL/obj/sbcl-home" "$SBCL/src/runtime/sbcl" --core "$SBCL/output/sbcl.core" \
     --script "$ROOT/tools/screenshot.lisp" \
-    "$QMP" "$OUT/screen.ppm" "$POC/screen-fb.png" || true
+    "$QMP" "$OUT/screen.ppm" "$ROOT/build/screen-fb.png" || true
 kill "$QPID" 2>/dev/null || true
 
 echo; echo "  serial:"; grep -aE '\[poc\]' "$OUT/serial.log" | sed 's/^/    /' || true

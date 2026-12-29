@@ -19,7 +19,7 @@ STATUS: *all of [[#powers-built][The powers we built]] ships* — every instance
 ([[#still-alive][Why is this still alive? (#5, and the honest version of #4)]]), evaluate in the object's context ([[#evaluate-object-s-context][Evaluate in the object's context (#3)]]), settable debugger frame locals with
 restart frame ([[#set-local-debugger-frame][Set a local in a debugger frame (#9) — and re-enter it]]), and the function/closure inspector ([[#function-leaf][A function is not a leaf (#14)]]). [[#runtime-arithmetic-did-compile][Runtime arithmetic did not compile in the guest (fixed)]] is a separate
 finding: SBCL 2.6.8 miscompiled runtime arithmetic on CPUs without POPCNT (QEMU's
-default), fixed at build time by [[file:../initramfs/logcount-fix.lisp][logcount-fix.lisp]].
+default), fixed at build time by [[file:../src/system/logcount-fix.lisp][logcount-fix.lisp]].
 
 * 1. Why the viewer is the degenerate form
 
@@ -97,7 +97,7 @@ catalogue of ideas tried against real users for a decade.
 - *=sldb= frames.* Inspect a frame's locals, =return-from-frame=, =restart-frame=
   (re-enter it, after recompiling the function if you like).
 - *Over a socket.* All of it runs against a remote image. We have that transport too:
-  [[file:../initramfs/net.lisp][net.lisp]], the REPL on :4005.
+  [[file:../src/net/net.lisp][net.lisp]], the REPL on :4005.
 
 * 3. The powers, catalogued
 :PROPERTIES:
@@ -129,7 +129,7 @@ catalogue of ideas tried against real users for a decade.
 A /value/ has no identity as a location: you can't write to "the string the object
 holds", only to the *cell* holding it. An editing inspector must carry the cell along.
 
-We do: [[file:../initramfs/model.lisp::defun inspect-places][model.lisp's =inspect-places=]] returns =(:label L :value V :set FN)=, and =FN=,
+We do: [[file:../src/image/model.lisp::defun inspect-places][model.lisp's =inspect-places=]] returns =(:label L :value V :set FN)=, and =FN=,
 a closure over the place, *is* a locative. A Lisp Machine got it from hardware; we
 synthesise it from a closure.
 
@@ -148,7 +148,7 @@ Smalltalk's =self=-bound code pane. [[#evaluate-object-s-context][Evaluate in th
 
 A *backwards* pointer query — scan the heap for everything whose slots contain an
 object (Smalltalk's =pointersTo:=). It's the object-level twin of
-[[file:../initramfs/registry.lisp][registry.lisp]]'s =senders=: "who mentions this name" vs "who holds this object". Done
+[[file:../src/image/registry.lisp][registry.lisp]]'s =senders=: "who mentions this name" vs "who holds this object". Done
 by hand it runs into a real SBCL constraint; the better answer is #5 ([[#still-alive][Why is this still alive? (#5, and the honest version of #4)]]).
 
 ** 3.5 Why is this still alive?
@@ -188,7 +188,7 @@ In the Genera debugger a frame was an object: read its locals, *set* one, *retur
 value* from it, or *restart* it — re-enter it with edited arguments against a
 just-recompiled function. That changes what a debugger is: you fix the function,
 restart the frame, and the computation continues as if it had never been wrong. Our
-framebuffer debugger ([[file:../initramfs/fb-browser.lisp::defun run-debugger-fb][=run-debugger-fb=]]) walks frames with =sb-di=; [[#set-local-debugger-frame][Set a local in a debugger frame (#9) — and re-enter it]] makes
+framebuffer debugger ([[file:../src/browser/fb-browser.lisp::defun run-debugger-fb][=run-debugger-fb=]]) walks frames with =sb-di=; [[#set-local-debugger-frame][Set a local in a debugger frame (#9) — and re-enter it]] makes
 their locals settable and adds restart.
 
 ** 3.10 A watchpoint on one cell
@@ -206,13 +206,13 @@ instances after a class change. CLOS solves that narrower problem safely with
 
 ** 3.12 Every printed object is a handle
 
-Ours via [[file:../initramfs/present.lisp][present.lisp]], specifically its =T= fallback method: any value reaching the
+Ours via [[file:../src/browser/present.lisp][present.lisp]], specifically its =T= fallback method: any value reaching the
 browser gets an inspector view, so drilling never stops at a wall of text.
 
 ** 3.13 Remote and persistent
 
 SLIME inspects another image over a socket; Genera's =Save World= persisted an edited
-heap. We have the socket ([[file:../initramfs/net.lisp][net.lisp]], :4005), unwired to the inspector. For persistence
+heap. We have the socket ([[file:../src/net/net.lisp][net.lisp]], :4005), unwired to the inspector. For persistence
 we journal each Accept and keep the desk, but don't snapshot the heap
 ([[file:session-persistence.org][session-persistence.org]]).
 
@@ -220,7 +220,7 @@ we journal each Accept and keep the desk, but don't snapshot the heap
 
 Before [[#powers-built][The powers we built]] we had the three structural powers — *#1, #8, #12*: places, behaviour, and
 everything-is-a-handle. Having them makes the rest cheap: each addition is "a function
-in [[file:../initramfs/model.lisp][model.lisp]], a row in [[file:../initramfs/present.lisp][present.lisp]], a gesture in [[file:../poc/shell.lisp][shell.lisp]]". [[#powers-built][The powers we built]] added #3, #5
+in [[file:../src/image/model.lisp][model.lisp]], a row in [[file:../src/browser/present.lisp][present.lisp]], a gesture in [[file:../src/browser/shell.lisp][shell.lisp]]". [[#powers-built][The powers we built]] added #3, #5
 (covering #4), #6, #9 and #14. Still open: #2, #7, #13; refused: #10, #11 ([[#deliberately-doing][What we are deliberately not doing]]).
 
 * 5. The powers we built
@@ -275,8 +275,8 @@ vector), provided =:test= doesn't cons. =typep= against a class doesn't.
 - *Cost.* A full walk of dynamic space: *0.09 s* on the host with ~281,000 conses
   live. A slower guest may want a "working…" status past ~0.3 s.
 
-*Shipped:* [[file:../initramfs/model.lisp::defun all-instances][=all-instances=]] (the prototype filter and its reason in the docstring);
-=subj-instances= and its =present= method in [[file:../initramfs/present.lisp][present.lisp]], reached from a class
+*Shipped:* [[file:../src/image/model.lisp::defun all-instances][=all-instances=]] (the prototype filter and its reason in the docstring);
+=subj-instances= and its =present= method in [[file:../src/browser/present.lisp][present.lisp]], reached from a class
 view's *live instances* row.
 
 ** 5.2 Why is this still alive? (#5, and the honest version of #4)
@@ -317,7 +317,7 @@ referrer — most of what #4 was for.
 - *Our own stack.* The browser holds the subject while you ask, so the answer may be
   "a thread stack" — our frames. That hop is labelled as such, not dressed up as data.
 
-*Shipped:* [[file:../initramfs/model.lisp::defun retention-path][=retention-path=]] normalises the three hop shapes (=:STATIC=, a
+*Shipped:* [[file:../src/image/model.lisp::defun retention-path][=retention-path=]] normalises the three hop shapes (=:STATIC=, a
 thread-stack marker, =(HOLDER . SLOT)=) into plists, each carrying its holder;
 =subj-retention= presents them; *Why is this alive?* is on every object's =commands-for=.
 
@@ -371,11 +371,11 @@ to a bare =self=. Pitfalls:
    class in =LOL.SHELL= reads a different symbol, and =with-slots= never matches it.
    Binding the class name's home package makes bare slot names work.
 
-*Shipped:* [[file:../initramfs/model.lisp::defun eval-in-context][=eval-in-context=]]; the gesture [[file:../poc/shell.lisp::defun eval-in-context-pane][=eval-in-context-pane=]] on *C-c C-e* in
+*Shipped:* [[file:../src/image/model.lisp::defun eval-in-context][=eval-in-context=]]; the gesture [[file:../src/browser/shell.lisp::defun eval-in-context-pane][=eval-in-context-pane=]] on *C-c C-e* in
 every inspector pane, advertised by =commands-for=. It reuses three existing pieces:
-the value prompt ([[file:../poc/shell.lisp::defvar *value-prompt*][=*value-prompt*=]], the overlay [[file:../poc/overlays.lisp::defun run-value-prompt][=run-value-prompt=]]),
-[[file:../poc/shell.lisp::defun ws-eval][=ws-eval=]] (output captured, every =serious-condition= trapped so a bad form can't
-take down PID 1), and [[file:../poc/shell.lisp::defun set-field][=set-field=]]'s shape — prompt, read, eval, apply, then
+the value prompt ([[file:../src/browser/shell.lisp::defvar *value-prompt*][=*value-prompt*=]], the overlay [[file:../src/browser/overlays.lisp::defun run-value-prompt][=run-value-prompt=]]),
+[[file:../src/browser/shell.lisp::defun ws-eval][=ws-eval=]] (output captured, every =serious-condition= trapped so a bad form can't
+take down PID 1), and [[file:../src/browser/shell.lisp::defun set-field][=set-field=]]'s shape — prompt, read, eval, apply, then
 *re-present the object*, since =(incf hp 100)= mutating it is the point. The result
 goes to the status line (Do it), not the trail; applying a /function/ is the exception
 ([[#function-leaf][A function is not a leaf (#14)]]).
@@ -425,7 +425,7 @@ rebinds the policy per file, so the declaim ends with the file.
 
 1. *The storage class decides what may be written.* A fixnum kept in =ANY-REG= is a raw
    tagged word; sb-di accepted a string there and the frame added 1 to its /address/.
-   [[file:../initramfs/model.lisp::defun sc-value-type][=sc-value-type=]] maps storage class to Lisp type and [[file:../initramfs/model.lisp::defun set-frame-var][=set-frame-var=]] refuses a
+   [[file:../src/image/model.lisp::defun sc-value-type][=sc-value-type=]] maps storage class to Lisp type and [[file:../src/image/model.lisp::defun set-frame-var][=set-frame-var=]] refuses a
    mismatch with a reason (=n is stored as a raw fixnum in this frame; "a string" is
    not one=). A type the compiler /derived/ for a boxed slot it can't know — the same
    hazard as SBCL's own debugger.
@@ -444,7 +444,7 @@ rebinds the policy per file, so the declaim ends with the file.
    info gives an =INDIRECT-SC+OFFSET= relative to it. The read path follows the
    pointer; [[file:../sbcl/src/code/debug-int.lisp::defun (setf debug-var-value)][=(setf debug-var-value)=]] writes the new value /over the pointer/. The
    next read was =Memory fault at 0xa8= — as PID 1, a kernel panic. SBCL's REPL
-   =(setf (var 'acc) …)= uses the same setter. [[file:../initramfs/model.lisp::defun set-indirect-frame-var][=set-indirect-frame-var=]] mirrors the
+   =(setf (var 'acc) …)= uses the same setter. [[file:../src/image/model.lisp::defun set-indirect-frame-var][=set-indirect-frame-var=]] mirrors the
    read path instead: =acc= := 100, then =(incf acc x)= in the parent returns 103.
    - *Upstream status.* Reported on 2026-12-29 as [[https://bugs.launchpad.net/sbcl/+bug/2194457][bug #2194457]], with a
      30-line reproduction and a one-function fix to =set-compiled-debug-var-slot=
@@ -467,14 +467,14 @@ definition — so a re-Accepted definition is what runs: Smalltalk's "fix it and
 
 *Shipped*, in model.lisp:
 
-- [[file:../initramfs/model.lisp::defun frame-local-places][=frame-local-places=]] — each local as =(:name :value :set :why)=: a setter, or the
+- [[file:../src/image/model.lisp::defun frame-local-places][=frame-local-places=]] — each local as =(:name :value :set :why)=: a setter, or the
   reason there's none.
 - =frame-var-unsettable-reason= — only =:VALID= variables, not one held only in a register.
 - =set-frame-var= — the storage guard, the indirect write, and the value *read back*
   from the frame as its result.
 - =eval-in-frame-context= — sb-di's =EVAL-IN-FRAME=, read in the function's home
   package, so the value typed for =y= may be =(* x 3)=, this frame's =x=.
-- =frame-restart-refusal= and [[file:../initramfs/model.lisp::defun restart-frame][=restart-frame=]].
+- =frame-restart-refusal= and [[file:../src/image/model.lisp::defun restart-frame][=restart-frame=]].
 
 In fb-browser.lisp, a third Tab stop in the debugger lists the selected frame's locals
 (settable in teal, unsettable dim). Enter or =C-c C-c= sets one (=dbg-set-local=), the
@@ -510,7 +510,7 @@ expresses exactly that. On
 Writing 900 into capture 0 and calling the closure returns 902 — the locative move
 ([[#write-read-place-rather][Write, not read — the place rather than the value]]) on the object type most tooling shows nothing for.
 
-In the booted machine, on =(make-counter 10 2)= from [[file:../initramfs/examples.lisp][examples.lisp]]:
+In the booted machine, on =(make-counter 10 2)= from [[file:../src/browser/examples.lisp][examples.lisp]]:
 
 [[file:../media/screenshots/closure-2026-10-20.png]]
 
@@ -542,16 +542,16 @@ variables as an unordered set; below, the four doors a function opens.
   file) there's no source door rather than a broken one.
 - *No build paths on screen.* SBCL names a top-level lambda after its file's
   /absolute/ path on the build machine. =ABBREVIATE-FUN-NAME= shortens it to
-  =initramfs/stage.lisp= — the module index's =directory/name= key — for display only.
+  =src/browser/stage.lisp= — the module index's =directory/name= key — for display only.
 
-*Shipped:* =value-cell-p=, [[file:../initramfs/model.lisp::defun closure-captures][=closure-captures=]], =function-closes-over=,
+*Shipped:* =value-cell-p=, [[file:../src/image/model.lisp::defun closure-captures][=closure-captures=]], =function-closes-over=,
 =function-source-name=, =abbreviate-fun-name=, =function-places= and the =FUNCTION=
-clause of =inspect-places= in model.lisp; [[file:../initramfs/present.lisp::defmethod present ((f function))][=present ((f function))=]] and
-=subj-disassembly= in present.lisp; =apply-function= / [[file:../poc/shell.lisp::defun apply-function-pane][=apply-function-pane=]] on
+clause of =inspect-places= in model.lisp; [[file:../src/browser/present.lisp::defmethod present ((f function))][=present ((f function))=]] and
+=subj-disassembly= in present.lisp; =apply-function= / [[file:../src/browser/shell.lisp::defun apply-function-pane][=apply-function-pane=]] on
 *C-c C-a*, which calls the closure with arguments you type and opens the result.
 =render-frame.lisp function:NAME= renders the view without booting.
 
-*Worked example.* The Workspace primer in [[file:../initramfs/present.lisp][present.lisp]] has two closure makers: a call
+*Worked example.* The Workspace primer in [[file:../src/browser/present.lisp][present.lisp]] has two closure makers: a call
 to the build-time =lol.examples:make-counter= and, last, a =COMPILE= of the same maker
 at runtime (live since [[#runtime-arithmetic-did-compile][Runtime arithmetic did not compile in the guest (fixed)]]'s fix). Put point after either and =C-c C-i=: the same two
 captures either way.
@@ -603,7 +603,7 @@ own tests never saw this.
 | plain =./sbcl= core on the host, POPCNT bit cleared by hand        | *memory fault*      | =(MOD 4294967296)=             |
 | host SBCL 2.6.6, POPCNT bit cleared by hand                        | —                   | =(UNSIGNED-BYTE 32)=           |
 
-*Fix:* [[file:../initramfs/logcount-fix.lisp][logcount-fix.lisp]], first in =LISP_SOURCES=, rewrites the routine in place to
+*Fix:* [[file:../src/system/logcount-fix.lisp][logcount-fix.lisp]], first in =LISP_SOURCES=, rewrites the routine in place to
 use RDX, the contract its caller relies on. RDI (7) and RDX (2) need no REX change, so
 13 ModRM bytes change and no instruction changes length. It refuses anything that
 isn't byte-for-byte the 2.6.8 routine, and at build time clears the POPCNT bit and
@@ -670,7 +670,7 @@ reading code:
 - *=become:= (#11).* =update-instance-for-redefined-class= solves the real problem
   (migrating instances after a class change) without identity surgery.
 - *Structure editing of code ([[#interlisp-interlisp-d][Interlisp and Interlisp-D (BBN/Xerox PARC, ~1974 onward)]]).* We keep captured *source text* in
-  [[file:../initramfs/registry.lisp][registry.lisp]] and Accept it with =C-c C-c=: the text carries comments and formatting,
+  [[file:../src/image/registry.lisp][registry.lisp]] and Accept it with =C-c C-c=: the text carries comments and formatting,
   and this project is didactic before it's clever.
 - *Undo of data writes (#2).* Wanted and mechanically straightforward given
   =inspect-places=; open until someone designs the gesture.

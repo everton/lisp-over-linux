@@ -47,7 +47,7 @@ place to read.</p>
     <td><a href="../networking.org">networking.org</a></td><td>Storage, privilege, network → Networking</td></tr>
   <tr><td>An LLM agent client in the image</td><td>Plan, being built.</td><td><a href="../agent.org">agent.org</a></td><td>a new page, plus a <code>present</code> row for its subjects</td></tr>
   <tr><td>A web browser (WPE WebKit)</td><td>Exploration. Nothing is in the image. (Since built on the host's headless Chrome instead; the WPE exploration is <a href="../web-browser.org">web-browser.org</a>, “Alternatives considered”.)</td><td><a href="../web-browser.org">web-browser.org</a></td><td>Pixels (a second pixel producer, see processes.org)</td></tr>
-  <tr><td>Containers (<code>lol-ct</code>, user namespaces over <code>/mnt/host</code>)</td><td><strong>Merged</strong> as this guide was finished (<code>containers.lisp</code>, <code>runs.lisp</code>, <code>initramfs/lol-ct.c</code>). They are in the module map and the <code>present</code> table, but have no section yet.</td>
+  <tr><td>Containers (<code>lol-ct</code>, user namespaces over <code>/mnt/host</code>)</td><td><strong>Merged</strong> as this guide was finished (<code>containers.lisp</code>, <code>runs.lisp</code>, <code>src/c/lol-ct.c</code>). They are in the module map and the <code>present</code> table, but have no section yet.</td>
     <td><a href="../containers.org">containers.org</a></td><td>Storage, privilege, network</td></tr>
   <tr><td>A terminal-emulator pane</td><td>In progress. <code>/dev/pts</code> is mounted by preinit since tag #26.</td><td>no doc yet</td><td>present (a new view kind) and Pixels</td></tr>
   <tr><td>Session persistence and file-out</td><td>Plan, awaiting decisions. Today every Accept is lost at reboot.</td>
@@ -65,7 +65,7 @@ place to read.</p>
   <li>New Lisp files: add each one to a layer in <code>+layers+</code> in the same script. The script warns about a module with no layer.</li>
   <li>Run <code>sbcl --script doc/guide/regen.lisp</code> until it says <code>0 unresolved; 0 errors</code>, then <code>./tools/check-links.sh --quiet</code>.</li>
   <li>If the subsystem deserves a stop in the in-image tour, add one entry to <code>*tour-stops*</code> in
-    <code>initramfs/tour.lisp</code> and to <a href="../tour.org">tour.org</a>, then run <code>check-tour.lisp</code>.</li>
+    <code>src/browser/tour.lisp</code> and to <a href="../tour.org">tour.org</a>, then run <code>check-tour.lisp</code>.</li>
   <li>Move its row above from "in progress" to merged, or delete it.</li>
 </ol>
 

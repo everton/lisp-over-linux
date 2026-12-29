@@ -3,7 +3,7 @@
 ;;;;
 ;;;;   sbcl --script tests/host/agent-test.lisp        ; MOCK_PORT=18014 by default
 ;;;;
-;;;; The transport is the image's own HTTP-REQUEST (initramfs/http.lisp), as in the
+;;;; The transport is the image's own HTTP-REQUEST (src/net/http.lisp), as in the
 ;;;; guest. The mock (tests/support/mock-anthropic.lisp) streams replies the way the real API
 ;;;; does — chunked, in small pieces, thinking signatures, tool input fragments — and
 ;;;; refuses (400) the requests the real API would refuse. So each check below is
@@ -26,19 +26,19 @@
 (let ((*load-verbose* nil))
   (load (merge-pathnames "tests/support/host-logging.lisp" *root*))   ; the modules log (session-log.lisp)
   (handler-bind ((warning #'muffle-warning))
-    (load (merge-pathnames "initramfs/registry.lisp" *root*))
-    (dolist (m '("initramfs/model.lisp" "initramfs/present.lisp" "poc/ttf.lisp" "poc/canvas.lisp" "poc/textview.lisp"
-                 "poc/widgets.lisp" "initramfs/ansi.lisp" "initramfs/sysinfo.lisp" "poc/inflate.lisp"
-                 "initramfs/files.lisp" "initramfs/file-views.lisp" "initramfs/framebuffer.lisp"
-                 "initramfs/json.lisp" "initramfs/agent-wire.lisp" "initramfs/agent.lisp"))
+    (load (merge-pathnames "src/image/registry.lisp" *root*))
+    (dolist (m '("src/image/model.lisp" "src/browser/present.lisp" "src/graphics/ttf.lisp" "src/graphics/canvas.lisp" "src/graphics/textview.lisp"
+                 "src/graphics/widgets.lisp" "src/editor/ansi.lisp" "src/system/sysinfo.lisp" "src/formats/inflate.lisp"
+                 "src/files/files.lisp" "src/files/file-views.lisp" "src/graphics/framebuffer.lisp"
+                 "src/formats/json.lisp" "src/agent/agent-wire.lisp" "src/agent/agent.lisp"))
       (funcall 'load-recording (merge-pathnames m *root*)))
     ;; the transport: the networking track's HTTP-REQUEST, loaded as tests/host/http-test.lisp
     ;; loads it (plain http to 127.0.0.1 needs neither DNS nor TLS, but they come along)
-    (dolist (f '("process" "net" "dhcp" "dns" "sntp" "tls" "http"))
-      (load (merge-pathnames (format nil "initramfs/~a.lisp" f) *root*)))
+    (dolist (f '("system/process" "net/net" "net/dhcp" "net/dns" "net/sntp" "net/tls" "net/http"))
+      (load (merge-pathnames (format nil "src/~a.lisp" f) *root*)))
     ;; the tools and the store load after the transport, as in build.sh's order
     ;; (agent-ui.lisp, between them there, needs the shell; it is left out here)
-    (dolist (m '("initramfs/agent-tools.lisp" "initramfs/agent-store.lisp"))
+    (dolist (m '("src/agent/agent-tools.lisp" "src/agent/agent-store.lisp"))
       (funcall 'load-recording (merge-pathnames m *root*)))))
 
 (defvar *mock-library-only* t)

@@ -27,7 +27,7 @@
 (require :sb-bsd-sockets)
 
 (unless (find-package :lol.json)
-  (load (merge-pathnames "../../initramfs/json.lisp"
+  (load (merge-pathnames "../../src/formats/json.lisp"
                          (make-pathname :directory (pathname-directory *load-truename*)))))
 
 (defpackage :lol.mock

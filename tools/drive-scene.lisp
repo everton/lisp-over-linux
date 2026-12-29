@@ -61,7 +61,7 @@
 ;;;   (:wait  seconds)      extra dwell
 ;;;
 ;;; NOT a scene: the effective-method onion. A :matrix pane has no keyboard cell
-;;; cursor (matrix-cell-click in poc/shell.lisp is the only way in), so it needs a
+;;; cursor (matrix-cell-click in src/browser/shell.lisp is the only way in), so it needs a
 ;;; scripted mouse click, and CLICK could not land one. The slam-to-corner origin
 ;;; works but the follow-up move never takes effect, most likely because the ~32 PS/2
 ;;; packets of the slam overflow QEMU's queue and later events are dropped. Try
@@ -93,12 +93,12 @@
     ;; the Workspace (file:../doc/code-browser.org::#workspace-scratch-buffer-editor): a scratch buffer whose verbs eval
     ("workspace" "p" ())
     ;; the dispatch matrix (file:../doc/code-browser.org::#phase-4a-lisp-native-views) for COLLIDE, the 2-axis showcase in examples.lisp:
-    ;;   modules -> initramfs/examples (12th) -> collide (3rd) -> "dispatch matrix"
-    ;; The row is COUNTED, so every new initramfs/ module sorting before "examples"
+    ;;   modules -> browser/examples (7th) -> collide (3rd) -> "dispatch matrix"
+    ;; The row is COUNTED, so every new src/agent or src/browser module sorting before "examples"
     ;; moves it: it was 3rd until the agent-* modules arrived, and the matrix and
     ;; stage scenes quietly shot +BROWSE-KINDS+ instead (found 2026-10-20). If they
     ;; show the wrong module, recount from the module index (the windows shot shows it).
-    ("matrix"    "b" ((:down 11) (:key "ret")
+    ("matrix"    "b" ((:down 6) (:key "ret")
                       (:key "down") (:key "down") (:key "ret")
                       (:wait 1.0) (:key "ret")))
     ;; the live debugger (phase 6): Workspace -> a form that errors -> Debug it.
@@ -114,11 +114,11 @@
                       (:key "tab") (:key "down") (:key "down") (:key "tab")
                       (:wait 0.6)))
     ;; the stage (file:../doc/code-browser.org::#stage-dispatch-happening-done): the same drill as 'matrix', one row further down —
-    ;;   modules -> initramfs/examples (12th) -> collide (3rd) -> "stage"
+    ;;   modules -> browser/examples (7th) -> collide (3rd) -> "stage"
     ;; The long dwell at the end is the point. Every other scene is finished the
     ;; instant the last key lands; a stage keeps running, so the shot is of a world
     ;; several seconds old with a transcript that has had time to fill.
-    ("stage"     "b" ((:down 11) (:key "ret")
+    ("stage"     "b" ((:down 6) (:key "ret")
                       (:key "down") (:key "down") (:key "ret")
                       (:wait 1.0) (:key "down") (:key "ret") (:wait 13.0)))
     ;; the stage meeting a HOLE (file:../doc/code-browser.org::#stage-dispatch-happening-done): drill to the stage, then spawn missiles until
@@ -130,7 +130,7 @@
     ;; handler-bind, so the condition reached run-browser-fb's outer handler-case,
     ;; which caught it by unwinding and dropped the user at the supervisor menu with
     ;; the error printed and the stack gone. Keep the scene; it is the regression test.
-    ("stage-debugger" "b" ((:down 11) (:key "ret")
+    ("stage-debugger" "b" ((:down 6) (:key "ret")
                            (:key "down") (:key "down") (:key "ret")
                            (:wait 1.0) (:key "down") (:key "ret") (:wait 1.0)
                            (:key "m") (:key "m") (:key "m") (:key "m") (:key "m")
@@ -145,7 +145,7 @@
     ;; the image. The template's :?? tag is left as-is on purpose: it is a valid
     ;; keyword, so Accept succeeds without any typing and stage-enact falls to its
     ;; default. The scene proves the WIRING; filling the tag in is the human's part.
-    ("stage-accept" "b" ((:down 11) (:key "ret")
+    ("stage-accept" "b" ((:down 6) (:key "ret")
                          (:key "down") (:key "down") (:key "ret")
                          (:wait 1.0) (:key "down") (:key "ret") (:wait 1.0)
                          (:key "m") (:key "m") (:key "m") (:key "m") (:key "m")
@@ -158,7 +158,7 @@
     ;; Scripted with the keyboard on purpose: a click cannot be driven reliably over
     ;; QMP (see the note above), and a stage reachable only by mouse would fail the
     ;; project's own rule that the pointer is an accelerator, not a requirement.
-    ("stage-inspect" "b" ((:down 11) (:key "ret")
+    ("stage-inspect" "b" ((:down 6) (:key "ret")
                           (:key "down") (:key "down") (:key "ret")
                           (:wait 1.0) (:key "down") (:key "ret") (:wait 2.0)
                           (:key "spc")                       ; pause, so it holds still
@@ -168,7 +168,7 @@
     ;; stage rather than the generic scratch-buffer cheatsheet. The only coverage of
     ;; the w path, and the only place the editable side pane is shown holding something
     ;; other than a defmethod template.
-    ("stage-workspace" "b" ((:down 11) (:key "ret")
+    ("stage-workspace" "b" ((:down 6) (:key "ret")
                             (:key "down") (:key "down") (:key "ret")
                             (:wait 1.0) (:key "down") (:key "ret") (:wait 2.0)
                             (:key "w") (:wait 1.5)))

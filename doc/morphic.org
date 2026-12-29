@@ -10,10 +10,10 @@ subject can be dragged from one morph and dropped on another.
 *Status: built.* This is Phase 7 of the code browser ([[file:code-browser.org][code-browser.org]], "Phases").
 What's not built is in [[#known-limits][Known limits]].
 
-Code: [[file:../poc/morph.lisp][poc/morph.lisp]] (=lol.morph=, the backend-blind core),
-[[file:../poc/morphic.lisp][poc/morphic.lisp]] (the desk: the shell as morphs, windows, layout, damage, drag and
-drop), [[file:../poc/overlays.lisp][poc/overlays.lisp]] (modal cards as overlay morphs),
-[[file:../poc/shell.lisp][poc/shell.lisp]] (the =pane= and its bodies), [[file:../initramfs/fb-browser.lisp][fb-browser.lisp]] (the guest's loop) and
+Code: [[file:../src/graphics/morph.lisp][src/graphics/morph.lisp]] (=lol.morph=, the backend-blind core),
+[[file:../src/browser/morphic.lisp][src/browser/morphic.lisp]] (the desk: the shell as morphs, windows, layout, damage, drag and
+drop), [[file:../src/browser/overlays.lisp][src/browser/overlays.lisp]] (modal cards as overlay morphs),
+[[file:../src/browser/shell.lisp][src/browser/shell.lisp]] (the =pane= and its bodies), [[file:../src/browser/fb-browser.lisp][fb-browser.lisp]] (the guest's loop) and
 [[file:../host/run-browser.lisp][run-browser.lisp]] (the X11 host's). Claims about Self and Squeak below come from the
 literature, not from a running Squeak image.
 
@@ -94,12 +94,12 @@ renderer.
 :CUSTOM_ID: core-lol-morph
 :END:
 
-[[file:../poc/morph.lisp][poc/morph.lisp]] knows nothing about the browser. It's the toolkit; [[file:../poc/morphic.lisp][poc/morphic.lisp]]
+[[file:../src/graphics/morph.lisp][src/graphics/morph.lisp]] knows nothing about the browser. It's the toolkit; [[file:../src/browser/morphic.lisp][src/browser/morphic.lisp]]
 builds the browser's morphs on it, in =CL-USER= beside the shell.
 
 ** 3.1 =morph=
 
-[[file:../poc/morph.lisp::defclass morph ()][=morph=]] has =bounds= (=(x y w h)=), =owner=, =children= (back to front: the last is on
+[[file:../src/graphics/morph.lisp::defclass morph ()][=morph=]] has =bounds= (=(x y w h)=), =owner=, =children= (back to front: the last is on
 top), =step-ms= (NIL: never stepped), =subject= (what it shows, if anything), and a
 =draws= counter the damage tests read. Its generic functions:
 
@@ -125,10 +125,10 @@ Two rules:
 
 ** 3.2 =world= and =hand=
 
-A [[file:../poc/morph.lisp::defclass world (morph)][=world=]] is a morph the size of the screen plus the loop's state: the damage list,
+A [[file:../src/graphics/morph.lisp::defclass world (morph)][=world=]] is a morph the size of the screen plus the loop's state: the damage list,
 the keyboard focus, each stepping morph's deadline, and the hand.
 
-The [[file:../poc/morph.lisp::defclass hand (morph)][=hand=]] is *not* drawn into the canvas. The arrow is composited as a patch after
+The [[file:../src/graphics/morph.lisp::defclass hand (morph)][=hand=]] is *not* drawn into the canvas. The arrow is composited as a patch after
 the frame ([[file:framebuffer.org::#pointer-part-frame][framebuffer.org, The pointer is not part of the frame]]), so a bare pointer move costs microseconds and
 repairs nothing. What the hand holds:
 
@@ -136,7 +136,7 @@ repairs nothing. What the hand holds:
   there too, wherever the pointer wanders.
 - *=hand-carrying=* — a morph being moved or resized (a window), with its grab offset.
 - *=hand-press=* — the press in progress, described by the morph that took it ([[#press-progress][The press in progress]]).
-- *=hand-clicks=* — the last press, from which [[file:../poc/morph.lisp::defun hand-count-click][=hand-count-click=]] counts a double or
+- *=hand-clicks=* — the last press, from which [[file:../src/graphics/morph.lisp::defun hand-count-click][=hand-count-click=]] counts a double or
   triple click.
 - *A payload* — a subject picked up to be dropped (=hand-carry-payload=, [[#hand-press-progress-drag][The hand: the press in progress, drag and drop]]).
 
@@ -155,7 +155,7 @@ One event struct, built from what the backend's loop decodes:
 | =:wheel=    | =REL_WHEEL=                            | notches, x, y                     |
 | =:service=  | an =*fb-services*= fd woke the poll    | which service                     |
 
-[[file:../poc/morph.lisp::defun world-dispatch][=world-dispatch=]] routes them:
+[[file:../src/graphics/morph.lisp::defun world-dispatch][=world-dispatch=]] routes them:
 
 - *Keys go to the focus* and bubble up through the owners.
 - *Pointer events go to the topmost morph under the point* (=morph-at=, a back-to-front
@@ -174,7 +174,7 @@ A bare pointer move is an event too; it damages nothing.
 :CUSTOM_ID: surfaces
 :END:
 
-A [[file:../poc/morph.lisp::defclass surface (morph)][=surface=]] draws its subtree into a *backing store* of its own — a canvas its
+A [[file:../src/graphics/morph.lisp::defclass surface (morph)][=surface=]] draws its subtree into a *backing store* of its own — a canvas its
 size — which the world then copies onto the screen. A window is a surface.
 
 - *Descendants draw and take events in surface coordinates*: the surface's top-left is
@@ -185,7 +185,7 @@ size — which the world then copies onto the screen. A window is a surface.
   place and redraws nothing inside.
 - *Damage inside a surface goes to both places.* =invalidate= on a morph inside one
   damages its rect on screen /and/ in the surface's canvas. A key in a window's pane
-  redraws that pane in the backing store ([[file:../poc/morph.lisp::defun surface-refresh][=surface-refresh=]]) and copies that rect
+  redraws that pane in the backing store ([[file:../src/graphics/morph.lisp::defun surface-refresh][=surface-refresh=]]) and copies that rect
   out, not the whole window.
 
 This differs from Squeak, which draws a morph straight onto the screen. The backing
@@ -203,7 +203,7 @@ store is what makes opaque drag nearly free.
 
 Damage repair needs every pixel writer to stay inside the rect being repaired, or a
 pane redrawing itself would scribble over a window above it.
-[[file:../poc/canvas.lisp::defmacro with-clip][=with-clip=]] in [[file:../poc/canvas.lisp][canvas.lisp]] provides it:
+[[file:../src/graphics/canvas.lisp::defmacro with-clip][=with-clip=]] in [[file:../src/graphics/canvas.lisp][canvas.lisp]] provides it:
 
 - *Half-open edges.* The canvas carries the clip's edges as =x0 <= x < x1=, the form a
   fill loop wants. A fresh canvas clips to itself, so code that never says =with-clip=
@@ -212,11 +212,11 @@ pane redrawing itself would scribble over a window above it.
   =unwind-protect= puts it back, so a debugger restart out of a drawing function can't
   leave the screen half-clipped.
 - *Every writer honours it*: =fill-rect=, =draw-rect=, =draw-line=, =draw-poly=,
-  =draw-circle=, =blit-rgba=, both glyph blitters, the modal [[file:../poc/widgets.lisp::defun scrim][=scrim=]], a web frame
-  ([[file:../initramfs/web.lisp::defun web-blit][=web-blit=]]) and an image pane's picture ([[file:../poc/shell.lisp::defun draw-image-body][=draw-image-body=]]), the last two
-  through =blit-pixels=. The halo's [[file:../poc/shell.lisp::defun spotlight][=spotlight=]] puts back rows it copied itself
+  =draw-circle=, =blit-rgba=, both glyph blitters, the modal [[file:../src/graphics/widgets.lisp::defun scrim][=scrim=]], a web frame
+  ([[file:../src/web/web.lisp::defun web-blit][=web-blit=]]) and an image pane's picture ([[file:../src/browser/shell.lisp::defun draw-image-body][=draw-image-body=]]), the last two
+  through =blit-pixels=. The halo's [[file:../src/browser/shell.lisp::defun spotlight][=spotlight=]] puts back rows it copied itself
   (rewriting a pixel's own value is harmless), and the pointer patch
-  ([[file:../initramfs/fb-browser.lisp::defun put-cursor][=put-cursor=]]) only /reads/ the canvas.
+  ([[file:../src/browser/fb-browser.lisp::defun put-cursor][=put-cursor=]]) only /reads/ the canvas.
 - *Off-clip lines are skipped.* A =draw-string= whose line lies wholly above or below
   the clip returns at once, with a full cell of margin either side.
 
@@ -248,10 +248,10 @@ poll → events → dispatch → step due morphs → layout (desk-sync) → dama
   =desk-sync= ([[#layout-container-s-policy][Layout is a container's policy]]), so a change made from the net REPL, the agent's thread or a
   service is laid out and found by its signature ([[#damage-per-morph][Damage per morph]]) at the next repair, with nobody
   having to announce it.
-- *[[file:../poc/morph.lisp::defun world-repair][=world-repair=]] returns the rects it drew*; the backend sends just those.
+- *[[file:../src/graphics/morph.lisp::defun world-repair][=world-repair=]] returns the rects it drew*; the backend sends just those.
   =world-last-repair= records, per rect, which morphs drew in it (=:per-rect=) — the
   tests' instrument.
-- *[[file:../poc/morph.lisp::defun world-paint][=world-paint=]]* draws the whole tree once; =:fresh= draws every surface anew rather
+- *[[file:../src/graphics/morph.lisp::defun world-paint][=world-paint=]]* draws the whole tree once; =:fresh= draws every surface anew rather
   than copying its store. That's what the tests compare an incremental repair against.
   =draw-browser= survives only as a name for "paint the whole world afresh".
 
@@ -263,9 +263,9 @@ poll → events → dispatch → step due morphs → layout (desk-sync) → dama
 Some things paint straight into a canvas without a full morph draw: the tray's clock
 (=tick-tray=), a terminal's dirty rows, a web page's newest frame. Each paints into
 whichever canvas its morph draws into — the screen for a tiled pane, the backing store
-for a window's ([[file:../poc/morphic.lisp::defun paint-into][=paint-into=]]).
+for a window's ([[file:../src/browser/morphic.lisp::defun paint-into][=paint-into=]]).
 
-They hand the rect to the world as /painted/ ([[file:../poc/morph.lisp::defun note-painted][=note-painted=]]). The next repair draws
+They hand the rect to the world as /painted/ ([[file:../src/graphics/morph.lisp::defun note-painted][=note-painted=]]). The next repair draws
 only what lies above the painting morph in that rect — a window's store, an overlay's
 scrim and card — and does it /before/ the damaged rects, since a rect drawn whole and
 then composited again would be dimmed twice. Painted-only repairs don't touch
@@ -277,7 +277,7 @@ then composited again would be dimmed twice. Painted-only repairs don't touch
 :END:
 
 - *An event damages the morph it reached*: a key the body it was typed into
-  ([[file:../poc/shell.lisp::defun focused-body][=focused-body=]]: the side's when the side has the keys), a click the body clicked,
+  ([[file:../src/browser/shell.lisp::defun focused-body][=focused-body=]]: the side's when the side has the keys), a click the body clicked,
   the wheel the pane's own body.
 - *Every other change is found, not announced.* Each watched morph has a /signature/
   (=morph-signature=): the few values its picture is a function of. The tab strip's
@@ -286,7 +286,7 @@ then composited again would be dimmed twice. Painted-only repairs don't touch
   title and focus. A pane's is its view, side, preview, selection and side focus, plus
   what its subject adds (a web tab's address, load state and title). =desk-sync=
   compares each signature with the last one and damages only the morphs whose picture
-  changed ([[file:../poc/morphic.lisp::defmethod check-morph ((p pane))][=check-morph=]]).
+  changed ([[file:../src/browser/morphic.lisp::defmethod check-morph ((p pane))][=check-morph=]]).
 - *An expanded pane whose split held damages only its header band.* Everything below
   the header belongs to its bodies, which check themselves.
 
@@ -305,7 +305,7 @@ What a signature must and mustn't hold:
   heads-up line (=applicable: (missile missile) no will signal=) is drawn from
   =collide='s /methods/, which live outside the stage. Accepting a method beside a
   paused stage changed that line with nothing in the stage moving, so it stayed stale
-  until the next step. [[file:../poc/morphic.lisp::defmethod morph-signature ((b stage-body))][The stage body's signature]] now includes =stage-hud-line=
+  until the next step. [[file:../src/browser/morphic.lisp::defmethod morph-signature ((b stage-body))][The stage body's signature]] now includes =stage-hud-line=
   itself (two =compute-applicable-methods=, cheap at a stage's ten bodies). It also
   includes where the stage's bodies are, so an eval beside a paused stage that moves a
   ship is found.
@@ -315,14 +315,14 @@ What a signature must and mustn't hold:
 :CUSTOM_ID: text-view-damages-rows
 :END:
 
-[[file:../poc/textview.lisp][lol.textview]] describes its own picture in two parts, by the rules =tv-draw= paints by:
+[[file:../src/graphics/textview.lisp][lol.textview]] describes its own picture in two parts, by the rules =tv-draw= paints by:
 
-- *The frame* ([[file:../poc/textview.lisp::defun tv-frame-key][=tv-frame-key=]]): its rect, the font, the scroll, the scrollbar's thumb,
+- *The frame* ([[file:../src/graphics/textview.lisp::defun tv-frame-key][=tv-frame-key=]]): its rect, the font, the scroll, the scrollbar's thumb,
   the focus.
-- *The rows* ([[file:../poc/textview.lisp::defun tv-row-keys][=tv-row-keys=]]): per screen row its line number, its text, the lexer's
+- *The rows* ([[file:../src/graphics/textview.lisp::defun tv-row-keys][=tv-row-keys=]]): per screen row its line number, its text, the lexer's
   state entering it, the current-line band, the selection band, the caret.
 
-The =text-body= keeps both as drawn. [[file:../poc/morphic.lisp::defmethod check-morph ((b text-body))][=check-morph=]] damages the whole view only when
+The =text-body= keeps both as drawn. [[file:../src/browser/morphic.lisp::defmethod check-morph ((b text-body))][=check-morph=]] damages the whole view only when
 the frame changed, else just the rows that differ, a run of neighbours as one band.
 
 - *Computed, not tracked.* No edit records which lines it touched; the body compares
@@ -331,7 +331,7 @@ the frame changed, else just the rows that differ, a run of neighbours as one ba
 - *Lexer state is in the key.* A quote opened at the top recolours every line below
   it, and all of them are found, as one band.
 - *No lexing above the view.* =tv-draw= returns the lexer's state at the first visible
-  line; a changed line above the view is a frame change ([[file:../poc/textview.lisp::defun tv-prefix-same-p][=tv-prefix-same-p=]]).
+  line; a changed line above the view is a frame change ([[file:../src/graphics/textview.lisp::defun tv-prefix-same-p][=tv-prefix-same-p=]]).
 
 A key in a text view repairs one band of =line-h= + 3 pixels across one column, and a
 list beside it isn't drawn at all.
@@ -367,21 +367,21 @@ fresh paint. Everything else is per morph:
 The classes:
 
 #+begin_example
-lol.morph:morph            poc/morph.lisp
-├── lol.morph:world  ──── desk                        poc/morphic.lisp
+lol.morph:morph            src/graphics/morph.lisp
+├── lol.morph:world  ──── desk                        src/browser/morphic.lisp
 ├── lol.morph:hand
 ├── lol.morph:surface ─── trail-window
-├── pane                                              poc/shell.lisp
+├── pane                                              src/browser/shell.lisp
 │   (its body:) pane-body ── list-body text-body grid-body stage-body
 │                            image-body web-body terminal-body
-├── shell-morph                                       poc/morphic.lisp
+├── shell-morph                                       src/browser/morphic.lisp
 ├── trail-area
 ├── watched-morph  (a mixin: a morph whose SIGNATURE the desk watches)
 │   ├── tab-strip     ├── tray     ├── status-line    ├── minibuffer-panel
 │   ├── title-bar     └── window-frame
 └── overlay  ── spotter-overlay chooser-overlay clipboard-overlay prompt-overlay
-                (poc/overlays.lisp), debugger-overlay source-overlay
-                agent-view-overlay cheatsheet-overlay (initramfs/fb-browser.lisp)
+                (src/browser/overlays.lisp), debugger-overlay source-overlay
+                agent-view-overlay cheatsheet-overlay (src/browser/fb-browser.lisp)
 #+end_example
 
 A pane watches its own signature in its own slot (=pane-sig=). The tree on screen:
@@ -417,7 +417,7 @@ isn't an overlay: the keys stay the minibuffer's.
 :CUSTOM_ID: pane-morph
 :END:
 
-[[file:../poc/shell.lisp::defclass pane (lol.morph:morph)][=pane=]] is a CLOS morph with the old struct's slot names and accessors
+[[file:../src/browser/shell.lisp::defclass pane (lol.morph:morph)][=pane=]] is a CLOS morph with the old struct's slot names and accessors
 (=pane-subject=, =pane-view=, =pane-sel=, =pane-top=, =pane-tv=, =pane-side= …, and
 =make-pane= / =pane-p= as functions). =*trails*= is still a list of lists of panes, and
 the guest checks still read =(pane-top (current-pane))= over the net REPL.
@@ -456,16 +456,16 @@ to read: =*chooser-state*= and =*dbg-state*=; no click reads them.
 :CUSTOM_ID: layout-container-s-policy
 :END:
 
-[[file:../poc/morphic.lisp::defun desk-sync][=desk-sync=]] runs before every repair and around every event. It asks the trails
+[[file:../src/browser/morphic.lisp::defun desk-sync][=desk-sync=]] runs before every repair and around every event. It asks the trails
 what should be on screen and makes the tree agree:
 
-- *A =trail-area= lays out its trail as the accordion* ([[file:../poc/morphic.lisp::defun layout-trail-area][=layout-trail-area=]]):
+- *A =trail-area= lays out its trail as the accordion* ([[file:../src/browser/morphic.lisp::defun layout-trail-area][=layout-trail-area=]]):
   ancestors /collapsed/ to a bar each, the last pane /expanded/ to the rest of its
   height.
-- *The expanded pane is split by [[file:../poc/morphic.lisp::defun layout-expanded][=layout-expanded=]]* (=expanded-columns= decides): its
+- *The expanded pane is split by [[file:../src/browser/morphic.lisp::defun layout-expanded][=layout-expanded=]]* (=expanded-columns= decides): its
   side pane or preview goes in the right-hand column — a text pane with a list beside,
   the stage with its Workspace, a pinned side pane, or the nav split's preview.
-- *Each pane's body is placed* ([[file:../poc/morphic.lisp::defun place-body][=place-body=]], [[file:../poc/morphic.lisp::defun ensure-body][=ensure-body=]]): the same morph for as
+- *Each pane's body is placed* ([[file:../src/browser/morphic.lisp::defun place-body][=place-body=]], [[file:../src/browser/morphic.lisp::defun ensure-body][=ensure-body=]]): the same morph for as
   long as the view's kind holds, a new one when it changes. A breadcrumb has no body.
 - *The focus follows =*active*=*, and the focused window is kept on top (below any
   overlay) by every sync.
@@ -487,7 +487,7 @@ the gutter.
 :END:
 
 The body is the pane's child for what lies under its header, of the class its view
-kind asks for ([[file:../poc/shell.lisp::defun body-class-for][=body-class-for=]]):
+kind asks for ([[file:../src/browser/shell.lisp::defun body-class-for][=body-class-for=]]):
 
 | class           | draws                                                   | keeps (what it drew where)                 |
 |-----------------+---------------------------------------------------------+--------------------------------------------|
@@ -509,11 +509,11 @@ trail's pane when promoted.
 :CUSTOM_ID: routing-presses-keys
 :END:
 
-- *A body takes its own press* through [[file:../poc/shell.lisp::defgeneric body-press][=body-press=]], one method per class: the
+- *A body takes its own press* through [[file:../src/browser/shell.lisp::defgeneric body-press][=body-press=]], one method per class: the
   list's row, the text's caret or Ctrl-jump, the grid's cell, the stage's sprite, the
   page, the terminal.
-- *The pane knows the split.* [[file:../poc/shell.lisp::defun pane-click][=pane-click=]] sends a press in the right-hand column to
-  [[file:../poc/shell.lisp::defun column-press][=column-press=]] (the pinned side's rules, the preview's "put me over there").
+- *The pane knows the split.* [[file:../src/browser/shell.lisp::defun pane-click][=pane-click=]] sends a press in the right-hand column to
+  [[file:../src/browser/shell.lisp::defun column-press][=column-press=]] (the pinned side's rules, the preview's "put me over there").
 - *Chrome morphs take their own*: a tab or the =+= (the tab strip), the clipboard icon
   (the tray), the minibuffer's clear box (the status line), a breadcrumb (a collapsed
   pane: back to that level), the title bar, the grip.
@@ -533,7 +533,7 @@ trail's pane when promoted.
 :CUSTOM_ID: halo-walks-tree
 :END:
 
-[[file:../poc/morphic.lisp::defun halo-layers][=halo-layers=]] is the target under the pointer (the word, the row, the sprite), then
+[[file:../src/browser/morphic.lisp::defun halo-layers][=halo-layers=]] is the target under the pointer (the word, the row, the sprite), then
 for each morph from the deepest out, the layers it offers (=morph-halo-layers=):
 
 - *A body* is a layer of its own: a text view's =TEXT-BODY= (Code: =tv-draw=,
@@ -561,7 +561,7 @@ fields.
 :CUSTOM_ID: window
 :END:
 
-A [[file:../poc/morphic.lisp::defclass trail-window][=trail-window=]] is a trail torn off the tab strip: a surface ([[#surfaces][Surfaces]]) with a
+A [[file:../src/browser/morphic.lisp::defclass trail-window][=trail-window=]] is a trail torn off the tab strip: a surface ([[#surfaces][Surfaces]]) with a
 =title-bar=, a =trail-area= of the same pane morphs, and a =window-frame=.
 
 - *A trail, still in =*trails*=.* A trail is either in the tab strip or in a window.
@@ -609,7 +609,7 @@ first press on a window has to mean "grab it", or a window couldn't be moved wit
 the mouse.
 
 Grab mode isn't a nested loop: it's a slot of the desk (=desk-grab=), and the desk sees
-every key before the focus does ([[file:../poc/morphic.lisp::defun grab-key][=grab-key=]]). Nothing else stops while it's on.
+every key before the focus does ([[file:../src/browser/morphic.lisp::defun grab-key][=grab-key=]]). Nothing else stops while it's on.
 
 ** 6.3 The halo's window handles
 :PROPERTIES:
@@ -617,7 +617,7 @@ every key before the focus does ([[file:../poc/morphic.lisp::defun grab-key][=gr
 :END:
 
 On a window's layer the halo offers Morphic's handles first
-([[file:../poc/morphic.lisp::defmethod lol.morph:morph-affordances ((w trail-window))][=morph-affordances=]] of =trail-window=), then Inspect, Code and Class as on any layer.
+([[file:../src/browser/morphic.lisp::defmethod lol.morph:morph-affordances ((w trail-window))][=morph-affordances=]] of =trail-window=), then Inspect, Code and Class as on any layer.
 Squeak's halo also puts move and resize first. The shell morph has no affordances:
 moving the tiled shell means nothing.
 
@@ -629,14 +629,14 @@ moving the tiled shell means nothing.
 | Close   | close its trail, as the =×= box                                                                                       |
 | Re-tile | back into the tab strip                                                                                               |
 
-Move and Resize turn grab mode on as well ([[file:../poc/morphic.lisp::defun halo-carry][=halo-carry=]]), so the arrows still work
+Move and Resize turn grab mode on as well ([[file:../src/browser/morphic.lisp::defun halo-carry][=halo-carry=]]), so the arrows still work
 during the carry and Return or Esc put the window down where it is.
 
 *Settable bounds.* Inspect on the window shows the =trail-window= instance, and its
 =BOUNDS= row is settable: =C-c C-c= with =(list 60 90 700 420)= moves and resizes it on
-screen. [[file:../initramfs/model.lisp::defun inspect-places][=inspect-places=]] asks the generic [[file:../initramfs/model.lisp::defgeneric inspect-slot-setter][=inspect-slot-setter=]] (default: =(setf
+screen. [[file:../src/image/model.lisp::defun inspect-places][=inspect-places=]] asks the generic [[file:../src/image/model.lisp::defgeneric inspect-slot-setter][=inspect-slot-setter=]] (default: =(setf
 slot-value)=, which would change the number and nothing on screen), and a morph's
-=bounds= answers [[file:../poc/morph.lisp::defun set-morph-bounds][=set-morph-bounds=]], which damages. =owner= and =children= — the tree,
+=bounds= answers [[file:../src/graphics/morph.lisp::defun set-morph-bounds][=set-morph-bounds=]], which damages. =owner= and =children= — the tree,
 which only =add-morph= / =remove-morph= may change — say "not settable". That's the
 Self/Squeak directness, reached through the existing inspector.
 
@@ -644,11 +644,11 @@ Self/Squeak directness, reached through the existing inspector.
 
 =desk-data= (desk.lisp) records =:windows=: each window's trail (by its index among the
 trails kept) and bounds, back to front. At boot =restore-desk= hands them to
-=*windows-to-restore*=, and [[file:../poc/morphic.lisp::defun make-desk][=make-desk=]] tears those trails off again, cut to the
+=*windows-to-restore*=, and [[file:../src/browser/morphic.lisp::defun make-desk][=make-desk=]] tears those trails off again, cut to the
 current screen, in that order — so z-order and focus come back too.
 
 The same path keeps windows across a trip to the console and back (=b=):
-=run-browser-fb= hands the old world's layout ([[file:../poc/morphic.lisp::defun desk-window-layout][=desk-window-layout=]]) to the new one.
+=run-browser-fb= hands the old world's layout ([[file:../src/browser/morphic.lisp::defun desk-window-layout][=desk-window-layout=]]) to the new one.
 A fresh world lets the panes go from the old one first, since a morph can be in only
 one tree.
 
@@ -657,19 +657,19 @@ one tree.
 :CUSTOM_ID: overlays-modal-cards-loop
 :END:
 
-Every modal card is an [[file:../poc/morphic.lisp::defclass overlay (lol.morph:morph)][=overlay=]]: a morph on top of the desk that the world draws
+Every modal card is an [[file:../src/browser/morphic.lisp::defclass overlay (lol.morph:morph)][=overlay=]]: a morph on top of the desk that the world draws
 (clipped, back to front, so a scrim dims what's under it /as it is now/) and that takes
 every input event while it's up. The desk routes them to the topmost one
-([[file:../poc/morphic.lisp::defmethod lol.morph:handle-event ((desk desk) e)][the desk's =handle-event=]]). Each overlay says only which key means what
+([[file:../src/browser/morphic.lisp::defmethod lol.morph:handle-event ((desk desk) e)][the desk's =handle-event=]]). Each overlay says only which key means what
 (=overlay-event=) and what it draws (=overlay-draw=, calling the shell's own
 =draw-spotter-card=, =draw-context-menu=, =draw-halo=, =draw-clipboard-card=).
 
-- *Backend-blind ones* are in [[file:../poc/overlays.lisp][poc/overlays.lisp]]: [[file:../poc/overlays.lisp::defun open-spotter][=open-spotter=]], [[file:../poc/overlays.lisp::defun run-chooser][=run-chooser=]]
-  (menus, the halo, a web page's =<select>=), [[file:../poc/overlays.lisp::defun run-clipboard-manager][=run-clipboard-manager=]],
-  [[file:../poc/overlays.lisp::defun run-value-prompt][=run-value-prompt=]].
+- *Backend-blind ones* are in [[file:../src/browser/overlays.lisp][src/browser/overlays.lisp]]: [[file:../src/browser/overlays.lisp::defun open-spotter][=open-spotter=]], [[file:../src/browser/overlays.lisp::defun run-chooser][=run-chooser=]]
+  (menus, the halo, a web page's =<select>=), [[file:../src/browser/overlays.lisp::defun run-clipboard-manager][=run-clipboard-manager=]],
+  [[file:../src/browser/overlays.lisp::defun run-value-prompt][=run-value-prompt=]].
 - *The rest* stay in fb-browser.lisp beside their drawing: the debugger
-  ([[file:../initramfs/fb-browser.lisp::defun %run-debugger-fb][=%run-debugger-fb=]]), its source viewer ([[file:../initramfs/fb-browser.lisp::defun open-frame-source][=open-frame-source=]]), the agent's ASK
-  view ([[file:../initramfs/fb-browser.lisp::defun run-agent-view][=run-agent-view=]]) and the cheatsheet ([[file:../initramfs/fb-browser.lisp::defun open-cheatsheet][=open-cheatsheet=]]).
+  ([[file:../src/browser/fb-browser.lisp::defun %run-debugger-fb][=%run-debugger-fb=]]), its source viewer ([[file:../src/browser/fb-browser.lisp::defun open-frame-source][=open-frame-source=]]), the agent's ASK
+  view ([[file:../src/browser/fb-browser.lisp::defun run-agent-view][=run-agent-view=]]) and the cheatsheet ([[file:../src/browser/fb-browser.lisp::defun open-cheatsheet][=open-cheatsheet=]]).
 
 ** 7.1 Two ways to be opened
 
@@ -679,8 +679,8 @@ under it. Rewriting every caller as a callback wasn't worth it, so there are two
 
 - *=open-overlay=* puts it up and returns at once: the Spotter, the cheatsheet, the
   source viewer. What they do (open a trail), they do themselves.
-- *[[file:../poc/morphic.lisp::defun run-overlay][=run-overlay=]]* puts it up and *waits* by turning the backend's own loop —
-  [[file:../initramfs/fb-browser.lisp::defun fb-cycle][=fb-cycle=]] in the guest, =host-cycle= on X11, installed as =*world-cycle*= — until
+- *[[file:../src/browser/morphic.lisp::defun run-overlay][=run-overlay=]]* puts it up and *waits* by turning the backend's own loop —
+  [[file:../src/browser/fb-browser.lisp::defun fb-cycle][=fb-cycle=]] in the guest, =host-cycle= on X11, installed as =*world-cycle*= — until
   the overlay closes. The same loop, not a copy: a terminal keeps printing behind a
   menu, the clock ticks behind the debugger, a web page's frames arrive. Squeak's modal
   dialogs wait the same way, looping =doOneCycle=. A restart invoked from the debugger
@@ -714,7 +714,7 @@ repair and the clock go on.
 ** 7.4 Before and after: one view built both ways
 
 The clipboard manager (=SuperL-h=) as a function with its own loop, before Morphic
-(=git show 198fe92:initramfs/fb-browser.lisp=, abridged):
+(=git show 198fe92:src/browser/fb-browser.lisp=, abridged):
 
 #+begin_src lisp
 (loop with dirty = t do
@@ -730,7 +730,7 @@ The view owned the poll, the input decoding and the redraw. While it was open th
 rest of the system stood still. Any change set =dirty=, and the whole screen was drawn
 and sent again.
 
-As an overlay ([[file:../poc/overlays.lisp::defclass clipboard-overlay][=clipboard-overlay=]], abridged):
+As an overlay ([[file:../src/browser/overlays.lisp::defclass clipboard-overlay][=clipboard-overlay=]], abridged):
 
 #+begin_src lisp
 (defclass clipboard-overlay (overlay) (query sel))
@@ -763,8 +763,8 @@ poll, each event to the morph on top, and a repair of just the card's rectangle.
 :CUSTOM_ID: stepping
 :END:
 
-The world keeps a deadline per stepping morph ([[file:../poc/morph.lisp::defun world-step][=world-step=]],
-[[file:../poc/morph.lisp::defun world-step-timeout][=world-step-timeout=]]: -1 when nothing steps). =morph-step-ms= is read afresh every
+The world keeps a deadline per stepping morph ([[file:../src/graphics/morph.lisp::defun world-step][=world-step=]],
+[[file:../src/graphics/morph.lisp::defun world-step-timeout][=world-step-timeout=]]: -1 when nothing steps). =morph-step-ms= is read afresh every
 turn, so a morph answers NIL the moment it has nothing to animate and the poll sleeps
 until input.
 
@@ -776,10 +776,10 @@ until input.
 | a live worker's view       | (its pipe)                      | its body (=damage-pane=)                                                                |
 | the agent's ASK view       | 66 ms while answering, 500 idle | itself (an overlay that steps)                                                          |
 
-- *Stage panes* step through [[file:../poc/morphic.lisp::defun step-stage-pane][=step-stage-pane=]], for any pane on screen, each stage with
+- *Stage panes* step through [[file:../src/browser/morphic.lisp::defun step-stage-pane][=step-stage-pane=]], for any pane on screen, each stage with
   its own last-tick time.
 - *Run panes* are stepped by whoever shows them (runs.lisp,
-  [[file:../initramfs/runs.lisp::defun run-pane-step-ms][=run-pane-step-ms=]], [[file:../initramfs/runs.lisp::defun step-run-panes][=step-run-panes=]]); =runs-timeout= only wakes the loop for a
+  [[file:../src/terminal/runs.lisp::defun run-pane-step-ms][=run-pane-step-ms=]], [[file:../src/terminal/runs.lisp::defun step-run-panes][=step-run-panes=]]); =runs-timeout= only wakes the loop for a
   stop awaiting its SIGKILL.
 - *Live workers* count every trail on screen as visible, windows included
   (=visible-trails=).
@@ -831,7 +831,7 @@ What the hand carries is a *subject*:
 It's let go by the button's release; by the next press, when picked up with a key (no
 button held, as the halo's Move carries a window); or by =SuperL-d= at the keyboard
 focus (=SuperL-S-d=: on the tab strip). =Esc= puts it back. The status line says what's
-carried and where it can go ([[file:../poc/shell.lisp::defun carrying-hints][=carrying-hints=]]); nothing is drawn beside the arrow,
+carried and where it can go ([[file:../src/browser/shell.lisp::defun carrying-hints][=carrying-hints=]]); nothing is drawn beside the arrow,
 so a carry costs no repair. Code: =start-carry=, =keyboard-pick-up=, =keyboard-drop=.
 
 ** 9.3 Dropping
@@ -840,13 +840,13 @@ so a carry costs no repair. Code: =start-carry=, =keyboard-pick-up=, =keyboard-d
 :END:
 
 The world asks the morph under the hand, then its owners, whether they take it
-([[file:../poc/morph.lisp::defgeneric accept-drop][=lol.morph:accept-drop=]], [[file:../poc/morph.lisp::defun world-drop][=world-drop=]]). Each answers T (taken; it says what it did),
+([[file:../src/graphics/morph.lisp::defgeneric accept-drop][=lol.morph:accept-drop=]], [[file:../src/graphics/morph.lisp::defun world-drop][=world-drop=]]). Each answers T (taken; it says what it did),
 a string (refused; the walk stops and the string is shown), or NIL (ask my owner).
 
 | dropped on                                                            | does                                                                                                                                                    |
 |-----------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------|
 | editable text (Workspace, source, a file, a pinned side)              | inserts a *readable reference* where it lands, one undoable edit; spaces added where it would run into a word                                           |
-| an inspector's field                                                  | sets it to the *value*, through the field's own setter with no confirmation — the path =C-c C-c= takes ([[file:../poc/shell.lisp::defun set-field-to][=set-field-to=]]); a field with no setter refuses |
+| an inspector's field                                                  | sets it to the *value*, through the field's own setter with no confirmation — the path =C-c C-c= takes ([[file:../src/browser/shell.lisp::defun set-field-to][=set-field-to=]]); a field with no setter refuses |
 | a terminal                                                            | types the reference into its program                                                                                                                    |
 | the tab strip                                                         | opens it as a new trail                                                                                                                                 |
 | any other pane (a breadcrumb, a read-only text), a window's title bar | drills it there, at the end of that trail, which gets the keys                                                                                          |
@@ -857,7 +857,7 @@ a string (refused; the walk stops and the string is shown), or NIL (ask my owner
 :CUSTOM_ID: subject-s-readings
 :END:
 
-A subject has two readings, and they agree ([[file:../poc/shell.lisp::defun drop-value][=drop-value=]], [[file:../poc/shell.lisp::defun drop-reference][=drop-reference=]]):
+A subject has two readings, and they agree ([[file:../src/browser/shell.lisp::defun drop-value][=drop-value=]], [[file:../src/browser/shell.lisp::defun drop-reference][=drop-reference=]]):
 
 - *As a VALUE*: a definition is its name, a file its path, an inspected value itself.
   A browser's handle on a view (a module, a cross-reference) is no value at all.
@@ -879,8 +879,8 @@ by a field or the tab strip.
 The core is backend-blind; each backend decodes its input into events, turns the
 world's cycle, and sends what the world repaired.
 
-- *The guest* ([[file:../initramfs/fb-browser.lisp::defun run-browser-fb][=run-browser-fb=]]): [[file:../initramfs/fb-browser.lisp::defun input-events][=input-events=]] decodes the keyboard's evdev, then the
-  console, then the pointers, in that order; one turn is [[file:../initramfs/fb-browser.lisp::defun fb-cycle][=fb-cycle=]]. The stall
+- *The guest* ([[file:../src/browser/fb-browser.lisp::defun run-browser-fb][=run-browser-fb=]]): [[file:../src/browser/fb-browser.lisp::defun input-events][=input-events=]] decodes the keyboard's evdev, then the
+  console, then the pointers, in that order; one turn is [[file:../src/browser/fb-browser.lisp::defun fb-cycle][=fb-cycle=]]. The stall
   watcher's =note-main-idle= / =note-main-busy= live in =poll-input-once=, and
   =*fb-services*= run every turn. The pointer stays the composited patch of
   [[file:framebuffer.org::#pointer-part-frame][framebuffer.org, The pointer is not part of the frame]].

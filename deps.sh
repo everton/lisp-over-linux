@@ -126,7 +126,7 @@ cmd_quicklisp() {
   say "Installing into $SRC/quicklisp/ and loading libraries.lisp's systems"
   SBCL_HOME="$HERE/sbcl/obj/sbcl-home" "$HERE/sbcl/src/runtime/sbcl" \
     --core "$HERE/sbcl/output/sbcl.core" --no-userinit --no-sysinit --non-interactive \
-    --load "$HERE/initramfs/quicklisp.lisp" \
+    --load "$HERE/src/image/quicklisp.lisp" \
     --eval "(install-quicklisp \"$dl/quicklisp.lisp\"
                                :dist-version (getf (read-library-manifest) :dist-version))"
 }

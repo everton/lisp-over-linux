@@ -5,8 +5,8 @@ Sibling docs: [[file:clipboard.org][clipboard.org]] (the kill ring =C-k= feeds, 
 [[file:code-browser.org::#workspace-scratch-buffer-editor][code-browser.org, The Workspace]] (the editor this runs in) ·
 [[file:input.org::#tty-enough][input.org, what the console sends]] (why some of paredit's keys have a second binding).
 
-Code: [[file:../poc/paredit.lisp][poc/paredit.lisp]] (package =LOL.PAREDIT=, pure) · the glue in
-[[file:../poc/shell.lisp::defun paredit-key][poc/shell.lisp]] (=paredit-key=, =paredit-apply=, =toggle-paredit=) · tests:
+Code: [[file:../src/editor/paredit.lisp][src/editor/paredit.lisp]] (package =LOL.PAREDIT=, pure) · the glue in
+[[file:../src/browser/shell.lisp::defun paredit-key][src/browser/shell.lisp]] (=paredit-key=, =paredit-apply=, =toggle-paredit=) · tests:
 [[file:../tests/host/paredit-test.lisp][tests/host/paredit-test.lisp]] (171 checks) and
 [[file:../tests/host/paredit-shell-test.lisp][tests/host/paredit-shell-test.lisp]] (37, through the real keys).
 
@@ -76,7 +76,7 @@ included: [[#known-limits][Known limits]]).
 
 =C-c (= in any editor — or the right-click menu's "Paredit: turn off" — switches it
 off everywhere, and back on. The state is saved in =~/.lol/settings= as =:paredit=
-(=t= or =nil=; [[file:../initramfs/settings.lisp][settings.lisp]]), so a boot starts the way you left it. A
+(=t= or =nil=; [[file:../src/system/settings.lisp][settings.lisp]]), so a boot starts the way you left it. A
 diskless boot, which has no settings file, starts with it on. For one lone paren,
 =C-q )= is quicker than turning it off.
 
@@ -94,10 +94,10 @@ string/ and the caret as an index into it, and answers with values —
 text view, the clipboard or keys, so every command is tested on strings written the
 way paredit's documentation writes them, with a =|= for the caret.
 
-The shell's half ([[file:../poc/shell.lisp::defun paredit-key][=paredit-key=]]) decides whether paredit acts in this pane,
+The shell's half ([[file:../src/browser/shell.lisp::defun paredit-key][=paredit-key=]]) decides whether paredit acts in this pane,
 maps the key to a command, turns the lines vector into the string (=tv-text-and-point=,
 already used by the Workspace verbs), and carries the answer out
-([[file:../poc/shell.lisp::defun paredit-apply][=paredit-apply=]]): a kill goes through =editor-kill=, so it lands in the
+([[file:../src/browser/shell.lisp::defun paredit-apply][=paredit-apply=]]): a kill goes through =editor-kill=, so it lands in the
 clipboard and consecutive =C-k= append, as every kill does.
 
 ** The scan: what is a paren
@@ -107,7 +107,7 @@ clipboard and consecutive =C-k= append, as every kill does.
 
 Every command first needs to know which characters are code. A =(= inside
 ="a (string"=, after =#\=, in a =;= comment or in a =#| … |#= block is not a paren.
-[[file:../poc/paredit.lisp::defun classify][=classify=]] walks the buffer once and gives each character a class (code, string
+[[file:../src/editor/paredit.lisp::defun classify][=classify=]] walks the buffer once and gives each character a class (code, string
 body, opening or closing quote, comment, character literal, escape) — an editor's
 syntax table, not the Lisp reader, so text that does not =READ= (a package that does
 not exist, half a form) is no obstacle. Everything else — the enclosing list, the
@@ -115,7 +115,7 @@ end of the next form, whether the caret is in a string — is a walk over those
 classes, counting only parens of class code.
 
 It scans the whole buffer on every key. Measured on the host: 1.0 ms for
-=poc/shell.lisp= (300 KB), and one slurp in the middle of it about the same; a
+=src/browser/shell.lisp= (300 KB), and one slurp in the middle of it about the same; a
 definition or a Workspace costs nothing noticeable.
 
 ** Back into lines, without repainting everything
@@ -133,8 +133,8 @@ it changed and no others.
 :END:
 
 Paredit re-indents what a slurp or a barf moved: the form that came in, the form
-that went out, or (at the =(= end) the whole list. [[file:../poc/paredit.lisp::defun reindent][=reindent=]] does the same over
-those lines, top to bottom, each line's column from [[file:../poc/paredit.lisp::defun line-indent][=line-indent=]] — a small
+that went out, or (at the =(= end) the whole list. [[file:../src/editor/paredit.lisp::defun reindent][=reindent=]] does the same over
+those lines, top to bottom, each line's column from [[file:../src/editor/paredit.lisp::defun line-indent][=line-indent=]] — a small
 indenter with the rules of Emacs's =common-lisp-indent-function= (=cl-indent.el=,
 the style SLIME uses and this repository is written in):
 
@@ -160,7 +160,7 @@ Emacs 30.2 gave for them (=lisp-mode=, =common-lisp-indent-function=,
 Emacs's plain =M-d= skips whatever is not a word and kills it with the word: on
 =▮(foo bar)= it takes =(foo=. Paredit's walks to the word first and starts the kill
 afresh each time it crosses into or out of a list, a string or a comment, so only
-what lies after the last crossing goes: =(▮ bar)=. [[file:../poc/paredit.lisp::defun forward-kill-word][=forward-kill-word=]] and
+what lies after the last crossing goes: =(▮ bar)=. [[file:../src/editor/paredit.lisp::defun forward-kill-word][=forward-kill-word=]] and
 =backward-kill-word= do the same; both go through =editor-kill=, so =M-d M-d=
 gathers one clipboard entry, as in Emacs.
 
@@ -174,7 +174,7 @@ back whole with no extra code here.
 
 =(= and ="= with a region wrap it (the quote escaping any =\= and ="= inside). A
 region that =DEL=, =Delete=, =C-d=, =C-w= or typing over would delete is checked
-first ([[file:../poc/paredit.lisp::defun region-balanced-p][=region-balanced-p=]]): if it holds half a list, or crosses a string's
+first ([[file:../src/editor/paredit.lisp::defun region-balanced-p][=region-balanced-p=]]): if it holds half a list, or crosses a string's
 edge, nothing happens and the status line says why. =)= ignores a region, as Emacs's
 paredit does.
 

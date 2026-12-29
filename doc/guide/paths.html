@@ -42,136 +42,136 @@ in a source pane and press <kbd>M-.</kbd> (walk 1 explains how that works). <kbd
 
 <h2 id="jump">1 · What happens when I press <kbd>M-.</kbd> on a symbol</h2>
 <ol class="stops">
-  <li><span class="where"><a class="ref" data-ref="initramfs/fb-browser.lisp#fb-read-key" href="../../initramfs/fb-browser.lisp"><code>fb-read-key</code><span class="loc">initramfs/fb-browser.lisp:183</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/fb-browser.lisp#fb-read-key" href="../../src/browser/fb-browser.lisp"><code>fb-read-key</code><span class="loc">src/browser/fb-browser.lisp:183</span></a></span>
     On the console, Alt-. (or Esc then .) arrives as the bytes <code>ESC .</code>. An ESC followed within 20 ms by a printable
     byte becomes that character with the Meta bit (8) set. A lone ESC becomes <code>:escape</code>, which the shell keeps as a
     "sticky" Meta for the next key.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/fb-browser.lisp#run-browser-fb" href="../../initramfs/fb-browser.lisp"><code>run-browser-fb</code><span class="loc">initramfs/fb-browser.lisp:1850</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/fb-browser.lisp#run-browser-fb" href="../../src/browser/fb-browser.lisp"><code>run-browser-fb</code><span class="loc">src/browser/fb-browser.lisp:1850</span></a></span>
     The loop ORs in the held modifiers from evdev and calls <code>browser-key</code>.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#browser-key" href="../../poc/shell.lisp"><code>browser-key</code><span class="loc">poc/shell.lisp:3240</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#browser-key" href="../../src/browser/shell.lisp"><code>browser-key</code><span class="loc">src/browser/shell.lisp:3240</span></a></span>
     The first real branch: Meta and <code>.</code> in a pane with a textview. It comes before the editing branch, or the
     "." would be typed into the buffer.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#jump-at-point" href="../../poc/shell.lisp"><code>jump-at-point</code><span class="loc">poc/shell.lisp:3551</span></a> →
-    <a class="ref" data-ref="poc/shell.lisp#token-at-point" href="../../poc/shell.lisp"><code>token-at-point</code><span class="loc">poc/shell.lisp:3528</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#jump-at-point" href="../../src/browser/shell.lisp"><code>jump-at-point</code><span class="loc">src/browser/shell.lisp:3551</span></a> →
+    <a class="ref" data-ref="src/browser/shell.lisp#token-at-point" href="../../src/browser/shell.lisp"><code>token-at-point</code><span class="loc">src/browser/shell.lisp:3528</span></a></span>
     Takes the token under the caret, or the one just before it, because the caret usually rests after a word. A token
-    is a run of non-delimiter characters (<a class="ref" data-ref="poc/shell.lisp#token-span" href="../../poc/shell.lisp"><code>token-span</code><span class="loc">poc/shell.lisp:3489</span></a>). There is no reader
+    is a run of non-delimiter characters (<a class="ref" data-ref="src/browser/shell.lisp#token-span" href="../../src/browser/shell.lisp"><code>token-span</code><span class="loc">src/browser/shell.lisp:3489</span></a>). There is no reader
     involved, so <code>pkg:name</code> and <code>*var*</code> both work.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#resolve-symbol" href="../../poc/shell.lisp"><code>resolve-symbol</code><span class="loc">poc/shell.lisp:3506</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#resolve-symbol" href="../../src/browser/shell.lisp"><code>resolve-symbol</code><span class="loc">src/browser/shell.lisp:3506</span></a></span>
     Finds an <em>existing</em> symbol: with a package prefix, in that package; otherwise CL-USER, then CL. It never interns,
-    so clicking a typo creates nothing. <a class="ref" data-ref="poc/shell.lisp#jumpable-p" href="../../poc/shell.lisp"><code>jumpable-p</code><span class="loc">poc/shell.lisp:3523</span></a> requires a function, a
+    so clicking a typo creates nothing. <a class="ref" data-ref="src/browser/shell.lisp#jumpable-p" href="../../src/browser/shell.lisp"><code>jumpable-p</code><span class="loc">src/browser/shell.lisp:3523</span></a> requires a function, a
     variable or a class.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#trail-push" href="../../poc/shell.lisp"><code>trail-push</code><span class="loc">poc/shell.lisp:374</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#trail-push" href="../../src/browser/shell.lisp"><code>trail-push</code><span class="loc">src/browser/shell.lisp:374</span></a></span>
     Pushes <code>(subj-defn sym)</code>. The jump is just a drill, so <kbd>C-g</kbd> undoes it.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/present.lisp#present@subj-defn" href="../../initramfs/present.lisp"><code>(present subj-defn)</code><span class="loc">initramfs/present.lisp:643</span></a></span>
-    Two outcomes. If the registry has the source (<a class="ref" data-ref="initramfs/registry.lisp#source-of" href="../../initramfs/registry.lisp"><code>source-of</code><span class="loc">initramfs/registry.lisp:302</span></a>), the view
+  <li><span class="where"><a class="ref" data-ref="src/browser/present.lisp#present@subj-defn" href="../../src/browser/present.lisp"><code>(present subj-defn)</code><span class="loc">src/browser/present.lisp:643</span></a></span>
+    Two outcomes. If the registry has the source (<a class="ref" data-ref="src/image/registry.lisp#source-of" href="../../src/image/registry.lisp"><code>source-of</code><span class="loc">src/image/registry.lisp:311</span></a>), the view
     is <code>:source</code> and editable. If not, it is a builtin, and
-    <a class="ref" data-ref="initramfs/registry.lisp#show-reference" href="../../initramfs/registry.lisp"><code>show-reference</code><span class="loc">initramfs/registry.lisp:346</span></a> prints what the image knows: kind, lambda list,
+    <a class="ref" data-ref="src/image/registry.lisp#show-reference" href="../../src/image/registry.lisp"><code>show-reference</code><span class="loc">src/image/registry.lisp:355</span></a> prints what the image knows: kind, lambda list,
     docstring. When SBCL's source tree is on the mounted disk, it also appends the real source text
-    (<a class="ref" data-ref="initramfs/sbcl-source.lisp#sbcl-definition-source" href="../../initramfs/sbcl-source.lisp"><code>sbcl-definition-source</code><span class="loc">initramfs/sbcl-source.lisp:237</span></a>), cut out of the file with a textual
+    (<a class="ref" data-ref="src/image/sbcl-source.lisp#sbcl-definition-source" href="../../src/image/sbcl-source.lisp"><code>sbcl-definition-source</code><span class="loc">src/image/sbcl-source.lisp:237</span></a>), cut out of the file with a textual
     scanner that never <code>READ</code>s SBCL's code.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#open-pane" href="../../poc/shell.lisp"><code>open-pane</code><span class="loc">poc/shell.lisp:261</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#open-pane" href="../../src/browser/shell.lisp"><code>open-pane</code><span class="loc">src/browser/shell.lisp:261</span></a></span>
     Wraps the text in a textview, focused only for <code>:source</code>. The loop redraws. <kbd>M-,</kbd> is the same path
-    ending in <code>(subj-xref :senders sym)</code> (<a class="ref" data-ref="poc/shell.lisp#senders-at-point" href="../../poc/shell.lisp"><code>senders-at-point</code><span class="loc">poc/shell.lisp:3563</span></a>), answered by
-    <code>sb-introspect:who-calls</code> (<a class="ref" data-ref="initramfs/registry.lisp#senders" href="../../initramfs/registry.lisp"><code>senders</code><span class="loc">initramfs/registry.lisp:450</span></a>).</li>
+    ending in <code>(subj-xref :senders sym)</code> (<a class="ref" data-ref="src/browser/shell.lisp#senders-at-point" href="../../src/browser/shell.lisp"><code>senders-at-point</code><span class="loc">src/browser/shell.lisp:3563</span></a>), answered by
+    <code>sb-introspect:who-calls</code> (<a class="ref" data-ref="src/image/registry.lisp#senders" href="../../src/image/registry.lisp"><code>senders</code><span class="loc">src/image/registry.lisp:459</span></a>).</li>
 </ol>
 
 <h2 id="doit">2 · How does the Workspace evaluate a form (<kbd>C-x C-e</kbd>)?</h2>
 <ol class="stops">
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#browser-key" href="../../poc/shell.lisp"><code>browser-key</code><span class="loc">poc/shell.lisp:3240</span></a></span>
-    The Workspace is an editor pane (<a class="ref" data-ref="poc/shell.lisp#editor-pane-p" href="../../poc/shell.lisp"><code>editor-pane-p</code><span class="loc">poc/shell.lisp:321</span></a>), so the key goes to
-    <a class="ref" data-ref="poc/shell.lisp#edit-pane-key" href="../../poc/shell.lisp"><code>edit-pane-key</code><span class="loc">poc/shell.lisp:3092</span></a>, which wraps every edit in an undo record.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#edit-pane-command" href="../../poc/shell.lisp"><code>edit-pane-command</code><span class="loc">poc/shell.lisp:3125</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#browser-key" href="../../src/browser/shell.lisp"><code>browser-key</code><span class="loc">src/browser/shell.lisp:3240</span></a></span>
+    The Workspace is an editor pane (<a class="ref" data-ref="src/browser/shell.lisp#editor-pane-p" href="../../src/browser/shell.lisp"><code>editor-pane-p</code><span class="loc">src/browser/shell.lisp:321</span></a>), so the key goes to
+    <a class="ref" data-ref="src/browser/shell.lisp#edit-pane-key" href="../../src/browser/shell.lisp"><code>edit-pane-key</code><span class="loc">src/browser/shell.lisp:3092</span></a>, which wraps every edit in an undo record.</li>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#edit-pane-command" href="../../src/browser/shell.lisp"><code>edit-pane-command</code><span class="loc">src/browser/shell.lisp:3125</span></a></span>
     <kbd>C-x</kbd> only sets <code>*pending-prefix*</code> to <code>:c-x</code> and returns. The next key, <kbd>C-e</kbd>, finds the
     prefix and calls <code>workspace-do-it</code>. This is how every chord works: a tiny state machine of one variable.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#form-before-point" href="../../poc/shell.lisp"><code>form-before-point</code><span class="loc">poc/shell.lisp:911</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#form-before-point" href="../../src/browser/shell.lisp"><code>form-before-point</code><span class="loc">src/browser/shell.lisp:911</span></a></span>
     Reads forms from the start of the buffer to the caret and keeps the last complete one. A fresh sentinel tells "read
     nothing" apart from "read <code>NIL</code>". A bare <code>nil</code> in the buffer once hid every form below it.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#ws-eval" href="../../poc/shell.lisp"><code>ws-eval</code><span class="loc">poc/shell.lisp:951</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#ws-eval" href="../../src/browser/shell.lisp"><code>ws-eval</code><span class="loc">src/browser/shell.lisp:951</span></a></span>
     <code>eval</code> with <code>*standard-output*</code> bound to a string stream, inside a <code>handler-case</code> on
     <code>serious-condition</code>. It returns success, value and output, and never signals.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#workspace-do-it" href="../../poc/shell.lisp"><code>workspace-do-it</code><span class="loc">poc/shell.lisp:1025</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#workspace-do-it" href="../../src/browser/shell.lisp"><code>workspace-do-it</code><span class="loc">src/browser/shell.lisp:1025</span></a></span>
     Writes <code>form =&gt; value</code> to <code>*browser-status*</code>. The redraw puts it in the status line
-    (<a class="ref" data-ref="poc/shell.lisp#draw-status-line" href="../../poc/shell.lisp"><code>draw-status-line</code><span class="loc">poc/shell.lisp:2050</span></a>). Print it, Inspect it and Debug it share steps 3 and 4
+    (<a class="ref" data-ref="src/browser/shell.lisp#draw-status-line" href="../../src/browser/shell.lisp"><code>draw-status-line</code><span class="loc">src/browser/shell.lisp:2050</span></a>). Print it, Inspect it and Debug it share steps 3 and 4
     and differ only here.</li>
 </ol>
 
 <h2 id="accept">3 · How does <kbd>C-c C-c</kbd> change the running image?</h2>
 <ol class="stops">
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#edit-pane-command" href="../../poc/shell.lisp"><code>edit-pane-command</code><span class="loc">poc/shell.lisp:3125</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#edit-pane-command" href="../../src/browser/shell.lisp"><code>edit-pane-command</code><span class="loc">src/browser/shell.lisp:3125</span></a></span>
     <kbd>C-c</kbd> then <kbd>C-c</kbd> in an editable pane calls <code>accept-pane</code>.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#accept-pane" href="../../poc/shell.lisp"><code>accept-pane</code><span class="loc">poc/shell.lisp:2984</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#accept-pane" href="../../src/browser/shell.lisp"><code>accept-pane</code><span class="loc">src/browser/shell.lisp:2984</span></a></span>
     A source pane gives the whole buffer, plus the name, kind and method label from
-    <a class="ref" data-ref="initramfs/present.lisp#accept-target" href="../../initramfs/present.lisp"><code>accept-target</code><span class="loc">initramfs/present.lisp:1027</span></a>. The Workspace gives only the form before point,
+    <a class="ref" data-ref="src/browser/present.lisp#accept-target" href="../../src/browser/present.lisp"><code>accept-target</code><span class="loc">src/browser/present.lisp:1027</span></a>. The Workspace gives only the form before point,
     and that form names itself.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/registry.lisp#accept-package" href="../../initramfs/registry.lisp"><code>accept-package</code><span class="loc">initramfs/registry.lisp:212</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/image/registry.lisp#accept-package" href="../../src/image/registry.lisp"><code>accept-package</code><span class="loc">src/image/registry.lisp:221</span></a></span>
     The text is read in the package its original was read in. Without this, an edit of a <code>lol.textview</code> function would
     silently define a CL-USER twin.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/registry.lisp#accept-source" href="../../initramfs/registry.lisp"><code>accept-source</code><span class="loc">initramfs/registry.lisp:247</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/image/registry.lisp#accept-source" href="../../src/image/registry.lisp"><code>accept-source</code><span class="loc">src/image/registry.lisp:256</span></a></span>
     <code>(eval form)</code> compiles the form and replaces the function object, so the next call runs the new code. Then the
     bookkeeping: the old text goes onto <code>defn-versions</code>, or a new DEFN is made with <code>born t</code>.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/present.lisp#present@subj-change-set" href="../../initramfs/present.lisp"><code>(present subj-change-set)</code><span class="loc">initramfs/present.lisp:1106</span></a></span>
-    The change set is <a class="ref" data-ref="initramfs/registry.lisp#changed-definitions" href="../../initramfs/registry.lisp"><code>changed-definitions</code><span class="loc">initramfs/registry.lisp:431</span></a>: every DEFN with versions or
+  <li><span class="where"><a class="ref" data-ref="src/browser/present.lisp#present@subj-change-set" href="../../src/browser/present.lisp"><code>(present subj-change-set)</code><span class="loc">src/browser/present.lisp:1106</span></a></span>
+    The change set is <a class="ref" data-ref="src/image/registry.lisp#changed-definitions" href="../../src/image/registry.lisp"><code>changed-definitions</code><span class="loc">src/image/registry.lisp:440</span></a>: every DEFN with versions or
     born. Find it with <kbd>SuperL</kbd>-<kbd>Space</kbd> "change set", or the supervisor menu's <code>c</code>.</li>
 </ol>
 
 <h2 id="preview">4 · How does a file preview get decoded?</h2>
 <p>Open the file manager (<kbd>SuperL</kbd>-<kbd>f</kbd>), select a PNG, and the right column shows it.</p>
 <ol class="stops">
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#expanded-columns" href="../../poc/shell.lisp"><code>expanded-columns</code><span class="loc">poc/shell.lisp:1924</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#expanded-columns" href="../../src/browser/shell.lisp"><code>expanded-columns</code><span class="loc">src/browser/shell.lisp:1924</span></a></span>
     The nav split: the selected row has a subject (<code>subj-file</code>), so the expanded pane's right column needs a
     preview — a pane too, the expanded pane's child morph.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#preview-for" href="../../poc/shell.lisp"><code>preview-for</code><span class="loc">poc/shell.lisp:1809</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#preview-for" href="../../src/browser/shell.lisp"><code>preview-for</code><span class="loc">src/browser/shell.lisp:1809</span></a></span>
     Each list pane caches its own preview pane and rebuilds it only when the selection moves:
     <code>(open-pane subject :preview t)</code>, which calls <code>present-preview</code>, not <code>present</code>.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/file-views.lisp#file-view" href="../../initramfs/file-views.lisp"><code>file-view</code><span class="loc">initramfs/file-views.lisp:667</span></a></span>
-    <code>lstat</code>s the path, follows a link, reads a capped prefix (<a class="ref" data-ref="initramfs/files.lisp#read-prefix" href="../../initramfs/files.lisp"><code>read-prefix</code><span class="loc">initramfs/files.lisp:603</span></a>)
-    and identifies the bytes by magic number (<a class="ref" data-ref="initramfs/file-views.lisp#sniff" href="../../initramfs/file-views.lisp"><code>sniff</code><span class="loc">initramfs/file-views.lisp:240</span></a>), not by extension.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/file-views.lisp#image-view" href="../../initramfs/file-views.lisp"><code>image-view</code><span class="loc">initramfs/file-views.lisp:585</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/files/file-views.lisp#file-view" href="../../src/files/file-views.lisp"><code>file-view</code><span class="loc">src/files/file-views.lisp:667</span></a></span>
+    <code>lstat</code>s the path, follows a link, reads a capped prefix (<a class="ref" data-ref="src/files/files.lisp#read-prefix" href="../../src/files/files.lisp"><code>read-prefix</code><span class="loc">src/files/files.lisp:603</span></a>)
+    and identifies the bytes by magic number (<a class="ref" data-ref="src/files/file-views.lisp#sniff" href="../../src/files/file-views.lisp"><code>sniff</code><span class="loc">src/files/file-views.lisp:240</span></a>), not by extension.</li>
+  <li><span class="where"><a class="ref" data-ref="src/files/file-views.lisp#image-view" href="../../src/files/file-views.lisp"><code>image-view</code><span class="loc">src/files/file-views.lisp:585</span></a></span>
     Finds the decoder <em>by name</em>: <code>(optional-fn "LOL.IMAGE" "DECODE-IMAGE")</code>. Without it, the preview still
     says the format and size. Previews have a smaller size cap than opening the file.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/image.lisp#decode-image" href="../../poc/image.lisp"><code>decode-image</code><span class="loc">poc/image.lisp:1408</span></a></span>
-    Dispatches on the format. PNG goes to <a class="ref" data-ref="poc/image.lisp#decode-png" href="../../poc/image.lisp"><code>decode-png</code><span class="loc">poc/image.lisp:275</span></a>, pure Lisp on top of
-    <code>lol.inflate</code>. JPEG, PSD and HDR go to <a class="ref" data-ref="poc/image.lisp#decode-stbi" href="../../poc/image.lisp"><code>decode-stbi</code><span class="loc">poc/image.lisp:869</span></a>, which loads
-    <code>/usr/lib/lol/libstbi.so</code> the first time it is needed (<a class="ref" data-ref="poc/image.lisp#stbi-available-p" href="../../poc/image.lisp"><code>stbi-available-p</code><span class="loc">poc/image.lisp:846</span></a>).
+  <li><span class="where"><a class="ref" data-ref="src/formats/image.lisp#decode-image" href="../../src/formats/image.lisp"><code>decode-image</code><span class="loc">src/formats/image.lisp:1409</span></a></span>
+    Dispatches on the format. PNG goes to <a class="ref" data-ref="src/formats/image.lisp#decode-png" href="../../src/formats/image.lisp"><code>decode-png</code><span class="loc">src/formats/image.lisp:275</span></a>, pure Lisp on top of
+    <code>lol.inflate</code>. JPEG, PSD and HDR go to <a class="ref" data-ref="src/formats/image.lisp#decode-stbi" href="../../src/formats/image.lisp"><code>decode-stbi</code><span class="loc">src/formats/image.lisp:870</span></a>, which loads
+    <code>/usr/lib/lol/libstbi.so</code> the first time it is needed (<a class="ref" data-ref="src/formats/image.lisp#stbi-available-p" href="../../src/formats/image.lisp"><code>stbi-available-p</code><span class="loc">src/formats/image.lisp:847</span></a>).
     Either way the result is <code>#x00RRGGBB</code> words, the canvas's own format. It never signals.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#draw-image-body" href="../../poc/shell.lisp"><code>draw-image-body</code><span class="loc">poc/shell.lisp:1871</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#draw-image-body" href="../../src/browser/shell.lisp"><code>draw-image-body</code><span class="loc">src/browser/shell.lisp:1871</span></a></span>
     The view's kind is <code>:image</code> and its data holds the pixels. The shell fits them to the pane
-    (<a class="ref" data-ref="poc/shell.lisp#scaled-pixels" href="../../poc/shell.lisp"><code>scaled-pixels</code><span class="loc">poc/shell.lisp:1849</span></a>, using <code>lol.image:scale-to-fit</code> when that package is
+    (<a class="ref" data-ref="src/browser/shell.lisp#scaled-pixels" href="../../src/browser/shell.lisp"><code>scaled-pixels</code><span class="loc">src/browser/shell.lisp:1849</span></a>, using <code>lol.image:scale-to-fit</code> when that package is
     loaded) and copies them into the canvas. Why JPEG is C and the rest is Lisp: <a href="../previews.org">previews.org</a>.</li>
 </ol>
 
 <h2 id="spotter">5 · How does the Spotter find something?</h2>
 <ol class="stops">
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#browser-key" href="../../poc/shell.lisp"><code>browser-key</code><span class="loc">poc/shell.lisp:3240</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#browser-key" href="../../src/browser/shell.lisp"><code>browser-key</code><span class="loc">src/browser/shell.lisp:3240</span></a></span>
     <kbd>SuperL</kbd>-<kbd>Space</kbd>: the Super branch calls <code>open-spotter</code> through <code>funcall</code> and
-    <code>fboundp</code>, because the shell loads before <code>poc/overlays.lisp</code>.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/overlays.lisp#open-spotter" href="../../poc/overlays.lisp"><code>open-spotter</code><span class="loc">poc/overlays.lisp:65</span></a></span>
+    <code>fboundp</code>, because the shell loads before <code>src/browser/overlays.lisp</code>.</li>
+  <li><span class="where"><a class="ref" data-ref="src/browser/overlays.lisp#open-spotter" href="../../src/browser/overlays.lisp"><code>open-spotter</code><span class="loc">src/browser/overlays.lisp:65</span></a></span>
     An overlay: a morph on top of the world, which routes every key to it while it is up. It collects candidates once and
     re-filters on each keystroke; everything behind it keeps running.</li>
-  <li><span class="where"><a class="ref" data-ref="initramfs/present.lisp#spotter-candidates" href="../../initramfs/present.lisp"><code>spotter-candidates</code><span class="loc">initramfs/present.lisp:252</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/present.lisp#spotter-candidates" href="../../src/browser/present.lisp"><code>spotter-candidates</code><span class="loc">src/browser/present.lisp:252</span></a></span>
     Surfaces, every module, every package, every registry name (a generic function opens its own view), plus whatever the
-    functions on <a class="ref" data-ref="initramfs/present.lisp#*spotter-sources*" href="../../initramfs/present.lisp"><code>*spotter-sources*</code><span class="loc">initramfs/present.lisp:361</span></a> add. The tour is added there
-    (<a class="ref" data-ref="initramfs/tour.lisp#&quot;(pushnew (lambda ()&quot;" data-label="tour's source" href="../../initramfs/tour.lisp"><code>tour's source</code><span class="loc">initramfs/tour.lisp:154</span></a>).</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#spotter-results" href="../../poc/shell.lisp"><code>spotter-results</code><span class="loc">poc/shell.lisp:2178</span></a> →
-    <a class="ref" data-ref="initramfs/present.lisp#spotter-filter" href="../../initramfs/present.lisp"><code>spotter-filter</code><span class="loc">initramfs/present.lisp:393</span></a></span>
+    functions on <a class="ref" data-ref="src/browser/present.lisp#*spotter-sources*" href="../../src/browser/present.lisp"><code>*spotter-sources*</code><span class="loc">src/browser/present.lisp:361</span></a> add. The tour is added there
+    (<a class="ref" data-ref="src/browser/tour.lisp#&quot;(pushnew (lambda ()&quot;" data-label="tour's source" href="../../src/browser/tour.lisp"><code>tour's source</code><span class="loc">src/browser/tour.lisp:148</span></a>).</li>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#spotter-results" href="../../src/browser/shell.lisp"><code>spotter-results</code><span class="loc">src/browser/shell.lisp:2178</span></a> →
+    <a class="ref" data-ref="src/browser/present.lisp#spotter-filter" href="../../src/browser/present.lisp"><code>spotter-filter</code><span class="loc">src/browser/present.lisp:393</span></a></span>
     A query that looks like a path completes a folder instead. Otherwise matches are ranked exact &lt; prefix &lt; word
-    boundary &lt; subsequence (<a class="ref" data-ref="initramfs/present.lisp#spotter-score" href="../../initramfs/present.lisp"><code>spotter-score</code><span class="loc">initramfs/present.lisp:241</span></a>), then banded into groups.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#draw-spotter-card" href="../../poc/shell.lisp"><code>draw-spotter-card</code><span class="loc">poc/shell.lisp:2240</span></a></span>
+    boundary &lt; subsequence (<a class="ref" data-ref="src/browser/present.lisp#spotter-score" href="../../src/browser/present.lisp"><code>spotter-score</code><span class="loc">src/browser/present.lisp:241</span></a>), then banded into groups.</li>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#draw-spotter-card" href="../../src/browser/shell.lisp"><code>draw-spotter-card</code><span class="loc">src/browser/shell.lisp:2240</span></a></span>
     The drawing lives in the shell, so <code>render-frame --spotter</code> can draw it on the host. <kbd>Enter</kbd> calls
     <code>new-trail</code>, which opens a new tab.</li>
 </ol>
 
 <h2 id="halo">6 · "Who drew this pixel?" — the halo</h2>
 <ol class="stops">
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#pane-middle-click" href="../../poc/shell.lisp"><code>pane-middle-click</code><span class="loc">poc/shell.lisp:4557</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#pane-middle-click" href="../../src/browser/shell.lisp"><code>pane-middle-click</code><span class="loc">src/browser/shell.lisp:4557</span></a></span>
     A middle click (or Alt-click) in text you can edit pastes PRIMARY. Anywhere else it opens the halo.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/morphic.lisp#halo-layers" href="../../poc/morphic.lisp"><code>halo-layers</code><span class="loc">poc/morphic.lisp:1704</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/morphic.lisp#halo-layers" href="../../src/browser/morphic.lisp"><code>halo-layers</code><span class="loc">src/browser/morphic.lisp:1704</span></a></span>
     Every thing on screen is a morph that draws itself, so "who drew this pixel" is the morph tree: the thing the
     pointer is on (a word, a row), then each morph from the deepest under the point out — the text view in the pane,
     the pane, what it shows, its trail area, the shell or the window — each offering itself and its drawing functions.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/shell.lisp#halo-entries" href="../../poc/shell.lisp"><code>halo-entries</code><span class="loc">poc/shell.lisp:4336</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/shell.lisp#halo-entries" href="../../src/browser/shell.lisp"><code>halo-entries</code><span class="loc">src/browser/shell.lisp:4336</span></a></span>
     The handles: Inspect the object, Code (the function that drew it), Source, and so on. Each one is a command.</li>
-  <li><span class="where"><a class="ref" data-ref="poc/overlays.lisp#run-chooser" href="../../poc/overlays.lisp"><code>run-chooser</code><span class="loc">poc/overlays.lisp:152</span></a></span>
+  <li><span class="where"><a class="ref" data-ref="src/browser/overlays.lisp#run-chooser" href="../../src/browser/overlays.lisp"><code>run-chooser</code><span class="loc">src/browser/overlays.lisp:152</span></a></span>
     The chooser overlay draws the halo and waits for the pick by turning the environment's own loop; the caller runs the
     chosen handle. Try it on the host with
     <code>render-frame.lisp modules --halo 300,200</code>.</li>

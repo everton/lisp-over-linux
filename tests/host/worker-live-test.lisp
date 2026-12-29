@@ -3,7 +3,7 @@
 ;;;;     sbcl --script tests/host/worker-live-test.lisp      ; exits non-zero on a failure
 ;;;;
 ;;;; There is no /sbin/lisp on the host, so SPAWN-LIVE-WORKER's child is a THREAD
-;;;; speaking the protocol over two real pipes (initramfs/worker-live.lisp). That
+;;;; speaking the protocol over two real pipes (src/browser/worker-live.lisp). That
 ;;;; exercises everything but the fork: framing, handles, interning, invalidation,
 ;;;; the one-invalidate-per-handle rule, pane refresh through the service's :RUN, and
 ;;;; a child that goes away. check-worker.lisp boots the image for the real process.
@@ -17,15 +17,15 @@
 (let ((*load-verbose* nil) (*load-print* nil))
   (handler-bind ((warning #'muffle-warning))
     (load (merge-pathnames "tests/support/host-logging.lisp" *root-dir*))   ; web-cdp.lisp logs (session-log.lisp)
-    (load (merge-pathnames "initramfs/registry.lisp" *root-dir*))
-    (dolist (m '("initramfs/sbcl-source.lisp" "initramfs/model.lisp" "initramfs/present.lisp"
-                 "initramfs/examples.lisp" "initramfs/stage.lisp" "initramfs/worker.lisp"
-                 "poc/ttf.lisp" "poc/canvas.lisp" "poc/textview.lisp" "poc/widgets.lisp" "poc/morph.lisp"
-                 "initramfs/ansi.lisp" "initramfs/line-editor.lisp" "poc/clipboard.lisp" "poc/paredit.lisp"
-                 "initramfs/sysinfo.lisp" "poc/inflate.lisp" "poc/image.lisp"
-                 "initramfs/files.lisp" "initramfs/file-views.lisp"
-                 "poc/shell.lisp" "initramfs/web-cdp.lisp"
-                 "initramfs/worker-live.lisp" "initramfs/sandbox.lisp"))
+    (load (merge-pathnames "src/image/registry.lisp" *root-dir*))
+    (dolist (m '("src/image/sbcl-source.lisp" "src/image/model.lisp" "src/browser/present.lisp"
+                 "src/browser/examples.lisp" "src/browser/stage.lisp" "src/browser/worker.lisp"
+                 "src/graphics/ttf.lisp" "src/graphics/canvas.lisp" "src/graphics/textview.lisp" "src/graphics/widgets.lisp" "src/graphics/morph.lisp"
+                 "src/editor/ansi.lisp" "src/editor/line-editor.lisp" "src/editor/clipboard.lisp" "src/editor/paredit.lisp"
+                 "src/system/sysinfo.lisp" "src/formats/inflate.lisp" "src/formats/image.lisp"
+                 "src/files/files.lisp" "src/files/file-views.lisp"
+                 "src/browser/shell.lisp" "src/web/web-cdp.lisp"
+                 "src/browser/worker-live.lisp" "src/image/sandbox.lisp"))
       (funcall 'load-recording (merge-pathnames m *root-dir*)))))
 
 (in-package :cl-user)

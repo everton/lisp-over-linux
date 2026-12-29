@@ -2,13 +2,13 @@
 ;;;;
 ;;;;   sbcl --script tests/host/web-test.lisp [-o DIR]
 ;;;;
-;;;; Loads the real stack (as tools/render-frame.lisp does) plus initramfs/web-cdp.lisp
-;;;; and initramfs/web.lisp, starts the host's /usr/bin/google-chrome exactly the way
+;;;; Loads the real stack (as tools/render-frame.lisp does) plus src/web/web-cdp.lisp
+;;;; and src/web/web.lisp, starts the host's /usr/bin/google-chrome exactly the way
 ;;;; the image does (headless, DevTools on a pipe), and drives a web tab through the
 ;;;; SHELL's own entry points — BROWSER-CLICK, BROWSER-KEY, BROWSER-SCROLL — the ones
 ;;;; the framebuffer loop calls. Every assertion reads the PAGE's own state back over
 ;;;; CDP (Runtime.evaluate), never pixels; the frames are written as PPMs to DIR
-;;;; (default poc/out/web-*.ppm) so a person can look at them too.
+;;;; (default build/web-*.ppm) so a person can look at them too.
 ;;;;
 ;;;; The guest twin is check-web.lisp, which does the same inside QEMU with Chrome in
 ;;;; a container. This one is the fast loop: about ten seconds.
@@ -24,16 +24,16 @@
 (let ((*load-verbose* nil) (*load-print* nil))
   (handler-bind ((warning #'muffle-warning))
     (load (merge-pathnames "tests/support/host-logging.lisp" *root-dir*))   ; web-cdp.lisp logs (session-log.lisp)
-    (load (merge-pathnames "initramfs/registry.lisp" *root-dir*))
-    (dolist (m '("initramfs/lol-home.lisp" "initramfs/sbcl-source.lisp" "initramfs/model.lisp" "initramfs/present.lisp"
-                 "initramfs/examples.lisp" "initramfs/stage.lisp"
-                 "poc/ttf.lisp" "poc/canvas.lisp" "poc/textview.lisp" "poc/widgets.lisp" "poc/morph.lisp"
-                 "initramfs/ansi.lisp" "initramfs/line-editor.lisp" "poc/clipboard.lisp" "poc/paredit.lisp"
-                 "initramfs/sysinfo.lisp" "poc/inflate.lisp" "poc/image.lisp"
-                 "initramfs/files.lisp" "initramfs/file-views.lisp"
-                 "poc/shell.lisp" "poc/file-manager.lisp" "initramfs/runs.lisp"
-                 "poc/morphic.lisp"     ; the desk: what is on screen is morphs in a world
-                 "initramfs/web-cdp.lisp" "initramfs/web.lisp"))
+    (load (merge-pathnames "src/image/registry.lisp" *root-dir*))
+    (dolist (m '("src/system/lol-home.lisp" "src/image/sbcl-source.lisp" "src/image/model.lisp" "src/browser/present.lisp"
+                 "src/browser/examples.lisp" "src/browser/stage.lisp"
+                 "src/graphics/ttf.lisp" "src/graphics/canvas.lisp" "src/graphics/textview.lisp" "src/graphics/widgets.lisp" "src/graphics/morph.lisp"
+                 "src/editor/ansi.lisp" "src/editor/line-editor.lisp" "src/editor/clipboard.lisp" "src/editor/paredit.lisp"
+                 "src/system/sysinfo.lisp" "src/formats/inflate.lisp" "src/formats/image.lisp"
+                 "src/files/files.lisp" "src/files/file-views.lisp"
+                 "src/browser/shell.lisp" "src/files/file-manager.lisp" "src/terminal/runs.lisp"
+                 "src/browser/morphic.lisp"     ; the desk: what is on screen is morphs in a world
+                 "src/web/web-cdp.lisp" "src/web/web.lisp"))
       (funcall 'load-recording (merge-pathnames m *root-dir*)))))
 
 (in-package :cl-user)
@@ -42,7 +42,7 @@
   (let ((i (position "-o" sb-ext:*posix-argv* :test #'string=)))
     (if i
         (string-right-trim "/" (nth (1+ i) sb-ext:*posix-argv*))
-        (namestring (merge-pathnames "poc/out" *root-dir*)))))
+        (namestring (merge-pathnames "build" *root-dir*)))))
 
 (defparameter *w* 1280)
 (defparameter *h* 800)
@@ -641,7 +641,7 @@ function pixel(x, y){
   (setf *web-profile* (format nil "/tmp/lol-web-test-prof-~d" (sb-posix:getpid)))
   ;; downloads go to $HOME/Downloads: a scratch HOME, so a test never writes the real one
   (sb-posix:setenv "HOME" (format nil "/tmp/lol-web-test-home-~d" (sb-posix:getpid)) 1)
-  (set-browser-font (lol.canvas:load-font (namestring (merge-pathnames "poc/cozette.lolf" *root-dir*))))
+  (set-browser-font (lol.canvas:load-font (namestring (merge-pathnames "initramfs/cozette.lolf" *root-dir*))))
   (open-environment (subj-workspace))
   (setf *world* (make-desk *w* *h*))
   (format t "~&web pane, host Chrome (~a)~%" *web-chrome-binary*)

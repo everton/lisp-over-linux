@@ -35,8 +35,8 @@
 (defvar *here* (make-pathname :name nil :type nil :defaults *load-truename*))
 (load (merge-pathnames "../support/host-logging.lisp" *here*))   ; the modules log (session-log.lisp)
 (handler-bind ((warning #'muffle-warning))
-  (dolist (f '("net" "dhcp"))
-    (load (merge-pathnames (format nil "../../initramfs/~a.lisp" f) *here*))))
+  (dolist (f '("net/net" "net/dhcp"))
+    (load (merge-pathnames (format nil "../../src/~a.lisp" f) *here*))))
 
 (defun sh (fmt &rest args)
   (let ((cmd (apply #'format nil fmt args)))

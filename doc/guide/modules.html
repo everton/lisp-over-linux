@@ -55,7 +55,7 @@
 <!-- nav:end -->
 <main>
 <h1>The module map</h1>
-<p class="lede">Every <code>initramfs/*.lisp</code> and <code>poc/*.lisp</code> module, grouped into layers.
+<p class="lede">Every <code>src/**/*.lisp</code> module (and the runners in <code>host/</code>), grouped into layers.
 The edges are <em>derived from the code</em>: a module uses another when it mentions a name the other one
 defines. Click a module to see what it uses and what uses it.</p>
 
@@ -76,7 +76,7 @@ script (<code>+layers+</code>). That table is a judgement call. The edges are no
 <figure>
 <svg id="map" viewBox="0 0 960 700" role="img" aria-label="Module dependency map, layered from the framebuffer runtime at the top down to the kernel interface, with host-only tools at the bottom."></svg>
 <figcaption id="mapcap">Layers from top to bottom. A module mostly uses modules in the layers below it. The
-exceptions are the interesting part: click <code>poc/shell.lisp</code> and look for the dashed edges up to
+exceptions are the interesting part: click <code>src/browser/shell.lisp</code> and look for the dashed edges up to
 <code>fb-browser.lisp</code> and <code>file-manager.lisp</code>.</figcaption>
 </figure>
 <div id="detail"><p class="dim">Select a module above.</p></div>
@@ -92,7 +92,7 @@ exceptions are the interesting part: click <code>poc/shell.lisp</code> and look 
   <li><strong>The spine</strong> runs <code>registry → model → present → shell → fb-browser → supervisor</code>.
     Read those six files in that order and you know how the environment works.</li>
   <li><strong>The toolkit knows nothing about Lisp.</strong> <code>canvas</code>, <code>widgets</code> and <code>textview</code> do
-    not use <code>present</code>. The shell adapts between them (<a class="ref" data-ref="poc/shell.lisp#item-&gt;row" href="../../poc/shell.lisp"><code>item-&gt;row</code><span class="loc">poc/shell.lisp:1111</span></a>
+    not use <code>present</code>. The shell adapts between them (<a class="ref" data-ref="src/browser/shell.lisp#item-&gt;row" href="../../src/browser/shell.lisp"><code>item-&gt;row</code><span class="loc">src/browser/shell.lisp:1111</span></a>
     converts a protocol <code>item</code> into a widget <code>row</code>). That is why the same widgets draw a package,
     the Spotter and the debugger's restarts.</li>
   <li><strong>The protocol does not know about pixels.</strong> <code>present.lisp</code> uses only <code>model</code> and
@@ -148,7 +148,7 @@ exceptions are the interesting part: click <code>poc/shell.lisp</code> and look 
       g.dataset.file = m.file;
       el("rect", { x: x, y: yy, width: boxW, height: boxH, rx: 5, "class": "k-" + layerKeys[li] }, g);
       var tx = el("text", { x: x + 8, y: yy + 19 }, g);
-      tx.textContent = (m.file.indexOf("poc/") === 0 ? "poc/" : "") + base(m.file);
+      tx.textContent = (m.file.indexOf("host/") === 0 ? "host/" : "") + base(m.file);
       var tt = el("title", {}, g); tt.textContent = m.file + " — " + m.role;
     });
     y += h + 8;
@@ -207,7 +207,7 @@ exceptions are the interesting part: click <code>poc/shell.lisp</code> and look 
   document.getElementById("showall").addEventListener("change", function () {
     var s = document.querySelector("#map .mod.sel"); if (s) select(s.dataset.file); else { clear(); drawFaint(); }
   });
-  select("poc/shell.lisp");
+  select("src/browser/shell.lisp");
 
   // the table
   var tb = document.querySelector("#modtable tbody");

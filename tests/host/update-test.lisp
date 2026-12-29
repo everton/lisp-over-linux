@@ -1,5 +1,5 @@
 ;;;; update-test.lisp — host test of updating the image from inside it
-;;;; (initramfs/update.lisp, process.lisp's restart half, and preinit.c's
+;;;; (src/system/update.lisp, process.lisp's restart half, and preinit.c's
 ;;;; ROOTD_SIG_INSTALL — doc/sbcl-init.org, "Updating from inside").
 ;;;;
 ;;;;   sbcl --script tests/host/update-test.lisp
@@ -26,8 +26,8 @@
 (defvar *here* (make-pathname :name nil :type nil :defaults *load-truename*))
 (load (merge-pathnames "../support/host-logging.lisp" *here*))   ; the modules log (session-log.lisp)
 (handler-bind ((warning #'muffle-warning))
-  (dolist (f '("lol-home" "files" "settings" "process" "update"))
-    (load (merge-pathnames (format nil "../../initramfs/~a.lisp" f) *here*))))
+  (dolist (f '("system/lol-home" "files/files" "system/settings" "system/process" "system/update"))
+    (load (merge-pathnames (format nil "../../src/~a.lisp" f) *here*))))
 
 (sb-alien:define-alien-routine ("setenv" %setenv) sb-alien:int
   (name sb-alien:c-string) (value sb-alien:c-string) (overwrite sb-alien:int))
