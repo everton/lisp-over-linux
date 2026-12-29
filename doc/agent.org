@@ -53,6 +53,8 @@ All six are in =LISP_SOURCES=, loaded after the shell (line counts at tag #32).
   handshake, with the guest speaking plain HTTP to it. Never built: HTTPS arrived first
   through the host's own libssl ([[#https-through-http-request][HTTPS through =http-request=]]). It would also have had to be addressed as
   SLIRP's =10.0.2.2=, which exists under QEMU and nowhere else.
+- *An external agent over ACP*, the protocol editors use to drive coding agents. It would
+  move the loop and the tools out of the image: [[file:acp.org][acp.org]].
 - *TLS 1.3 in Lisp.* Removes the host dependency; scoped but not built ([[#tls-1-3-lisp][TLS 1.3 in Lisp — not built]]).
 
 The client itself — HTTP, JSON, SSE, the protocol, the tool loop — is ordinary,

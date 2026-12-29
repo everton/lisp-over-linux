@@ -1,0 +1,130 @@
+#+TITLE: Why the agent doesn't use ACP
+#+STARTUP: showall
+
+The Agent Client Protocol (ACP) is a standard way for an editor to talk to a coding
+agent. The environment has an agent ([[file:agent.org][agent.org]]) and doesn't use ACP: its client calls the
+Messages API directly, from Lisp, inside the image. This page says what ACP is, why it
+isn't used, what the direct client gains and costs, and what would change the decision.
+
+Status: *decided; nothing to build.* Facts about ACP were checked against its
+specification, versions 1 and 2, in December 2026.
+
+* 1. What ACP is
+:PROPERTIES:
+:CUSTOM_ID: what
+:END:
+
+ACP plays the role for coding agents that the Language Server Protocol plays for
+languages: an editor that speaks it can use any agent that speaks it. There are two
+parties:
+
+- The *client* is the user interface. It starts the agent, sends prompts, shows progress
+  and answers permission requests.
+- The *agent* is a separate program, usually a subprocess of the client. It owns the
+  model, the loop and the tools.
+
+They exchange JSON-RPC 2.0 messages (a request has an =id= and gets a result or an error;
+a notification gets no answer) over the agent's stdin and stdout. A turn is a
+=session/prompt= request, a stream of =session/update= notifications, and a stop reason.
+
+ACP *doesn't replace the Messages API*. It sits one level above it: the agent at the far
+end still has to call a model.
+
+#+begin_example
+  here       pane ── agent.lisp ──────────────HTTPS──▶ Messages API
+                     (loop and tools, in the image)
+
+  with ACP   pane ── ACP client ──JSON-RPC──▶ agent process ──HTTPS──▶ model API
+                                              (loop and tools, outside the image)
+#+end_example
+
+MCP, the Model Context Protocol, is a third thing: it gives an agent extra *tools*. An
+ACP client can name MCP servers for the agent to connect to when it opens a session.
+
+* 2. Why it isn't used
+:PROPERTIES:
+:CUSTOM_ID: why
+:END:
+
+- *It solves a problem the environment doesn't have.* ACP saves writing one integration
+  per editor–agent pair. Here there is one environment and one agent, in one process.
+- *It would move the loop out of the image.* In ACP the agent runs the tool calls. The
+  tools that matter here are Lisp functions over live objects, so an external agent would
+  need them exported again, through an MCP server.
+- *It adds a userland.* An external agent is another program with its own runtime. It
+  would live in a container ([[file:containers.org][containers.org]]), which needs the host's disk; the image itself
+  has no shell and no Node.
+- *It hides the part worth reading.* The request, the stream, the retries and the tool
+  loop are the subject of [[file:agent.org][agent.org]]. Behind ACP they belong to somebody else's program, and
+  what is left to write is message plumbing.
+
+* 3. What the direct client gains
+:PROPERTIES:
+:CUSTOM_ID: gains
+:END:
+
+| Advantage                    | How                                                                                                                                                       |
+|------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Tools are function calls     | =lisp-source=, =lisp-senders= and =lisp-accept= call the registry the browser uses; no export, no second process ([[file:agent.org::#tools][The tools]])                             |
+| Answers are objects          | a tool call keeps its subject, so =C-c C-o= opens the live view behind a claim ([[file:agent.org::#do-know-keystroke]["How do you know that?" is one keystroke]])                          |
+| The gate can't be skipped    | every call goes through =execute-tool-call=, and under =:ask=, the default, a gated one signals a condition with restarts ([[file:agent.org::#gating-writes][Gating writes]])                                    |
+| It works inside the debugger | =ASK= is a restart that hands over the condition, the stack and the locals ([[file:agent.org::#debugger-where-converges][The debugger — where it converges]])                                        |
+| The request is ours          | prompt caching, thinking, retries and cost are ordinary definitions ([[file:agent.org::#conversation-protocol][The conversation and the protocol]])                                            |
+| Failures are explained       | a preflight checks route, lease, DNS, key and OpenSSL, and each failure says what to do ([[file:agent.org::#failure-reporting][Failure reporting]])                                   |
+| It can be changed while used | the client is in the registry: browse it, edit it, =C-c C-c=                                                                                              |
+| Little to depend on          | sockets, JSON, SSE and HTTP are Lisp in the image; only TLS comes from the host ([[file:agent.org::#https-through-http-request][HTTPS through =http-request=]])                         |
+
+The gate deserves a note. The specification says an ACP agent /may/ ask permission before
+running a tool, so whether a write is gated is up to the agent. Here the code that asks and
+the code that runs the tool are the same path.
+
+* 4. What it costs
+:PROPERTIES:
+:CUSTOM_ID: costs
+:END:
+
+- *One API.* The client speaks the Messages API and nothing else. Another provider means
+  another client.
+- *We keep up ourselves.* A new API feature arrives when somebody writes it.
+- *Less able in ordinary repositories.* It has file tools and a gated =container-run=, but
+  not the search, diff and test workflow of a dedicated coding agent.
+- *An API key.* It authenticates with a key ([[file:agent.org::#key][The key]]), not a subscription login.
+
+The third cost already has an answer: a coding agent with a terminal interface, such as the
+=claude= CLI, runs in a terminal pane ([[file:terminal.org][terminal.org]]) as an ordinary program. That needs no
+protocol. It sees the checkout's files, not the live image.
+
+* 5. What would change the decision
+:PROPERTIES:
+:CUSTOM_ID: reconsider
+:END:
+
+| If the wish is…                                                 | then…                                                        |
+|-----------------------------------------------------------------+--------------------------------------------------------------|
+| an external agent that can query and edit the live image         | an MCP server over the existing tools; ACP isn't needed      |
+| external agents in native conversation panes, not a terminal     | an ACP client, *beside* the direct one                       |
+| the environment's agent used from another editor                 | the agent side of ACP, over the same turn loop               |
+
+Much of an ACP client exists already: JSON ([[file:../initramfs/json.lisp][=json.lisp=]]), a child process whose pipe wakes the
+poll loop ([[file:processes.org::#live-worker-handles-pipe][processes.org]]), conversation panes and the approval chooser. The new work would
+be the JSON-RPC layer, sessions, and the MCP server without which the agent couldn't see
+the image.
+
+* 6. Pitfalls
+:PROPERTIES:
+:CUSTOM_ID: pitfalls
+:END:
+
+- *Version 2 drops the client's file and terminal methods.* Version 1 lets the agent call
+  =fs/read_text_file=, =fs/write_text_file= and =terminal/*= on the client, which looks like
+  a cheap way to lend it the environment. Version 2 (in Preview) removes them and points to
+  MCP servers instead, so a design shouldn't rest on them.
+- *ACP doesn't settle billing.* It carries an authentication step, but which credentials an
+  agent accepts, and on what terms, is between the user and the agent's vendor.
+
+* 7. References
+
+- [[https://agentclientprotocol.com/overview/introduction][ACP: introduction]] and [[https://agentclientprotocol.com/protocol/v1/overview][protocol overview, version 1]]
+- [[https://agentclientprotocol.com/protocol/v1/tool-calls][ACP: tool calls and permission requests]]
+- [[https://agentclientprotocol.com/protocol/v2/migration][ACP: migrating from version 1 to version 2]]
+- [[file:agent.org::#alternatives][agent.org, The alternatives]] — the other designs weighed for the agent
