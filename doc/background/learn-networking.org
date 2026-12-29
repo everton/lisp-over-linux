@@ -6,7 +6,7 @@ enough to understand how the image gets an IP (DHCP) and reaches the outside wor
 (routing, NAT, and why =ping= is special). Read one section at a time.
 
 Each section ends with two things:
-- *In the code* — links to the exact spot in our userland (=initramfs/=) or the
+- *In the code* — links to the exact spot in our userland (=src/net/=) or the
   kernel source (=./linux/=) that does this. Kernel links need the fetched
   =./linux= tree.
 - *Check yourself* — a question to make sure it stuck.

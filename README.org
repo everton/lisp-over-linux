@@ -292,22 +292,31 @@ Nothing in the project needs editing; only the symlink moves.
 #+begin_src
   build.sh                 one-step build (userland, --kernel, --run, --interactive, --install-host)
   deps.sh                  fetch/link/update the ./linux and ./sbcl trees
-  check-links.sh           verify every [[file:...]] link in the .org docs resolves
-  check-*.lisp             boot the image under QEMU and assert behaviour over QMP + the net REPL
-  refresh-screenshot.sh    re-capture the screenshots (headless QEMU, driven over QMP)
-  loc.sh                   lines of code/prose, by language and by origin (ours vs conformance)
+  libraries.lisp           the third-party libraries baked into the image
+  src/                     everything that ships, by subject
+    system/                PID 1 and the machine: supervisor, power, sound, settings, logs
+    image/                 the image describing itself: registry, model, journal, libraries
+    browser/               present, the shell, morphs' desk, the framebuffer loop, workers
+    graphics/              canvas, fonts, widgets, text view, Morphic's core, /dev/fb0
+    editor/                clipboard, paredit, Org, the line editor, the REPL
+    formats/               DEFLATE, images, JSON
+    files/ net/ terminal/ agent/ web/ video/
+    c/                     preinit.c, lol-ct.c, the stb_image shim
+  tests/
+    host/                  *-test.lisp: run on a plain sbcl
+    guest/                 check-*.lisp: boot the image under QEMU and assert behaviour
+    support/ data/         the harness and mock servers; recordings
+  host/                    the X11 backend: the same browser in a window on the host
+  tools/                   host-side tools: frame renderer, QMP, PNG, the net-REPL client,
+                           check-links.sh, loc.sh, make-test-disk.sh, refresh-screenshot.sh
+  initramfs/               the cpio's list, /etc, the alien, the fallback font
   kernel/                  pinned .config snapshots (config-<version>)
-  initramfs/               preinit.c, lol-ct.c, the Lisp modules (*.lisp), the cpio list, alien assets
-  poc/                     the pixel toolkit and the shell — canvas, text view, morphs, X11
-                           client, the Cozette font blob — plus host tests. Host-runnable
-                           from a plain sbcl, AND baked into the image (build.sh loads it in place)
   media/                   screenshots (archived per date) + the HTML design mock-ups
-  host-client/             HOST-side tools (NOT in the image): the net-REPL client, QMP, PNG, mocks
-  iso_root/                build output: BOOTX64.EFI + initramfs.cpio (gitignored)
-  README.org               this file (the only .org in the root)
   doc/                     all other documentation (*.org); doc/background/ = theory + tutorials
+  build/                   generated files (gitignored)
+  iso_root/                the pair to boot: BOOTX64.EFI + initramfs.cpio (gitignored)
   linux -> …  sbcl -> …    gitignored symlinks to the external source trees
-  sources/                 (optional) where deps.sh downloads trees (gitignored)
+  sources/                 where deps.sh downloads trees (gitignored)
 #+end_src
 
 * Licensing

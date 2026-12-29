@@ -1094,9 +1094,8 @@ subjects in [[file:../src/browser/present.lisp][=present.lisp=]] surface it:
 /The module index: each module with its definition count, the selected one previewed
 beside. =--scene modules=./
 
-- *Keyed by =directory/name=.* A bare basename would merge =initramfs/foo.lisp= with
-  =poc/foo.lisp=; the qualified key keeps the two trees distinct and shows at a glance
-  which modules are the shared =poc/= toolkit.
+- *Keyed by =directory/name=.* The folders of =src/= are subjects, so =net/dhcp= says
+  what a module is about where a bare =dhcp= doesn't, and the index sorts by subject.
 - *Keyed by provenance, not package.* A package root shows one package; the toolkit
   lives in =lol.canvas=, =lol.textview=, =lol.fb= and others, which a =CL-USER= root
   can't list at all. The index shows the whole system.
@@ -1549,7 +1548,7 @@ selected ground, =#FF9F43= "opens elsewhere".
 
 *New code goes in packages* — the toolkit is =LOL.CANVAS=, =LOL.TEXTVIEW=, =LOL.FB=,
 =LOL.X11=, =LOL.WIDGETS= and others; the specimen gallery is =LOL.EXAMPLES=, the stage
-=LOL.STAGE=. The application layer (most of =initramfs/*.lisp= and =src/browser/shell.lisp=) is
+=LOL.STAGE=. The application layer (most of =src/=) is
 still =CL-USER=.
 
 A full retrofit isn't a prerequisite: a single =LOL= package would only rename

@@ -50,7 +50,7 @@ where one SBCL process loads every module and is then saved, heap and all, as a 
   <!-- 2 SBCL -->
   <rect class="box" x="20" y="92" width="200" height="54" rx="5"/><text x="30" y="112" class="mono">./sbcl runtime + core</text><text x="30" y="130" class="dim">+ contrib fasls (SBCL_HOME)</text>
   <rect class="box" x="20" y="154" width="200" height="54" rx="5"/><text x="30" y="174" class="mono">registry.lisp</text><text x="30" y="192" class="dim">plain LOAD, first</text>
-  <rect class="box" x="20" y="216" width="200" height="54" rx="5"/><text x="30" y="236" class="mono">LISP_SOURCES (every module)</text><text x="30" y="254" class="dim">initramfs/*.lisp, poc/*.lisp</text>
+  <rect class="box" x="20" y="216" width="200" height="54" rx="5"/><text x="30" y="236" class="mono">LISP_SOURCES (every module)</text><text x="30" y="254" class="dim">src/*/*.lisp, in load order</text>
   <rect class="box hot" x="250" y="92" width="330" height="178" rx="5"/>
   <text x="260" y="112" class="title">2 · one SBCL runs a generated script</text>
   <text x="260" y="134" class="mono">(require :sb-bsd-sockets)</text>

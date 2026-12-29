@@ -1,9 +1,9 @@
-#+TITLE: poc/ — the graphics proof-of-concept for the code browser
+#+TITLE: host/ — the browser in an X11 window, and how to look at a frame
 #+STARTUP: showall
 
 The design this validates: [[file:../doc/code-browser.org::#framebuffer-x-question-answered][doc/code-browser.org]] ("one pixel buffer, two
-backends"). It began as a proof of concept and is now the browser's pixel toolkit
-and shell, loaded in place by =build.sh=.
+backends"). It began as a proof of concept; the toolkit and the shell it grew now
+live in [[file:../src/graphics/][src/graphics/]] and [[file:../src/browser/][src/browser/]], and this folder keeps the host's half.
 
 * What this proves
 
@@ -23,32 +23,17 @@ proven by =draw-alien=, [[file:../doc/framebuffer.org][[[file:../doc/framebuffer
 
 * The files
 
-| file                                                     | role                                                                                                                                                                                                                                                         |
-|----------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| =canvas.lisp=                                            | the pixel buffer + =fill-rect= / =blit-rgba= / the =font= (outline or bitmap, resizable at run time, glyph cache) + =draw-string=. *Backend-blind.*                                                                                                          |
-| =ttf.lisp=                                               | =lol.ttf=: a TrueType reader (head/hhea/maxp/cmap 4+12/hmtx/loca/glyf, composites) and an anti-aliased rasteriser (font-rs signed-area coverage), pure Lisp. [[file:../doc/fonts.org][doc/fonts.org]].                                                                  |
-| =scene.lisp=                                             | the POC's mock code browser (tabs, 3 list panes, syntax-coloured source, the alien). *Backend-blind.*                                                                                                                                                        |
-| =x11.lisp=                                               | a minimal X11 *client* in pure Lisp: auth, CreateWindow, PutImage, the keymap, events. About 300 lines, written up in [[file:../doc/x11.org][doc/x11.org]].                                                                                                                  |
-| =fb.lisp=                                                | the =/dev/fb0= presenter + =KD_GRAPHICS= (stops fbcon scribbling on us).                                                                                                                                                                                     |
-| =run-host.lisp= / =run-guest.lisp=                       | the POC scene's entries: present via X11 / via =/dev/fb0= (PID 1, so it never returns).                                                                                                                                                                      |
-| =widgets.lisp=                                           | =lol.widgets=, the toolkit: panel, bar, list (sections, selection, viewport, scrollbar), scrollbar, grid, card, the palette and row metrics. Knows nothing about the browser: it takes geometry and =ROW=s and returns a hit map.                            |
-| =textview.lisp=                                          | =lol.textview=: the editable, syntax-colouring text view (Emacs keys, undo, incremental search).                                                                                                                                                             |
-| =shell.lisp=                                             | the drill-down accordion shell: renders =present= into pixels; drill / breadcrumb / commands. A =pane= is a morph that draws its panel; its body (list, text view, grid, stage …) is a morph of its own (=pane-body=), with its own hit map. Drives the real =initramfs/= registry, model and =present=. |
-| =morph.lisp=                                             | =lol.morph=: Morphic's core — =morph= / =world= / =hand= / =surface=, events, damage repair (=invalidate=, =world-repair=), routing (=world-dispatch=), the hand's press and drag and drop. *Backend-blind.* [[file:../doc/morphic.org][doc/morphic.org]].                         |
-| =morphic.lisp=                                           | the *desk*: the tiled shell as a tree of morphs (tab strip, tray, trail area, status line), trail windows (=SuperL-g=), the grab mode, the halo, damage by signature, drag and drop. *Backend-blind.*                                                         |
-| =overlays.lisp=                                          | the modal cards as overlay morphs: the Spotter, menus and the halo, the clipboard manager, the value prompt.                                                                                                                                                 |
-| =run-browser.lisp=                                       | *the code browser in an X11 window*: =sbcl --script host/run-browser.lisp=. Its loop is the world's cycle (=host-cycle=), so every overlay works there as on the guest ([[file:../doc/x11.org::#host-s-loop-world][x11.org, The host's loop is the world's cycle]]). It runs the services too, so the web pane (=SuperL-b=, the host's Chrome) and its DevTools (=F12=) work there: =LOL_HOST_SIZE=1600x1000= for room ([[file:../doc/web-browser.org::#inspector-devtools][web-browser.org, The inspector]]).                                                           |
-| =run-editor.lisp=                                        | a text view alone in an X11 window.                                                                                                                                                                                                                          |
-| =render-frame.lisp=                                      | *the verification harness*: one browser frame rendered headless to a PPM. See [[*Verifying a visual change][Verifying a visual change]].                                                                                                                                  |
-| =clipboard.lisp=                                         | =lol.clipboard=: the clipboard core as plain data — history, PRIMARY, the =C-x r= rectangle commands. No dependencies. [[file:../doc/clipboard.org][doc/clipboard.org]].                                                                                                   |
-| =terminal.lisp=                                          | =lol.terminal=: the VT engine as plain data — UTF-8 bytes in, a cell grid out; keys / mouse / paste encoded back. [[file:../doc/terminal.org][doc/terminal.org]].                                                                                                         |
-| =terminal-pane.lisp=                                     | =subj-terminal=: the terminal as a pane, over [[file:../src/terminal/pty.lisp][src/terminal/pty.lisp]]. =render-frame.lisp terminal:CMD= renders a real program in it.                                                                                                       |
-| =file-manager.lisp=                                      | the file manager's keys, minibuffer prompts and operations, and =C-x C-s=. Data and views: [[file:../src/files/files.lisp][src/files/files.lisp]], [[file:../src/files/file-views.lisp][file-views.lisp]]; design: [[file:../doc/file-manager.org][doc/file-manager.org]].                                  |
-| =org.lisp= / =org-mode.lisp=                             | Org's structure as data, and Org files in the shell ([[file:../doc/org.org][doc/org.org]]).                                                                                                                                                                            |
-| =inflate.lisp= / =deflate.lisp= / =image.lisp=           | DEFLATE reader and writer, and image decoding for previews ([[file:../doc/previews.org][doc/previews.org]]).                                                                                                                                                            |
-| =cozette.lolf= / =bdf2font.lisp= / =cozette-LICENSE.txt= | the *committed* fallback font (Cozette, MIT, as our 6×15 blob), the BDF → =.lolf= converter, and the licence. See [[*The fonts][The fonts]].                                                                                                                                 |
-| =build-poc.sh=                                           | builds a throwaway =lisp-init= + initramfs for the POC scene and boots it headless in QEMU.                                                                                                                                                                  |
-| =*-test.lisp=                                            | host tests, each =sbcl --script tests/host/NAME-test.lisp=, non-zero exit on failure. See [[*Host tests][Host tests]].                                                                                                                                                            |
+| file                               | role |
+|------------------------------------+------|
+| =x11.lisp=                         | a minimal X11 *client* in pure Lisp: auth, CreateWindow, PutImage, the keymap, events. About 300 lines, written up in [[file:../doc/x11.org][doc/x11.org]]. |
+| =run-browser.lisp=                 | *the code browser in an X11 window*. Its loop is the world's cycle (=host-cycle=), so every overlay works there as on the guest ([[file:../doc/x11.org::#host-s-loop-world][x11.org]]). |
+| =run-editor.lisp=                  | a text view alone in an X11 window. |
+| =scene.lisp=                       | the POC's mock code browser (tabs, 3 list panes, syntax-coloured source, the alien). *Backend-blind.* |
+| =run-host.lisp= / =run-guest.lisp= | the POC scene's entries: present via X11 / via =/dev/fb0= (PID 1, so it never returns). |
+| =build-poc.sh=                     | builds a throwaway =lisp-init= + initramfs for the POC scene and boots it headless in QEMU. |
+
+The frame renderer is [[file:../tools/render-frame.lisp][tools/render-frame.lisp]] (see [[*Verifying a visual change][Verifying a visual change]]) and the
+host tests are in [[file:../tests/host/][tests/host/]] (see [[*Host tests][Host tests]]).
 
 * Run it
 

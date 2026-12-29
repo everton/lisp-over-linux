@@ -63,8 +63,8 @@ them from the listings below.
   initramfs/init                static ELF, built from init.c             [base variant]
   initramfs/initramfs.list      gen_init_cpio description (nodes + /init) [base variant]
   iso_root/efi/boot/bootx64.efi == the kernel bzImage (EFISTUB)  <-- the bootable file
-  ovmf_vars_test.fd             writable copy of OVMF NVRAM for QEMU tests
-  serial.log / screen.png       last test capture
+  build/ovmf_vars_test.fd       writable copy of OVMF NVRAM for QEMU tests
+  build/serial.log, screen.png  last test capture
   ./linux/                      kernel source tree (gitignored symlink)
 #+end_example
 
