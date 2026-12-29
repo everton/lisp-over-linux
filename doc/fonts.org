@@ -235,7 +235,7 @@ canvas has no alpha channel and needs none: the background is the pixels already
 - *Host* ([[file:../poc/font-test.lisp][poc/font-test.lisp]]'s timing block, 18 px): the 94 printable ASCII glyphs
   rasterise *cold* in 0.6 ms; a full 1920×1080 screen of cached text (170×51 cells)
   draws in about 5 ms, against 1.6 ms for the same glyph count in the bitmap font.
-- *Guest* (KVM, 1280×800, tag #26): [[file:../check-pointer.lisp][check-pointer.lisp]] measured a whole frame
+- *Guest* (KVM, 1280×800, tag #26): [[file:../tests/guest/check-pointer.lisp][check-pointer.lisp]] measured a whole frame
   (draw + present) at 4 ms.
 
 That's why there's no C rasteriser here ([[#gotchas-was-ruled-out][Gotchas, and what was ruled out]]).
@@ -443,7 +443,7 @@ one byte per row, *indexed by real codepoint*.
   timings.
 - *Host, the pixels.* =poc/render-frame.lisp SUBJECT --size N= at 12, 18 and 28 — look
   at the frames; =-k "s-= s-="= replays the keys and shows the status line.
-- *Guest, the machine.* =LOL_GUEST_DISK=test-disk.img sbcl --script check-font.lisp=
+- *Guest, the machine.* =LOL_GUEST_DISK=test-disk.img sbcl --script tests/guest/check-font.lisp=
   boots the image and presses the keys through QMP: the TTF loaded, the default size,
   =SuperL-= / - / 0=, =C-x C-= / C-- / C-0= and the bare repeat, the row height
   following the cell, the world having repaired the screen, the screendump differing,

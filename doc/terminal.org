@@ -18,7 +18,7 @@ terminals for years without needing to know what one is.
 | [[file:../poc/terminal-pane.lisp][poc/terminal-pane.lisp]] | the *pane*: =subj-terminal=, drawing, keys, the mouse, the clipboard, =open-terminal=, what to run.                                              |
 | [[file:../poc/terminal-test.lisp][poc/terminal-test.lisp]] | host test of the engine: 99 checks, incl. recordings of less, vi and bash.                                                                       |
 | [[file:../poc/pty-test.lisp][poc/pty-test.lisp]]      | host test of the ptys: 17 checks on real programs (bash, htop).                                                                                  |
-| [[file:../check-terminal.lisp][check-terminal.lisp]]    | the guest check over QMP: 20 checks.                                                                                                             |
+| [[file:../tests/guest/check-terminal.lisp][check-terminal.lisp]]    | the guest check over QMP: 20 checks.                                                                                                             |
 
 * 1. What a terminal is
 
@@ -462,7 +462,7 @@ What the loop has to get right:
 | the engine            | =sbcl --script poc/terminal-test.lisp=                   | 99/99                  |
 | ptys on real programs | =sbcl --script poc/pty-test.lisp=                        | 17/17 (bash, htop)     |
 | a frame, headless     | =sbcl --script poc/render-frame.lisp terminal:htop=      | htop drawn in the pane |
-| the guest             | =LOL_GUEST_HOSTROOT=1 sbcl --script check-terminal.lisp= | 20 checks              |
+| the guest             | =LOL_GUEST_HOSTROOT=1 sbcl --script tests/guest/check-terminal.lisp= | 20 checks              |
 
 *Testing against real programs.* The recordings in =poc/terminal-data/= were made
 with =script(1)= at 80x24 and =TERM=xterm-256color=, the input fed on stdin after a

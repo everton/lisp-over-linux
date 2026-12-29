@@ -4,7 +4,7 @@
 ;;;;   sbcl --script poc/agent-test.lisp        ; MOCK_PORT=18014 by default
 ;;;;
 ;;;; The transport is the image's own HTTP-REQUEST (initramfs/http.lisp), as in the
-;;;; guest. The mock (host-client/mock-anthropic.lisp) streams replies the way the real API
+;;;; guest. The mock (tests/support/mock-anthropic.lisp) streams replies the way the real API
 ;;;; does — chunked, in small pieces, thinking signatures, tool input fragments — and
 ;;;; refuses (400) the requests the real API would refuse. So each check below is
 ;;;; either a thing the client must show (the reply, the cost, a retry note) or a thing
@@ -42,7 +42,7 @@
       (funcall 'load-recording (merge-pathnames m *root*)))))
 
 (defvar *mock-library-only* t)
-(load (merge-pathnames "host-client/mock-anthropic.lisp" *root*))
+(load (merge-pathnames "tests/support/mock-anthropic.lisp" *root*))
 
 (defparameter *port* (or (ignore-errors (parse-integer (sb-posix:getenv "MOCK_PORT"))) 18014))
 

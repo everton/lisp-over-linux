@@ -128,7 +128,7 @@ firmware → the kernel (it *is* the EFI application) → a small C =preinit= �
 
 /The supervisor's menu and its REPL on the framebuffer console, with the Land of
 Lisp alien (the "LoL" is also a nod to Land of Lisp). Screenshots are archived
-per date under =media/screenshots/=; =./refresh-screenshot.sh= re-captures them
+per date under =media/screenshots/=; =./tools/refresh-screenshot.sh= re-captures them
 from a headless QEMU./
 
 Every kernel option and why is in [[file:doc/kernel-config.org][kernel-config.org]]. This is a learning project:

@@ -371,7 +371,7 @@ the speed the image gets). Timer granularity is 4 ms.
 | heap the two files add (after GC)                      |         | ~0.75 MB |
 
 The guest's QEMU CPU is slower; on real hardware the numbers are the host's. In
-the guest ([[file:../check-files.lisp][check-files.lisp]]) =libstbi.so= loads from =/usr/lib/lol/= and decodes
+the guest ([[file:../tests/guest/check-files.lisp][check-files.lisp]]) =libstbi.so= loads from =/usr/lib/lol/= and decodes
 the stand-in disk's 320x200 progressive JPEG.
 
 Lossless WebP is the format that needed tuning: declaring types in the pixel loop
@@ -382,7 +382,7 @@ and the transforms, and averaging bytes with the
 
 What it looks like in the guest: a 320x200 JPEG from the stand-in disk,
 through =libstbi.so=, scaled to fit the file manager's preview pane
-([[file:file-manager.org::#previews-preview-side-drill][file-manager.org, Previews: preview = side, drill = vertical]]; =./refresh-screenshot.sh --scene files=).
+([[file:file-manager.org::#previews-preview-side-drill][file-manager.org, Previews: preview = side, drill = vertical]]; =./tools/refresh-screenshot.sh --scene files=).
 
 [[file:../media/screenshots/files-2026-10-20.png]]
 

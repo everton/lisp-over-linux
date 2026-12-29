@@ -483,7 +483,7 @@ strip's header shows the value read back or the reason; =R= restarts the frame
 
 *Tests:* [[file:../poc/frame-locals-test.lisp][poc/frame-locals-test.lisp]] (host, 15 checks, every assertable row above;
 an indirect-write regression kills the test rather than failing it) and
-[[file:../check-debugger.lisp][check-debugger.lisp]] (guest, 25, real keys: =x= 7 → 21 then CONTINUE ⇒ 42, the same
+[[file:../tests/guest/check-debugger.lisp][check-debugger.lisp]] (guest, 25, real keys: =x= 7 → 21 then CONTINUE ⇒ 42, the same
 then =R= ⇒ 42, the indirect =acc= ⇒ 103 with the guest alive, a =(debug 0)= frame
 refusing both with reasons).
 
@@ -517,7 +517,7 @@ In the booted machine, on =(make-counter 10 2)= from [[file:../initramfs/example
 /=capture 0= carries =(settable)= because SBCL boxed it; =capture 1= doesn't because
 it's only read. Above them the identity rows, with =:CLOSES-OVER= naming both
 variables as an unordered set; below, the four doors a function opens.
-=./refresh-screenshot.sh --scene closure=./
+=./tools/refresh-screenshot.sh --scene closure=./
 
 - *Captures are labelled by position, not name.* =SB-DI:DO-DEBUG-FUN-VARS= yields
   names, but sorted alphabetically with the parameters mixed in. Sorting by storage
@@ -616,7 +616,7 @@ declared at =rdx-offset=. Its bytes equal our patched ones, so on 2.6.11 the pat
 reports =already-patched= and only runs its self-test. The file is kept for builds
 against the older versions.
 
-*Verified* in the guest by [[file:../check-compile.lisp][check-compile.lisp]] (qemu64; fails first if the CPU /has/
+*Verified* in the guest by [[file:../tests/guest/check-compile.lisp][check-compile.lisp]] (qemu64; fails first if the CPU /has/
 POPCNT): =(* x 2)= compiles and returns 42, =+ - < 1+= compile, the =AREF= probe
 compiles, =accept-source= of =(defun zz-b (x) (* x 2))= returns =ZZ-B= and =(zz-b 21)= is
 42. Against an image built without the fix, all but "the CPU lacks POPCNT" and "the

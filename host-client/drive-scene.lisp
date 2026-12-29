@@ -3,7 +3,7 @@
 ;;;;   sbcl --script host-client/drive-scene.lisp QMP-SOCKET OUT.ppm MODE [SCENE]
 ;;;;
 ;;;; MODE is "repl", "browser" or "scene"; SCENE names one of the illustrations in
-;;;; doc/code-browser.org. Called by ./refresh-screenshot.sh once QEMU is up; it does
+;;;; doc/code-browser.org. Called by ./tools/refresh-screenshot.sh once QEMU is up; it does
 ;;;; the driving and the screendump, and the shell script does the booting and the
 ;;;; dated-file bookkeeping.
 ;;;;

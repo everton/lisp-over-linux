@@ -205,7 +205,7 @@ so a program can tell what it holds — the way =file(1)= does.
 =SuperL-f=, the live filter (=/=) down to =Pictures=, three rows down: the JPEG is
 decoded by =libstbi.so= and scaled into the preview beside the listing. (Every shot
 here is the stand-in home of =make-test-disk.sh=, captured by
-=./refresh-screenshot.sh --scene files=; see [[#verified][Verified, and how]].)
+=./tools/refresh-screenshot.sh --scene files=; see [[#verified][Verified, and how]].)
 
 [[file:../media/screenshots/files-2026-10-20.png]]
 
@@ -466,7 +466,7 @@ line all read the same declarations.
   results, and the Spotter on =~/…= and =./…=.
 - The whole =LISP_SOURCES= list loads in order, warning-free, with plain
   =load-recording= in a fresh =./sbcl= (2.6.8).
-- *In the guest* (tag #25, [[file:../check-files.lisp][check-files.lisp]] with the stand-in disk): a real held
+- *In the guest* (tag #25, [[file:../tests/guest/check-files.lisp][check-files.lisp]] with the stand-in disk): a real held
   =SuperL-f= over QMP opens the file manager at =$HOME= (=/home/<user>=); =+= then a typed name
   makes a folder on the ext4 disk owned by uid 1000 (because PID 1 runs as the
   user — [[file:storage.org::#running-user-capabilities-root][storage.org, Running as the user: capabilities, not root]]); the Spotter completes =~/Pic= to =Pictures/=; and a
@@ -476,7 +476,7 @@ line all read the same declarations.
   bare =q= once returned =:quit= and dropped you to the supervisor menu.)
 - *Not verified in the guest:* the Esc interrupt of a long find.
 - *Screenshots* — the three above are reproducible, not hand-made:
-  [[file:../refresh-screenshot.sh][refresh-screenshot.sh]] =--scene files | files-archive | spotter-path= boots the
+  [[file:../tools/refresh-screenshot.sh][refresh-screenshot.sh]] =--scene files | files-archive | spotter-path= boots the
   image headless with =test-disk.img= attached (=snapshot=on=, as the guest test does)
   and drives it over QMP with the steps in [[file:../host-client/drive-scene.lisp][drive-scene.lisp]]. The scenes *filter*
   their way to a row instead of counting downs: a symlink to a folder sorts among

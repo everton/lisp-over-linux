@@ -175,8 +175,8 @@ deletes — point =dir:= at a scratch copy for those./
 - *=present-fb= itself.* The module index here is correspondingly a subset of the
   guest's.
 
-For that half there are the guest checks, e.g. [[file:../check-scroll.lisp][=check-scroll.lisp=]] and
-[[file:../check-pointer.lisp][=check-pointer.lisp=]] in the project root: they boot the real image, send QMP keys
+For that half there are the guest checks, e.g. [[file:../tests/guest/check-scroll.lisp][=check-scroll.lisp=]] and
+[[file:../tests/guest/check-pointer.lisp][=check-pointer.lisp=]]: they boot the real image, send QMP keys
 and genuine evdev =REL_WHEEL= records, and read =pane-top= / =pane-sel= /
 =tv-scroll= back over the net REPL rather than guessing from pixels. Split:
 =render-frame.lisp= for how a frame looks, the =check-*.lisp= files for how the

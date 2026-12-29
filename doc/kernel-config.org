@@ -394,7 +394,7 @@ cores" means in hardware — the BSP, INIT–SIPI–SIPI, the APIC — is
   the whole guest suite was re-run at =-smp 4=; no race showed.
 - *QEMU runs =-smp 4=.* =build.sh=, =refresh-screenshot.sh= and the guest harness
   boot 4 CPUs; =QEMU_SMP= / =LOL_QEMU_SMP= change it (=1= = a single CPU).
-- *Tested.* [[file:../check-smp.lisp][=check-smp.lisp=]]: =cpu/online= = =0-3=, 4 threads of one compiled
+- *Tested.* [[file:../tests/guest/check-smp.lisp][=check-smp.lisp=]]: =cpu/online= = =0-3=, 4 threads of one compiled
   loop take 764 ms against 692 ms for one (4× on one CPU), seen on 4 CPUs by
   =sched_getcpu=, and 4 threads allocate through a forced full GC. On the XPS 13:
   =nproc= = 8 and =cpu0/cpufreq/scaling_driver= = =intel_pstate=.
@@ -431,7 +431,7 @@ cores" means in hardware — the BSP, INIT–SIPI–SIPI, the APIC — is
   whatever it's given (=arch/x86/kernel/setup.c=, =builtin_cmdline=). So userland
   passes only what isn't built in: =/proc/cmdline= minus =console==, =initrd== and
   GRUB's =BOOT_IMAGE== ([[file:../initramfs/process.lisp::defun kexec-cmdline][=kexec-cmdline=]]).
-- *Tested.* [[file:../check-update.lisp][=check-update.lisp=]] kexecs a QEMU guest (it comes back in the same
+- *Tested.* [[file:../tests/guest/check-update.lisp][=check-update.lisp=]] kexecs a QEMU guest (it comes back in the same
   QEMU). On the XPS 13 kexecs work: the EFI framebuffer survives (the old
   kernel's =screen_info= is handed over, =kexec-bzimage64.c=), and so do the disk
   and the sound. The AX201 has no shutdown hook and sometimes failed to probe, so

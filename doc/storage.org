@@ -413,7 +413,7 @@ Preinit's messages go to =/dev/kmsg= — into the kernel log — not to fd 2.
 *Never* hand QEMU the real =/dev/nvme0n1=. The host has it mounted read-write; two
 kernels writing one ext4 is how filesystems are destroyed.
 
-[[file:../make-test-disk.sh][=make-test-disk.sh=]] builds =test-disk.img= (gitignored), a 256 MB ext4 image that
+[[file:../tools/make-test-disk.sh][=make-test-disk.sh=]] builds =test-disk.img= (gitignored), a 256 MB ext4 image that
 looks like the host's root to preinit:
 
 - *Same UUID.* The host's =/= filesystem UUID, so the unchanged =lol.conf= finds
@@ -438,11 +438,11 @@ copies each file's owner from the source.
   overlay and the image is identical for the next run. Checks that don't ask keep
   testing the diskless, root-run system.
 - *Persistence across boots.* "Does the next boot see what this one saved" can't
-  use =snapshot=on=. [[file:../check-persist.lisp][=check-persist.lisp=]] copies =test-disk.img=
+  use =snapshot=on=. [[file:../tests/guest/check-persist.lisp][=check-persist.lisp=]] copies =test-disk.img=
   (=cp --sparse=always=) into its scratch directory and attaches /that copy/
   writable (the harness's =*disk-copy*=); the copy is deleted at the end, and the
   pristine image is never opened for writing.
-- *Screenshots.* [[file:../refresh-screenshot.sh][=refresh-screenshot.sh=]] attaches it, =snapshot=on=, for its disk
+- *Screenshots.* [[file:../tools/refresh-screenshot.sh][=refresh-screenshot.sh=]] attaches it, =snapshot=on=, for its disk
   scenes (=--scene files=, =files-archive=, =spotter-path=) only
   ([[file:file-manager.org][file-manager.org]] shows them).
 
@@ -474,13 +474,13 @@ For those, =LOL_GUEST_HOSTROOT=1= makes the harness share the build host's *real
 
 ** The guest test
 
-[[file:../check-files.lisp][=check-files.lisp=]] covers this doc: mounts, uid 1000, the capability mask, a folder
+[[file:../tests/guest/check-files.lisp][=check-files.lisp=]] covers this doc: mounts, uid 1000, the capability mask, a folder
 made with the file manager owned by the user, JPEG through =libstbi.so=, the
 Spotter's =~/= completion, and =release-disk=:
 
 #+begin_src sh
-  ./make-test-disk.sh
-  LOL_GUEST_DISK=test-disk.img sbcl --script check-files.lisp
+  ./tools/make-test-disk.sh
+  LOL_GUEST_DISK=test-disk.img sbcl --script tests/guest/check-files.lisp
 #+end_src
 
 *Pitfall:* the harness's answer markers refuse a =~= (so the echo of a =FORMAT=

@@ -885,7 +885,7 @@ Trust would come in three stages, each stated out loud:
   =:allow=, same tools sent), key redaction (=showkey=), save → forget → reopen → ask again
   ([[#persistence][Persistence]]), and the bounded tools ([[#tools-can-t-freeze][Tools that can't freeze the environment]]: the cap, a timeout, an output flood, an off-main tool
   approved by a stand-in environment thread and stopped by =C-g=).
-- *[[file:../check-agent.lisp][check-agent.lisp]]* (50 assertions diskless, 56 with =LOL_GUEST_DISK=test-disk.img=):
+- *[[file:../tests/guest/check-agent.lisp][check-agent.lisp]]* (50 assertions diskless, 56 with =LOL_GUEST_DISK=test-disk.img=):
   the guest, end to end over QMP. The transport *is* =HTTP-REQUEST=; asking from a
   conversation pane; a gated =lisp-eval= approved with key 1; =C-g= stopping a slow
   answer; every failure of [[#failure-reporting][Failure reporting]] in the real pane (401 with its tint and status line, =C-c
@@ -894,7 +894,7 @@ Trust would come in three stages, each stated out loud:
   =?prose= over the net REPL; the debugger's ASK restart; one Activity row and one folded
   steps line; with the disk, a conversation reopened through the Spotter as uid 1000
   (section 5b).
-- *The mock,* [[file:../host-client/mock-anthropic.lisp][host-client/mock-anthropic.lisp]], streams the way the real API does
+- *The mock,* [[file:../tests/support/mock-anthropic.lisp][tests/support/mock-anthropic.lisp]], streams the way the real API does
   (chunked, in 7-byte pieces, thinking signatures, tool input as =input_json_delta=
   fragments cut inside strings) and *refuses with a 400* what the real one would: a thinking
   block echoed back altered, a =tool_use= without its =tool_result=, an API key sent to a

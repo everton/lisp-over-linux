@@ -316,7 +316,7 @@ Read it as:
   given back at close — and *the LDB freeze itself*: a plain SBCL calling =lose()=
   is still waiting after 6 s; after =disable_lossage_handler= it exits with the
   message on stderr.
-- [[file:../check-diagnostics.lisp][=check-diagnostics.lisp=]] (guest, 35 checks; with or without
+- [[file:../tests/guest/check-diagnostics.lisp][=check-diagnostics.lisp=]] (guest, 35 checks; with or without
   =LOL_GUEST_DISK=test-disk.img=): the boot line, the 4 GiB heap, =kernel.panic= =
   10, fd 2, the pulse, idle while waiting; the environment's thread made to spin
   13 s (an =INTERRUPT-THREAD= from the net REPL) and the STALL report, its activity,
@@ -324,7 +324,7 @@ Read it as:
   =sleep(3)= ([[#pulse-stall-watcher][The pulse and the stall watcher]]'s hole); =kernel.log=, the 0600 modes, tag #28's SysRq, detectors
   and =efi_pstore=; an unhandled error on a thread; archiving; one failing turn of
   the environment survived with both tabs, a failure every turn leaving.
-- [[file:../check-crash.lisp][=check-crash.lisp=]] (guest, 13 checks, three boots on a writable copy of
+- [[file:../tests/guest/check-crash.lisp][=check-crash.lisp=]] (guest, 13 checks, three boots on a writable copy of
   =test-disk.img=): =lose()= in PID 1 → panic → reset in about 11 s; the next boot
   says the session ended without a shutdown (log and status line) and its archive
   holds the dead session's log, its =stderr= (=lose()='s message — the test that

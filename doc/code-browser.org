@@ -332,7 +332,7 @@ reference-only view and says why ("not on this disk").
 
 The source is appended *below* =show-reference='s facts, read-only, in a
 =:reference= pane — =M-.= on =mapcar= in the Workspace opens this (=--scene
-sbcl-source=; asserted in the guest by [[file:../check-files.lisp][check-files.lisp]]):
+sbcl-source=; asserted in the guest by [[file:../tests/guest/check-files.lisp][check-files.lisp]]):
 
 [[file:../media/screenshots/sbcl-source-2026-10-20.png]]
 
@@ -444,7 +444,7 @@ primary-method count, and a dim =·= is a genuine gap where nobody wrote a rule.
 
 [[file:../media/screenshots/matrix-2026-10-20.png]]
 
-/The dispatch matrix for =collide=. =./refresh-screenshot.sh --scene matrix=./
+/The dispatch matrix for =collide=. =./tools/refresh-screenshot.sh --scene matrix=./
 
 A filled cell drills the onion for that pair. The =(missile ship)= pair carries the
 full =:around= / =:before= / =:after= trio so the view has something to show.
@@ -563,7 +563,7 @@ strip along the bottom. The stack is *still standing* — =handler-bind=, not
 
 [[file:../media/screenshots/debugger-2026-10-20.png]]
 
-/The live debugger on =(lol.examples:launch)=. =./refresh-screenshot.sh --scene
+/The live debugger on =(lol.examples:launch)=. =./tools/refresh-screenshot.sh --scene
 debugger=./
 
 - *A specimen with real restarts.* =STEER= signals =OFF-COURSE= inside a
@@ -616,7 +616,7 @@ default font. The verbs also sit in the status bar:
 
 [[file:../media/screenshots/workspace-2026-10-20.png]]
 
-/The Workspace. =./refresh-screenshot.sh --scene workspace=./
+/The Workspace. =./tools/refresh-screenshot.sh --scene workspace=./
 
 * 3b. The Stage — dispatch, happening  [DONE]
 :PROPERTIES:
@@ -632,7 +632,7 @@ collisions *happening*: every sprite is a live CLOS instance from
 [[file:../media/screenshots/stage-2026-10-20.png]]
 
 /The =Lambda= has just docked with =Genera=, and the transcript records BOTH directions
-of the call agreeing. =./refresh-screenshot.sh --scene stage=./
+of the call agreeing. =./tools/refresh-screenshot.sh --scene stage=./
 
 *Why a moving picture.* Every other view answers /what is written/; the matrix counts
 methods, a fact about the source. Watching a missile reach a ship and get
@@ -692,7 +692,7 @@ regression test.
 /Two missiles meet. =(missile missile)= is one of COLLIDE's three total absences, so it
 signals: the stage's four restarts above SBCL's own, and the stack =STAGE-SIGNAL →
 STEP-STAGE → STEP-STAGE-PANE → WORLD-STEP → FB-CYCLE → RUN-BROWSER-FB= down to PID 1.
-=./refresh-screenshot.sh --scene stage-debugger=./
+=./tools/refresh-screenshot.sh --scene stage-debugger=./
 
 - *Abort pauses.* The bodies still overlap, so resuming would re-signal a second later:
   a modal that reopens on a timer is a trap. The other four restarts settle it.
@@ -774,7 +774,7 @@ knew how to write, specializers taken from the two objects that failed to dispat
 
 /Two missiles found the hole; =[define-method]= wrote the template and =C-c C-c=
 compiled it — "Accepted: collide (tried first in pid 63)" (the definition ran in a
-child process before PID 1 took it). =./refresh-screenshot.sh --scene stage-accept=./
+child process before PID 1 took it). =./tools/refresh-screenshot.sh --scene stage-accept=./
 
 - *It's its own buffer.* Presenting =subj-workspace= twice builds two independent
   buffers — the one place where presenting a subject twice doesn't give the same thing.
@@ -799,7 +799,7 @@ child process before PID 1 took it). =./refresh-screenshot.sh --scene stage-acce
 
 [[file:../media/screenshots/stage-workspace-2026-10-20.png]]
 
-/=w= beside the stage. =./refresh-screenshot.sh --scene stage-workspace=./
+/=w= beside the stage. =./tools/refresh-screenshot.sh --scene stage-workspace=./
 
 ** Selecting without a mouse
 
@@ -811,7 +811,7 @@ over QMP where a scripted click can't.
 [[file:../media/screenshots/stage-inspect-2026-10-20.png]]
 
 /=Tab= twice, then =Enter=: the Inspector on =#<SHIP Lambda>=, with =stage collide=
-still in the trail behind. =./refresh-screenshot.sh --scene stage-inspect=./
+still in the trail behind. =./tools/refresh-screenshot.sh --scene stage-inspect=./
 
 * 4. The browser itself
 
@@ -881,7 +881,7 @@ here =CL-USER= (=l= at the supervisor menu, =SuperL-l= in the environment):
 [[file:../media/screenshots/package-2026-10-20.png]]
 
 /The =CL-USER= package, kind-tinted, with =%serve-net-repl='s source beside it.
-=./refresh-screenshot.sh --scene package=./
+=./tools/refresh-screenshot.sh --scene package=./
 
 It reads top-down like the package itself, in counted sections:
 
@@ -1067,7 +1067,7 @@ For a word in the Workspace:
   [[file:../poc/overlays.lisp::defun run-chooser][=run-chooser=]], installed as the shell's =*chooser*= hook (as =*value-prompt*= is):
   arrows or hover move, Enter or a click picks, a digit picks directly, Esc or a click
   elsewhere leaves.
-- *Tested* in the guest by [[file:../check-clipboard.lisp][check-clipboard.lisp]] with QEMU's real right and middle
+- *Tested* in the guest by [[file:../tests/guest/check-clipboard.lisp][check-clipboard.lisp]] with QEMU's real right and middle
   buttons, including walking a row's layers out to its =PANE=, inspecting it, and
   opening =tv-draw= from the Workspace's text view.
 
@@ -1180,7 +1180,7 @@ browser omnibar, Emacs =M-x=.
 [[file:../media/screenshots/spotter-2026-10-20.png]]
 
 /The Spotter on "coll" — =collide= first, ahead of =collapse= and subsequence matches
-like =colorize-lisp=. =./refresh-screenshot.sh --scene spotter=./
+like =colorize-lisp=. =./tools/refresh-screenshot.sh --scene spotter=./
 
 - *Candidates.* Every recorded definition, package and module, the named surfaces, and
   a *builtins* band (=builtin-spotter-candidates=, [[file:../initramfs/present.lisp::defun builtin-spotter-candidates][present.lisp]]): every external symbol
@@ -1583,7 +1583,7 @@ from its first line.
 
 ** Reproducible screenshots
 
-Each screenshot here is a named *scene* in [[file:../refresh-screenshot.sh][=refresh-screenshot.sh=]]: a menu key plus a
+Each screenshot here is a named *scene* in [[file:../tools/refresh-screenshot.sh][=refresh-screenshot.sh=]]: a menu key plus a
 deterministic key sequence, driven over QMP into a headless QEMU boot.
 
 | scene             | shows                                         | section |
@@ -1796,7 +1796,7 @@ fonts ship in the cpio.
   run-browser.lisp). A wheel scrolls the viewport and leaves point or selection alone;
   PageUp/Down move point a screenful. =+wheel-lines+= (3 a notch) lives in =shell.lisp=
   where both backends reach it. The input path end to end: [[file:input.org][input.org]].
-- /Verified in the guest/ by [[file:../check-scroll.lisp][=check-scroll.lisp=]] (twelve assertions, real evdev
+- /Verified in the guest/ by [[file:../tests/guest/check-scroll.lisp][=check-scroll.lisp=]] (twelve assertions, real evdev
   =REL_WHEEL= from QEMU, state read back over the net REPL): on the flat =CL-USER= list,
   PageDown moves the selection 0→12 (=+list-page+=); wheel-down ×2 moves =pane-top= 0→6
   with the selection still 0; wheel-up ×1 brings it to 3; one =↓= re-attaches —
@@ -1836,7 +1836,7 @@ ABORT returns to the Workspace with "aborted"; =(with-simple-restart (retry …)
   the header shows the value read back or why not (dead here, =(debug 0)=, a raw fixnum
   slot offered a string). CONTINUE runs on with it, or *=R= re-enters the frame* with the
   arguments it now holds. SBCL's own setter faults on an indirect variable:
-  [[file:inspector-history.org::#set-local-debugger-frame][inspector-history.org, Set a local in a debugger frame (#9) — and re-enter it]]. Tested by [[file:../check-debugger.lisp][check-debugger.lisp]] (25 checks).
+  [[file:inspector-history.org::#set-local-debugger-frame][inspector-history.org, Set a local in a debugger frame (#9) — and re-enter it]]. Tested by [[file:../tests/guest/check-debugger.lisp][check-debugger.lisp]] (25 checks).
 
 *The change set* (=changed-definitions= in registry.lisp, =subj-change-set= in
 present.lisp, supervisor menu =c=). Every definition Accepted this session, edited ("1
@@ -1902,7 +1902,7 @@ status.
   the trail closes the page, and a popup becomes a new trail. =SuperL-b= opens one; the
   Spotter offers "open URL", "search the web" and the open tabs. The pane takes every
   non-=SuperL= key. It added one generic piece: =*fb-services*= in fb-browser.lisp, other
-  fds that wake the poll. Tested by [[file:../poc/web-test.lisp][poc/web-test.lisp]] and [[file:../check-web.lisp][check-web.lisp]].
+  fds that wake the poll. Tested by [[file:../poc/web-test.lisp][poc/web-test.lisp]] and [[file:../tests/guest/check-web.lisp][check-web.lisp]].
 - *The agent* [DONE — [[file:agent.org][agent.org]]]. An LLM client in the image whose tools are
   this browser's own layers (=source-of=, =senders=, =class-info=, =accept-source=). One
   new verb: =C-c C-a= /Ask it/ on any pane (=C-c ?= too, since on a function's inspector

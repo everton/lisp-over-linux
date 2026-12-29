@@ -5,7 +5,7 @@
 ;;;; Loads initramfs/{net,dhcp,dns,sntp,tls,http}.lisp into a plain SBCL on the HOST,
 ;;;; points the resolver at the host's own nameserver (there is no DHCP lease here)
 ;;;; and TLS at the host's / (instead of /mnt/host), then checks:
-;;;;   - every body framing against host-client/http-test-server.lisp on loopback —
+;;;;   - every body framing against tests/support/http-test-server.lisp on loopback —
 ;;;;     Content-Length, read-to-close, chunked with an extension and a trailer,
 ;;;;     streaming through ON-CHUNK (three chunks arrive as three calls), :stream,
 ;;;;     a relative redirect, a POST body, a UTF-8 charset;
@@ -21,7 +21,7 @@
 (load (rel "host-logging.lisp"))   ; the modules log (session-log.lisp)
 
 (handler-bind ((warning #'muffle-warning))
-  (load (rel "../host-client/http-test-server.lisp"))
+  (load (rel "../tests/support/http-test-server.lisp"))
   (dolist (f '("process" "net" "dhcp" "dns" "sntp" "tls" "http"))
     (load (rel (format nil "../initramfs/~a.lisp" f)))))
 

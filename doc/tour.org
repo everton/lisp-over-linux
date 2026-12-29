@@ -21,14 +21,14 @@ Every =file:line= in the HTML is generated. [[file:guide/regen.lisp][doc/guide/r
 3. It re-derives the module dependency graph into =guide/deps-data.js= from the names each file mentions, and
    stamps the sidebar into every page.
 
-Run it after changing code the guide talks about, as you run =./check-links.sh= after changing docs:
+Run it after changing code the guide talks about, as you run =./tools/check-links.sh= after changing docs:
 
 #+begin_src sh
   sbcl --script doc/guide/regen.lisp    # "refs: N checked, 0 unresolved; 0 errors in all"
 #+end_src
 
 The in-image tour has its own guard. Its stops name symbols as strings, resolved when shown, so a rename degrades a
-stop to a polite "not in this image" row instead of failing the build. [[file:../check-tour.lisp][check-tour.lisp]] boots the image and
+stop to a polite "not in this image" row instead of failing the build. [[file:../tests/guest/check-tour.lisp][check-tour.lisp]] boots the image and
 asserts that every stop resolves and presents.
 
 * Pitfalls the guide corrected

@@ -129,7 +129,7 @@ sbcl --script host-client/ppm2png.lisp /tmp/t.ppm /tmp/t.png</code></pre>
     status 1. This is how the guide stays true. <code>check-tour.lisp</code> does the same job for the in-image tour.</p>
 </details>
 <details class="exercise"><summary>11 · Ask the booted guest a question <em>(host + QEMU)</em></summary>
-  <pre><code>./build.sh &amp;&amp; LOL_PORT=4018 sbcl --script check-tour.lisp</code></pre>
+  <pre><code>./build.sh &amp;&amp; LOL_PORT=4018 sbcl --script tests/guest/check-tour.lisp</code></pre>
   <p class="expect">QEMU boots headless, and five rows print: 29 stops, 0 unresolved, 0 failing views, Spotter 1,
     <code>:source</code> 1. Then <code>===== ALL PASS =====</code>. Read <code>check-tour.lisp</code>: each assertion is a Lisp form
     the guest evaluates about itself.</p>

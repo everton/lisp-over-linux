@@ -411,7 +411,7 @@ knowing the rows came off a pipe. =commands-for= offers "Run again".
 [[file:../media/screenshots/worker-2026-10-20.png]]
 
 /The view a second process sent back, rendered by this one./
-/=./refresh-screenshot.sh --scene worker=/
+/=./tools/refresh-screenshot.sh --scene worker=/
 
 The environment is PID 1 and the work happened in pid 25. That's the whole claim,
 in one row.
@@ -603,7 +603,7 @@ pipe would each get half the frames.
   reads, NUL and newline inside strings, an unknown head, =#.=, EOF), then the
   ticker and the sweep with the "child" a /thread/ over two real pipes — the host
   fallback, which says so in the provenance row.
-- *Guest:* [[file:../check-worker.lisp][check-worker.lisp]] (39 checks; sections E–J), with *no key sent* —
+- *Guest:* [[file:../tests/guest/check-worker.lisp][check-worker.lisp]] (39 checks; sections E–J), with *no key sent* —
   the script never opens QMP. The ticker advances 4 in 4 s with 4 repairs; a drilled
   object's =TICKS= moves 6 → 9 in 3 s; hidden, 0 frames and 0 fetches; killed,
   =:EXITED= and out of the poll; the live sweep reads 1,200 of 2,447 definitions in

@@ -126,7 +126,7 @@ moves in one step — and logs =lol-home: moved OLD -> NEW= to =session.log=.
 - *Idempotent, never signals.* A second boot finds nothing to move.
 
 Tested by [[file:../poc/lol-home-test.lisp][poc/lol-home-test.lisp]] (33 checks, fake =HOME=​s in =/tmp=) and in the
-guest by [[file:../check-persist.lisp][check-persist.lisp]]'s boot 5 and [[file:../check-files.lisp][check-files.lisp]] (the test disk keeps a
+guest by [[file:../tests/guest/check-persist.lisp][check-persist.lisp]]'s boot 5 and [[file:../tests/guest/check-files.lisp][check-files.lisp]] (the test disk keeps a
 settings file at the old place on purpose).
 
 ** Ownership, diskless boots, release
@@ -360,7 +360,7 @@ pristine image is never touched ([[file:storage.org::#testing-under-qemu-never][
   torn tail; replay-off; pending Accept/drop; discard; file-out (exactly once,
   already, duplicated text, born); the desk round trip; no symbol interned by
   reading a desk.
-- *Guest:* [[file:../check-persist.lisp][check-persist.lisp]] (41 checks), six boots of one writable copy, with a
+- *Guest:* [[file:../tests/guest/check-persist.lisp][check-persist.lisp]] (41 checks), six boots of one writable copy, with a
   fixture =examples.lisp= planted at the build's path by =debugfs=:
   1. Accept + a =lol.*= edit + Workspace text + a tab + clipboard + file out +
      "Save and shut down" over QMP.

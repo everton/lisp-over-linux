@@ -320,7 +320,7 @@ Add =-qmp unix:/tmp/qmp.sock,server,nowait= to the QEMU line, then:
 [[file:../host-client/qmp.lisp][=host-client/qmp.lisp=]] does the QMP handshake and asks for a =screendump=;
 [[file:../host-client/png.lisp][=host-client/png.lisp=]] turns QEMU's Netpbm P6 output into a PNG, DEFLATE
 included, so nothing outside SBCL is needed. =./build.sh --run= and
-=./refresh-screenshot.sh= use the same two files; [[file:../host-client/README.org][host-client/README.org]] has the
+=./tools/refresh-screenshot.sh= use the same two files; [[file:../host-client/README.org][host-client/README.org]] has the
 trade-offs of the hand-written DEFLATE.
 
 * Writing to a real USB stick  (DESTRUCTIVE — pick the right device!)

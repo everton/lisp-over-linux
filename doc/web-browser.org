@@ -21,7 +21,7 @@ screen ([[#video-calls-google-meet][Video calls: Google Meet, with screen sharin
 - *Code.* [[file:../initramfs/web-cdp.lisp][initramfs/web-cdp.lisp]] (the wire),
   [[file:../initramfs/web.lisp][initramfs/web.lisp]] (the pane).
 - *Tests.* [[file:../poc/web-test.lisp][poc/web-test.lisp]] on the host (124 checks, about two
-  minutes), [[file:../check-web.lisp][check-web.lisp]] in the guest ([[#asserted][What is asserted]]).
+  minutes), [[file:../tests/guest/check-web.lisp][check-web.lisp]] in the guest ([[#asserted][What is asserted]]).
 - *Illustrated walk.* [[file:design/browser-and-terminal.html][design/browser-and-terminal.html]] covers this
   pane and the terminal, and reads well in the web pane itself.
 
@@ -1257,7 +1257,7 @@ through the shell's own entry points (a press through the world to the page's pa
   URL is an opaque origin, so Chrome navigates to the file), which is why the test's
   download link is a =data:= URL.
 
-[[file:../check-web.lisp][check-web.lisp]] (guest: =LOL_GUEST_HOSTROOT=1 LOL_PORT=4015 sbcl --script
+[[file:../tests/guest/check-web.lisp][check-web.lisp]] (guest: =LOL_GUEST_HOSTROOT=1 LOL_PORT=4015 sbcl --script
 check-web.lisp=) boots the image with the host's root shared in, serves two pages from
 the host on =LOL_PORT=+1000 (QEMU's user network shows the host as =10.0.2.2=), and
 drives everything with real QMP input:

@@ -776,7 +776,7 @@ back to the same tabs and Workspace text.
   against a scratch "host": a whole and a half-written build, the install byte for
   byte, =.prev=, the view read-only again, refusals of a wrong magic and of a
   symlinked stage file, and =kexec-cmdline=.
-- *[[file:../check-update.lisp][=check-update.lisp=]]* (20 checks) boots a guest on a grown copy of
+- *[[file:../tests/guest/check-update.lisp][=check-update.lisp=]]* (20 checks) boots a guest on a grown copy of
   =test-disk.img=, presses =SuperL-q= =5=, and asserts the same QEMU comes back
   (=-no-reboot= would end QEMU on a firmware restart): the previous session ended
   cleanly by "restart (kexec)", =/boot/lisp= holds the planted stamp, its three
@@ -912,7 +912,7 @@ move independently. A bump is routine: re-point the symlink, rebuild, boot-test.
   the build log says =already-patched=).
 - *Rebuild the stand-in disk.* =test-disk.img= holds a copy of the =./sbcl= sources at their
   real path, so after a bump =check-files.lisp= fails on =car= and =mapcar= until
-  [[file:../make-test-disk.sh][make-test-disk.sh]] is run again. A disk that =build.sh --interactive= has written to
+  [[file:../tools/make-test-disk.sh][make-test-disk.sh]] is run again. A disk that =build.sh --interactive= has written to
   (a journal, a desk) also fails =check-files=, =check-persist= and =check-crash=.
 - *Build a clone of a release tag with =SBCL_BUILDING_RELEASE_FROM=HEAD=.* In a shallow
   clone =generate-version.sh= finds no =origin/master= and names the build

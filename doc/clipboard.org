@@ -17,7 +17,7 @@ The editor's undo and incremental search live here too ([[#undo-other-history-be
 the manager card are wired in [[file:../poc/shell.lisp::defun clipboard-key][=poc/shell.lisp=]] (the "clipboard, wired into the
 editor" section), [[file:../poc/textview.lisp::defun tv-region][=poc/textview.lisp=]] (the region and the rectangle display)
 and [[file:../poc/overlays.lisp::defun run-clipboard-manager][=poc/overlays.lisp=]] (the manager, an overlay), and verified in the guest by
-[[file:../check-clipboard.lisp][check-clipboard.lisp]]. [[#key-table-wired][The key table, as wired]] is the key table.
+[[file:../tests/guest/check-clipboard.lisp][check-clipboard.lisp]]. [[#key-table-wired][The key table, as wired]] is the key table.
 
 * The one-sentence essence
 
@@ -345,7 +345,7 @@ bit and a DEL read /with/ Ctrl held is =C-/=. Under X both arrive as
 keysyms, so neither trick is needed there.
 
 Host test: [[file:../poc/undo-test.lisp][poc/undo-test.lisp]] (=sbcl --script poc/undo-test.lisp=, 19
-assertions); in the guest, section K of [[file:../check-clipboard.lisp][check-clipboard.lisp]].
+assertions); in the guest, section K of [[file:../tests/guest/check-clipboard.lisp][check-clipboard.lisp]].
 
 * 6¾. Search — =C-s= / =C-r=, and the mark it leaves
 :PROPERTIES:
@@ -434,7 +434,7 @@ mode clears =IXON=, so it's a key like any other.
 Host test: [[file:../poc/isearch-test.lisp][poc/isearch-test.lisp]] (=sbcl --script poc/isearch-test.lisp=, 77
 assertions; 42 cases were run in Emacs first); the repaired screen equals a fresh
 paint through a search in [[file:../poc/morphic-test.lisp][poc/morphic-test.lisp]]; in the guest,
-[[file:../check-isearch.lisp][check-isearch.lisp]] (17) drives it with QMP keys.
+[[file:../tests/guest/check-isearch.lisp][check-isearch.lisp]] (17) drives it with QMP keys.
 
 * 7. The manager
 :PROPERTIES:

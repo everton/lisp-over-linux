@@ -11,7 +11,7 @@ outbound path — a default route from the DHCP lease and its renewal ([[#userla
 DNS resolver that also writes =/etc/resolv.conf= ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]), SNTP stepped through
 =lol-rootd= ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]), HTTP/1.1 and HTTPS through the host's OpenSSL ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]), IPv6 by
 SLAAC ([[#userland-half-reaching-network][Userland half — reaching the network from SBCL]]) — and Wi-Fi through the host's =wpa_supplicant= ([[#wi-fi][Wi-Fi]]), in use on real
-hardware. [[file:../check-net.lisp][=check-net.lisp=]] asserts it in the guest (34 checks, [[#testing][Testing it]]);
+hardware. [[file:../tests/guest/check-net.lisp][=check-net.lisp=]] asserts it in the guest (34 checks, [[#testing][Testing it]]);
 [[file:../poc/http-test.lisp][=poc/http-test.lisp=]], [[file:../poc/dhcp-test.lisp][=poc/dhcp-test.lisp=]] and [[file:../poc/wifi-test.lisp][=poc/wifi-test.lisp=]] test the same
 code on the host. The network REPL on =:4005= ([[#exposing-repl-over-network][Exposing the REPL over the network]]) is off unless the boot asks for
 it.
@@ -808,13 +808,13 @@ is intermittent, one good restart proves little.
 :CUSTOM_ID: testing
 :END:
 
-- [[file:../check-net.lisp][=check-net.lisp=]] — =LOL_GUEST_HOSTROOT=1 sbcl --script check-net.lisp=, 34
+- [[file:../tests/guest/check-net.lisp][=check-net.lisp=]] — =LOL_GUEST_HOSTROOT=1 sbcl --script tests/guest/check-net.lisp=, 34
   checks in the guest:
   - *Lease and route.* The lease and default route, =netd= alive, PID 1 as uid
     1000, =/etc/resolv.conf= written and owned by the user, the lease received
     through the packet socket (i.e. =CAP_NET_RAW= reaches it).
   - *DNS.* A, CNAME, NXDOMAIN, cache.
-  - *HTTP.* To [[file:../host-client/http-test-server.lisp][=host-client/http-test-server.lisp=]] at =10.0.2.2=:
+  - *HTTP.* To [[file:../tests/support/http-test-server.lisp][=tests/support/http-test-server.lisp=]] at =10.0.2.2=:
     =Content-Length=, chunked in three pieces through =on-chunk=, a redirect.
   - *HTTPS.* example.com, and an expired certificate refused.
   - *Clock.* SNTP and =lol-rootd= stepping the clock +100 s and back.

@@ -80,7 +80,7 @@ Before binding any new Ctrl-digit or Ctrl-punctuation chord, check =defkeymap.ma
 ** Alt with the arrows, Return and Tab: what the console sends
 
 Org's keys ([[file:org.org::#keys-console][org.org, The keys on the console]]) need Meta on keys the console treats specially.
-[[file:../check-org.lisp][check-org.lisp]] presses each over QMP in the guest.
+[[file:../tests/guest/check-org.lisp][check-org.lisp]] presses each over QMP in the guest.
 
 - *Alt-Up / Alt-Down arrive with their Alt.* In kernel 7.2, =k_cur= (the cursor-key
   handler, [[file:../linux/drivers/tty/vt/keyboard.c::static void k_cur][drivers/tty/vt/keyboard.c]]) encodes held modifiers as xterm does: Alt-Up
@@ -153,7 +153,7 @@ READS a lock's state and the light and tray must tell the truth.
 - *Feedback.* The light is set with =KDSETLED= (caps = 4); the tray says =BR= while
   pt-BR is the plain layout. Neither changes while Right Alt is merely held.
 
-*Tested* by [[file:../check-keyboard.lisp][check-keyboard.lisp]] (17 checks, =LOL_GUEST_HOSTROOT=1=, so the guest
+*Tested* by [[file:../tests/guest/check-keyboard.lisp][check-keyboard.lisp]] (17 checks, =LOL_GUEST_HOSTROOT=1=, so the guest
 reads the host's =/etc/default/keyboard=): Right Alt + =;= → ç, the three dead keys
 (ã é ô), Caps Lock on (=;= → ç, ='= a → ã, =BR=, the light =4=, Right Alt giving =;=
 back) and off, and =ç= reaching a program in a terminal.
@@ -488,7 +488,7 @@ Keyboard routes, for a pointer without a middle button and a hand already on the
 
 A right or middle press isn't a click to the overlays (Spotter, debugger, cheatsheet):
 =read-mouse= reports it in a third value that only the browser's own loop reads.
-*Tested* by [[file:../check-clipboard.lisp][check-clipboard.lisp]] with QEMU's real right and middle buttons; the pad's
+*Tested* by [[file:../tests/guest/check-clipboard.lisp][check-clipboard.lisp]] with QEMU's real right and middle buttons; the pad's
 emulated ones, like the tap, by replaying synthetic Synaptics packets.
 
 * 4¾. Every device at once, and the ones plugged in later
@@ -655,7 +655,7 @@ boot-time list). The subject is =subj-input-devices=, at the end of
 
 ** Tests
 
-[[file:../check-input.lisp][=check-input.lisp=]] (38 assertions) boots with a PS/2 mouse, a USB mouse, a USB
+[[file:../tests/guest/check-input.lisp][=check-input.lisp=]] (38 assertions) boots with a PS/2 mouse, a USB mouse, a USB
 tablet, the PS/2 keyboard and a USB keyboard, as uid 1000 (=test-disk.img=), and drives
 each device /on its own/: =mouse_set= picks which mouse QEMU feeds, and the USB keyboard
 is bound to =display=vga0= so keys sent with ="device":"vga0"= reach it and the rest
@@ -672,7 +672,7 @@ reach the PS/2 one. It asserts:
   works, and the loop wakes 5 times in 4 idle seconds afterwards (the clock and the
   pointer's hide; a spin would be tens of thousands).
 
-[[file:../check-pointer.lisp][=check-pointer=]], [[file:../check-scroll.lisp][=check-scroll=]] and [[file:../check-clipboard.lisp][=check-clipboard=]] also pass with all devices open.
+[[file:../tests/guest/check-pointer.lisp][=check-pointer=]], [[file:../tests/guest/check-scroll.lisp][=check-scroll=]] and [[file:../tests/guest/check-clipboard.lisp][=check-clipboard=]] also pass with all devices open.
 
 ** Ruled out (so nobody searches again)
 

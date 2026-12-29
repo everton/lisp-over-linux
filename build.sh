@@ -176,7 +176,7 @@ QEMU_NET=(-netdev "user,id=net0,hostfwd=tcp::4005-:4005" \
           -device virtio-net-pci,netdev=net0)
 
 # A stand-in for the laptop's disk, attached as virtio-blk when it exists:
-# test-disk.img, made by ./make-test-disk.sh with the SAME ext4 UUID as the
+# test-disk.img, made by ./tools/make-test-disk.sh with the SAME ext4 UUID as the
 # host's root, so lol.conf finds it exactly as it finds the NVMe on the laptop.
 # NEVER pass the real /dev/nvme0n1 to QEMU: the host has it mounted. LOL_TEST_DISK
 # names another image; set it to "" to boot diskless. doc/storage.org.

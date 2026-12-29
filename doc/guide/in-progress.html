@@ -63,7 +63,7 @@ place to read.</p>
   <li>Cite code only as <code>&lt;a class="ref" data-ref="FILE#NAME"&gt;&lt;/a&gt;</code> (or <code>FILE#NAME@SPECIALIZER</code> for a method,
     <code>FILE#"literal text"</code> for C, shell or org). Never type a line number by hand.</li>
   <li>New Lisp files: add each one to a layer in <code>+layers+</code> in the same script. The script warns about a module with no layer.</li>
-  <li>Run <code>sbcl --script doc/guide/regen.lisp</code> until it says <code>0 unresolved; 0 errors</code>, then <code>./check-links.sh --quiet</code>.</li>
+  <li>Run <code>sbcl --script doc/guide/regen.lisp</code> until it says <code>0 unresolved; 0 errors</code>, then <code>./tools/check-links.sh --quiet</code>.</li>
   <li>If the subsystem deserves a stop in the in-image tour, add one entry to <code>*tour-stops*</code> in
     <code>initramfs/tour.lisp</code> and to <a href="../tour.org">tour.org</a>, then run <code>check-tour.lisp</code>.</li>
   <li>Move its row above from "in progress" to merged, or delete it.</li>
