@@ -28,9 +28,9 @@ say "Building poc lisp-init"
 BUILD="$(mktemp /tmp/poc-build.XXXXXX.lisp)"
 trap 'rm -f "$BUILD"' EXIT
 cat > "$BUILD" <<LISP
-(load "$POC/ttf.lisp")
-(load "$POC/canvas.lisp")
-(load "$POC/fb.lisp")
+(load "$ROOT/src/graphics/ttf.lisp")
+(load "$ROOT/src/graphics/canvas.lisp")
+(load "$ROOT/src/graphics/fb.lisp")
 (load "$HOST/scene.lisp")
 (load "$HOST/run-guest.lisp")
 (sb-ext:save-lisp-and-die "$OUT/lisp-init" :executable t :toplevel #'poc-main)
