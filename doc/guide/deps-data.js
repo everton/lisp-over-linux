@@ -43,7 +43,7 @@ window.LOL_DEPS = {
     {file: "initramfs/lol-home.lisp", layer: 6, role: "the ONE place that names where the environment keeps things", lines: 181, defs: 14, packages: [], load: 2},
     {file: "initramfs/meminfo.lisp", layer: 0, role: "the \"m) memory\" action of the supervisor's fallback menu (the", lines: 124, defs: 4, packages: [], load: 48},
     {file: "initramfs/mixer.lisp", layer: 0, role: "the sound card's mixer, from Lisp: ALSA \"controls\" through ioctl", lines: 455, defs: 56, packages: [], load: 28},
-    {file: "initramfs/model.lisp", layer: 2, role: "the code browser's MODEL layer (Phase 1, doc/code-browser.org)", lines: 1298, defs: 85, packages: [], load: 6},
+    {file: "initramfs/model.lisp", layer: 2, role: "the code browser's MODEL layer (Phase 1, doc/code-browser.org)", lines: 1299, defs: 85, packages: [], load: 6},
     {file: "initramfs/net-views.lisp", layer: 3, role: "the network as a SUBJECT: one view of links, routes, DNS, time", lines: 220, defs: 29, packages: [], load: 64},
     {file: "initramfs/net.lisp", layer: 0, role: "bring the network up from Lisp, and serve the REPL over TCP", lines: 485, defs: 57, packages: [], load: 56},
     {file: "initramfs/pdf.lisp", layer: 3, role: "a PDF in the file manager: its pages as pictures, its text as text", lines: 199, defs: 26, packages: [], load: 66},

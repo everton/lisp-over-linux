@@ -856,7 +856,8 @@
 ;;;      PARENT's frame — makes SBCL's own (SETF DEBUG-VAR-VALUE) overwrite the slot
 ;;;      that holds the parent's frame POINTER. Measured: the next read is a memory
 ;;;      fault, and in PID 1 a memory fault is a kernel panic. We write through the
-;;;      pointer instead (SET-INDIRECT-FRAME-VAR).
+;;;      pointer instead (SET-INDIRECT-FRAME-VAR). Reported upstream:
+;;;      https://bugs.launchpad.net/sbcl/+bug/2194457
 ;;;   3. A variable CLOSED OVER but never SETQ'd is COPIED into each closure made from
 ;;;      it. Setting the frame's copy does not change a closure already made — which is
 ;;;      Lisp's semantics, not a bug, but it reads like one, so the doc says so.

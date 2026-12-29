@@ -446,12 +446,12 @@ rebinds the policy per file, so the declaim ends with the file.
    next read was =Memory fault at 0xa8= — as PID 1, a kernel panic. SBCL's REPL
    =(setf (var 'acc) …)= uses the same setter. [[file:../initramfs/model.lisp::defun set-indirect-frame-var][=set-indirect-frame-var=]] mirrors the
    read path instead: =acc= := 100, then =(incf acc x)= in the parent returns 103.
-   - *Upstream status.* A 30-line reproduction against stock 2.6.8 and a
-     one-function fix to =set-compiled-debug-var-slot= (write through the parent
-     frame pointer, as reading does) work when loaded into stock 2.6.8. The
-     reproduction still faults on 2.6.11 (=Memory fault at 0xa8=). The fix is not tested as a
-     rebuilt SBCL, and not yet reported upstream. Until then =set-indirect-frame-var=
-     stays.
+   - *Upstream status.* Reported on 2026-12-29 as [[https://bugs.launchpad.net/sbcl/+bug/2194457][bug #2194457]], with a
+     30-line reproduction and a one-function fix to =set-compiled-debug-var-slot=
+     (write through the parent frame pointer, as reading does). Stock 2.6.8, 2.6.10
+     and 2.6.11 all fault (=Memory fault at 0xa8=); with the fix loaded into stock
+     2.6.11 the reproduction passes. The fix is not tested as a rebuilt SBCL. Until a
+     release has one, =set-indirect-frame-var= stays.
 3. *A copy is not a place.* A variable closed over but never assigned is /copied/ into
    each closure, so setting the frame's copy changes nothing a closure holds. That's
    Lisp semantics, not a bug, but it reads like one; the host test asserts it
