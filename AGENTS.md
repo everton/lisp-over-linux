@@ -14,6 +14,7 @@ The tree, by what a file is for:
 | `src/` | Everything that ships, grouped by subject, one level deep: `system/` (PID 1 and the machine), `image/` (the registry, the model, persistence of code, libraries), `browser/` (`present`, the shell, the desk, the framebuffer loop), `graphics/`, `editor/`, `formats/`, `files/`, `net/`, `terminal/`, `agent/`, `web/`, `video/`, and `c/` (preinit, lol-ct, the stb_image shim). A module's name in the browser is `folder/file` (`net/dhcp`), so basenames stay unique. |
 | `tests/` | `guest/` boots the image under QEMU (`check-*.lisp`), `host/` runs on a plain `sbcl` (`*-test.lisp`), `support/` is what they load, `data/` their recordings. |
 | `host/`, `tools/` | Host-only: the X11 backend and its runners; the tools and scripts. |
+| `upstream/` | Bugs found here and reported to other projects, one folder each (`<project>-<number>-<subject>`): the report as filed, a reproduction, the suggested fix, and what to change here once it is fixed. Index: `upstream/README.org`. |
 | `initramfs/` | What the cpio is made of besides our code: its list, `/etc`, the alien, the Cozette font. |
 | `build/` | Gitignored: everything `build.sh` and the tests generate, except `iso_root/` (the pair to boot, which the running image also reads). |
 

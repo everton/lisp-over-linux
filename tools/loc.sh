@@ -66,7 +66,7 @@ ORIGINS=(
   "vendored|src/c/vendor/*"
   "tests|tests/* *-test.lisp"
   "conformance|src/graphics/ttf.lisp src/formats/json.lisp src/agent/agent-wire.lisp src/formats/inflate.lisp src/formats/image.lisp host/x11.lisp tools/bdf2font.lisp src/c/stbi-shim.c src/net/dhcp.lisp src/net/dns.lisp src/net/sntp.lisp src/net/http.lisp src/net/tls.lisp src/editor/ansi.lisp src/terminal/terminal.lisp src/system/logcount-fix.lisp src/web/web-cdp.lisp tools/png.lisp tools/qmp.lisp src/editor/org.lisp src/editor/paredit.lisp"
-  "tooling|*.sh tools/* host/* doc/guide/*.lisp"
+  "tooling|*.sh tools/* host/* upstream/* doc/guide/*.lisp"
   "ours|*"
 )
 ORIGIN_ORDER=(ours conformance tests tooling vendored)

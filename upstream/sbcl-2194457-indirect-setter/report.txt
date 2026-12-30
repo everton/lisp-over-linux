@@ -1,0 +1,89 @@
+Title: (setf sb-di:debug-var-value) on an indirect debug-var overwrites the parent frame pointer (memory fault)
+
+SBCL 2.6.11 (git deb779f4), x86-64 Linux; also seen on 2.6.8 and 2.6.10.
+The setter is unchanged in current master (f513ac35, 2026-12-28; read, not run).
+
+Summary
+-------
+For a debug-var that has an INDIRECT-SC+OFFSET (a dynamic-extent FLET reading a
+LET of its enclosing function), ACCESS-COMPILED-DEBUG-VAR-SLOT first loads the
+parent's frame pointer from the var's (save-)sc+offset and then reads the value
+at INDIRECT-SC+OFFSET relative to it. (SETF DEBUG-VAR-VALUE) skips that first
+step: when the old value is not a value cell it calls SET-COMPILED-DEBUG-VAR-SLOT,
+which writes the new value at the (save-)sc+offset itself, i.e. over the saved
+parent frame pointer. The next read of the variable (or the frame resuming)
+dereferences the new value as a frame pointer and faults.
+
+SBCL's own debugger is affected too: (setf (sb-debug:var 'acc) ...) goes
+through the same setter.
+
+Reproduction (sbcl --script repro.lisp)
+---------------------------------------
+(defun call-it (f) (funcall f))
+(defun indirect (x)
+  (declare (optimize (debug 2)))
+  (let ((acc (* x 10)))
+    (flet ((h () (cerror "go on" "boom") (incf acc x)))
+      (declare (dynamic-extent #'h))
+      (call-it #'h)
+      (list acc x))))
+
+(defun find-frame (name)
+  (loop for f = (sb-di:top-frame) then (sb-di:frame-down f)
+        while f
+        when (equal (sb-di:debug-fun-name (sb-di:frame-debug-fun f)) name)
+          return f))
+
+(print
+ (handler-bind
+     ((simple-error
+        (lambda (c)
+          (let* ((f (find-frame '(flet h :in indirect)))
+                 (v (find "ACC" (sb-di::debug-fun-debug-vars (sb-di:frame-debug-fun f))
+                          :key (lambda (v) (symbol-name (sb-di:debug-var-symbol v)))
+                          :test #'string=)))
+            (format t "~&acc reads ~s, validity ~s~%"
+                    (sb-di:debug-var-value v f)
+                    (sb-di:debug-var-validity v (sb-di:frame-code-location f)))
+            (setf (sb-di:debug-var-value v f) 100)
+            (format t "after (setf ... 100), acc reads back: ~s~%"
+                    (ignore-errors (sb-di:debug-var-value v f)))
+            (continue c)))))
+   (indirect 3)))
+;; expected: acc reads back 100, then (103 3)
+
+Observed
+--------
+acc reads 30, validity :VALID
+CORRUPTION WARNING in SBCL pid ... :
+Memory fault at 0xa8 (pc=... SB-DI::SUB-ACCESS-DEBUG-VAR-SLOT ...)
+   0: SB-DI::SUB-ACCESS-DEBUG-VAR-SLOT
+   1: SB-DI::DEBUG-VAR-VALUE
+   ...
+   5: (FLET CL-USER::H :IN CL-USER::INDIRECT)
+   6: CL-USER::INDIRECT
+
+Suggested fix (src/code/debug-int.lisp)
+--------------------------------------
+Make the indirect case of the setter mirror ACCESS-COMPILED-DEBUG-VAR-SLOT:
+fetch the parent frame pointer, then write at INDIRECT-SC+OFFSET relative to
+it. Tested by loading this redefinition into a stock 2.6.11 before the
+reproduction (without-package-locks): acc reads back 100 and the frame returns
+(103 3). Not tested as a rebuilt SBCL or against the test suite.
+
+(defun set-compiled-debug-var-slot (debug-var frame value)
+  (let* ((escaped (compiled-frame-escaped frame))
+         (sc+offset (if escaped
+                        (compiled-debug-var-sc+offset debug-var)
+                        (or (compiled-debug-var-save-sc+offset debug-var)
+                            (compiled-debug-var-sc+offset debug-var)))))
+    (if (compiled-debug-var-indirect-sc+offset debug-var)
+        (sub-set-debug-var-slot
+         (descriptor-sap (sub-access-debug-var-slot (frame-pointer frame)
+                                                    sc+offset escaped))
+         (compiled-debug-var-indirect-sc+offset debug-var)
+         value escaped)
+        (sub-set-debug-var-slot (frame-pointer frame) sc+offset value escaped))))
+
+(Note this also passes ESCAPED in the non-escaped branch, where the current
+code omits it; that is harmless since it is NIL there.)

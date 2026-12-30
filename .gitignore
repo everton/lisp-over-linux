@@ -30,6 +30,8 @@ tools/lol-repl-client
 
 # --- Local tooling state ---
 .claude/settings.local.json
+# reopens the Claude Code session a bug was worked on in (one machine's session id):
+/upstream/*/resume.sh
 
 # Temporary files, useless to be under source-control
 /tmp/*

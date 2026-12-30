@@ -309,6 +309,7 @@ Nothing in the project needs editing; only the symlink moves.
   host/                    the X11 backend: the same browser in a window on the host
   tools/                   host-side tools: frame renderer, QMP, PNG, the net-REPL client,
                            check-links.sh, loc.sh, make-test-disk.sh, refresh-screenshot.sh
+  upstream/                bugs reported to other projects: report, reproduction, suggested fix
   initramfs/               the cpio's list, /etc, the alien, the fallback font
   kernel/                  pinned .config snapshots (config-<version>)
   media/                   screenshots (archived per date) + the HTML design mock-ups

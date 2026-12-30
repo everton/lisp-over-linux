@@ -1,0 +1,11 @@
+#+TITLE: upstream/ — bugs found here and reported to other projects
+#+STARTUP: showall
+
+One folder per bug, named =<project>-<tracker number>-<subject>=. Each holds the report
+as filed, a reproduction that runs on the stock program, the suggested fix if there is
+one, and a =README.org= saying what to change here once a release has the fix. Nothing
+in this folder ships in the image.
+
+| bug                                                                       | project | reported   | status |
+|---------------------------------------------------------------------------+---------+------------+--------|
+| [[file:sbcl-2194457-indirect-setter/README.org][#2194457: setting an indirect debugger variable faults]] | SBCL    | 2026-12-29 | New    |

@@ -448,6 +448,7 @@ rebinds the policy per file, so the declaim ends with the file.
    read path instead: =acc= := 100, then =(incf acc x)= in the parent returns 103.
    - *Upstream status.* Reported on 2026-12-29 as [[https://bugs.launchpad.net/sbcl/+bug/2194457][bug #2194457]], with a
      30-line reproduction and a one-function fix to =set-compiled-debug-var-slot=
+     (both in [[file:../upstream/sbcl-2194457-indirect-setter/README.org][=upstream/=]])
      (write through the parent frame pointer, as reading does). Stock 2.6.8, 2.6.10
      and 2.6.11 all fault (=Memory fault at 0xa8=); with the fix loaded into stock
      2.6.11 the reproduction passes. The fix is not tested as a rebuilt SBCL. Until a

@@ -1,0 +1,46 @@
+#+TITLE: SBCL #2194457: setting an indirect debugger variable faults
+#+STARTUP: showall
+
+[[https://bugs.launchpad.net/sbcl/+bug/2194457][Launchpad #2194457]], reported 2026-12-29. Seen on SBCL 2.6.8, 2.6.10 and 2.6.11, x86-64.
+
+A local function defined inside another one (a =dynamic-extent= =FLET=) reaches its
+parent's variable through a saved pointer to the parent's stack frame. SBCL's debugger
+/reads/ such a variable correctly, by following the pointer, but /writing/ it overwrites
+the pointer itself with the new value. The next use follows a bogus address and the
+process dies.
+
+| file         | what it is                                                        |
+|--------------+-------------------------------------------------------------------|
+| =report.txt= | the report as filed (Launchpad shows plain text)                  |
+| =repro.lisp= | crashes a stock SBCL                                              |
+| =patch.lisp= | the suggested fix, as a redefinition to load before =repro.lisp= |
+
+From the repo's root:
+
+#+begin_src sh
+  # stock: ends with "Memory fault at 0xa8"
+  ./sbcl/run-sbcl.sh --script upstream/sbcl-2194457-indirect-setter/repro.lisp
+
+  # with the fix: "acc reads back: 100", then (103 3)
+  ./sbcl/run-sbcl.sh --non-interactive \
+    --load upstream/sbcl-2194457-indirect-setter/patch.lisp \
+    --load upstream/sbcl-2194457-indirect-setter/repro.lisp
+#+end_src
+
+To see the cause, compare two functions in SBCL's =src/code/debug-int.lisp=:
+=access-compiled-debug-var-slot= (the read, with the indirect case) and
+=set-compiled-debug-var-slot= (the write, without it).
+
+* In this project
+
+The image isn't affected: [[file:../../src/image/model.lisp::defun set-indirect-frame-var][=set-indirect-frame-var=]] writes through the pointer.
+The background is in [[file:../../doc/inspector-history.org::#set-local-debugger-frame][inspector-history.org]], trap 2.
+
+* When a release has the fix
+
+1. Run =repro.lisp= on it, without the patch: it should print =(103 3)=.
+2. Remove =set-indirect-frame-var= from =src/image/model.lisp= and update the comment
+   above it (trap 2).
+3. Update "Upstream status" in =doc/inspector-history.org= and the item in
+   =doc/status.html=.
+4. Mark the bug fixed in [[file:../README.org][upstream/README.org]].
